@@ -315,3 +315,4 @@ v0.6 ~ v0.10.147 의 판별 설계·결정·소유자 지시는 **`CLAUDE-HISTOR
 - v0.10.169(2026-12-05) — ❄️ 겨울 폭설·결빙 보여주기(`?show=winter`) 일곱 장면 · 글은 laws.json show.winter(T-Book 「계절 재해 SOP」 원문) · 보여주기에 눈 입자
 - v0.10.170(2026-12-05) — 🪝 견인고리·견인줄 보여주기(`?show=tow` · 티북 단추 `?drill=tow` 도 보여주기 먼저 · 연습은 `&play=1`) 여덟 장면 · 글은 laws.json show.tow(T-Book 원문)
 - v0.10.171(2026-12-05) — 🚗 견인 편에 「사고 차량도 신속히(물피)」 장면 · 소유자 현장 기준은 laws.json `field` 칸(티북에 아직 없음)
+- v0.10.172(2026-12-05) — 🚦 교차로 관리 보여주기(`?show=junction` · 서울성모병원 사거리) 아홉 장면 · 글은 laws.json show.junction(T-Book sop_seongmo 원문) · 끝에서 교차로 근무

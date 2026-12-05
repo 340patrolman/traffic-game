@@ -383,11 +383,11 @@
   function classParam() { var m = /[?&]class=(bike|kid|tot)/.exec(location.search); return m ? m[1] : null; }
   G.classUrl = function (k) { return CLASS_URL + '?class=' + k; };
   // 🦺 현장 안전 연습 바로 열기 주소 — ?drill=tow|scene (T-Book 「🎮 게임에서 해보기」 단추가 이것을 쓴다 · v0.10.161)
-  var DRILL_KO = { tow: '🪝 견인고리·견인줄 연습', scene: '🚧 사고 현장 후방 안전조치 연습' };
+  var DRILL_KO = { tow: '🪝 견인고리·견인줄 연습', scene: '🚧 사고 현장 후방 안전조치 연습', junction: '🚦 교차로 근무' };
   // (v0.10.170 부터 견인도 같다) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
-  function drillParam() { var m = /[?&]drill=(tow|scene)/.exec(location.search); if (m && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
-  // 📽 보여주기 주소 — ?show=rear|winter|tow · &play=1 이 없는 ?drill=scene·tow 도 같은 것(T-Book 단추)
-  function showParam() { var m = /[?&]show=(rear|winter|tow)(&|$)/.exec(location.search); if (m) return m[1]; var d = /[?&]drill=(scene|tow)(&|$)/.exec(location.search); return d && !/[?&]play=1/.test(location.search) ? (d[1] === 'tow' ? 'tow' : 'rear') : null; }
+  function drillParam() { var m = /[?&]drill=(tow|scene|junction)/.exec(location.search); if (m && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
+  // 📽 보여주기 주소 — ?show=rear|winter|tow|junction · &play=1 이 없는 ?drill=scene·tow·junction 도 같은 것(T-Book 단추)
+  function showParam() { var m = /[?&]show=(rear|winter|tow|junction)(&|$)/.exec(location.search); if (m) return m[1]; var d = /[?&]drill=(scene|tow|junction)(&|$)/.exec(location.search); return d && !/[?&]play=1/.test(location.search) ? (d[1] === 'scene' ? 'rear' : d[1]) : null; }
   G.startShow = function (topic) {
     if (!TG.Show) return false;
     document.body.classList.add('showmode');
@@ -2584,6 +2584,7 @@
   //  scene = 밤 · 한 개 차로를 차지한 사고 → 순찰차 방패 · 무전 · 라바콘 **2개 차로** · 불꽃신호기
   // 길잡이 글은 laws.json incidentScene(T-Book 문구)에서 읽는다. 연습 동안에는 사건 감독·112 신고·사건 사슬·다른 현장·첫 출근 길잡이를 쉬게 한다.
   G.startDrill = function (kind) {
+    if (kind === 'junction') { start(settings.car, 'duty'); return true; }   // 🚦 교차로 근무(서울성모병원 사거리) — 보여주기 끝의 「교차로 근무 해 보기」
     kind = kind === 'scene' ? 'scene' : 'tow';
     if (city.xs.length < 5 || city.zs.length < 5 || Math.abs(city.zs[3] - city.zs[2]) > 200) { start(settings.car, 'patrol'); hud.notice('🦺 이 연습은 기본 지도(5×5)에서 열립니다 — 지금 지도에서는 순찰로 시작합니다', 'warn', 4200); return false; }
     G.drillNext = { kind: kind, t: 2.5, key: '', done: false, car: null };
@@ -3787,7 +3788,7 @@
   G.endMapLink = endMapLink;
   function bootMap(done) {
     if (location.protocol.indexOf('http') !== 0) { log('file:// — 지도 파일을 읽지 않고 기본 지도(서초구)로 시작합니다'); done(); return; }
-    var shw = showParam(), qs = new URLSearchParams(location.search), want = qs.get('map') || (isTest ? 'seocho' : shw ? 'seocho-1to1' : drillParam() ? 'seocho' : TG.save.get('map', null));   // 검사는 지도를 안 적으면 늘 기본 지도(검사 좌표가 그 지도 기준이다)
+    var shw = showParam(), qs = new URLSearchParams(location.search), want = qs.get('map') || (isTest ? 'seocho' : shw ? (shw === 'junction' ? 'seocho-full' : 'seocho-1to1') : drillParam() ? 'seocho' : TG.save.get('map', null));   // 검사는 지도를 안 적으면 늘 기본 지도(검사 좌표가 그 지도 기준이다)
     // (v0.10.64 · 소유자 「1:1 지도가 메인이지만 선택할 수 있게」) 예전 판에서 기본 지도가 저장된 기기는 **한 번만** 메인(1:1)으로 옮긴다 — 그 뒤 고른 것은 그대로 기억한다
     if (!isTest && !drillParam() && !shw && !qs.get('map') && want === 'seocho' && !TG.save.get('mapMain', null)) { want = null; TG.save.set('map', null); }
     if (!isTest && !drillParam() && !shw) TG.save.set('mapMain', 1);
