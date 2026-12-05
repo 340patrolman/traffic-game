@@ -105,7 +105,7 @@ TG.Talk = function (G) {
     var D = S.D, r = record(), done = 0, star = 0, first = -1;
     D.cases.forEach(function (c, i) { if (r[c.id]) done++; else if (first < 0) first = i; if (r[c.id] === 2 && !c.quiz) star++; });
     S.view = 'dex'; S.c = null; S.heat = 25; S.talk = 0;
-    sheet('<h2>📖 상대 도감</h2><p class="tk-sum">만난 상대 <b>' + done + ' / ' + D.cases.length + '</b> · ⭐ 한 번에 푼 상대 <b>' + star + '</b></p>' +
+    sheet('<h2>📖 상대 도감</h2><p class="tk-sum">만난 상대 <b>' + done + ' / ' + D.cases.length + '</b> · ⭐ 한 번에 푼 상대 <b>' + star + '</b></p>' + (S.D.often ? '<p class="note">📘 ' + esc(S.D.often) + '</p>' : '') +
       '<a class="tk-go" href="#" data-tk="case:' + Math.max(0, first) + '">' + (done === 0 ? '▶ 처음부터 시작' : first < 0 ? '🔁 처음부터 다시' : '▶ 이어서 — ' + esc(D.cases[first].name)) + '</a>' +
       '<div class="tk-grid">' + D.cases.map(function (c, i) {
         var v = r[c.id] || 0;
@@ -140,7 +140,7 @@ TG.Talk = function (G) {
   // ⚖️ 법의 뼈대 — 말로 외는 것이 아니라 속에 두는 것(누르면 펼친다)
   function bone(c) {
     if (!c.bone) return '';
-    return '<details class="tk-bone"><summary>⚖️ 법의 뼈대 — 속에 두는 말</summary><p>📘 ' + esc(c.bone) + '</p>' + (c.prec ? '<p>📜 ' + esc(c.prec.cite) + '<br>“' + esc(c.prec.text) + '”</p>' : '') + '</details>';
+    return '<details class="tk-bone"><summary>⚖️ 법의 뼈대 — 속에 두는 말</summary><p>📘 ' + esc(c.bone) + '</p>' + (c.field ? '<p class="field">🧭 현장 기준 — ' + esc(c.field) + '</p>' : '') + (c.prec ? '<p>📜 ' + esc(c.prec.cite) + '<br>“' + esc(c.prec.text) + '”</p>' : '') + '</details>';
   }
   function pick(k) {
     if (S.view !== 'turn') return;

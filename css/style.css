@@ -2290,6 +2290,7 @@ body.showmode #hud,body.showmode #touch,body.showmode #title,body.showmode .over
 .tk-bone{margin-top:8px;border:1px solid rgba(150,180,235,.4);border-radius:12px;padding:0 11px}
 .tk-bone summary{pointer-events:auto;min-height:42px;display:flex;align-items:center;cursor:pointer;font-size:13.5px;font-weight:800;color:#cfe0ff}
 #showUI.talk .tk-bone p{margin:0 0 9px;font-size:13px;line-height:1.55}
+#showUI.talk .tk-bone p.field{color:#ffe08a;font-weight:700}
 .tk-nav{display:flex;gap:8px;margin-top:9px;scroll-margin-bottom:12px}
 .tk-next{flex:1;min-height:50px;border-radius:14px;border:0;background:var(--accent);color:#1b1500;font-size:17px;font-weight:900}
 .tk-next.again{background:rgba(255,255,255,.1);border:1px solid var(--edge);color:inherit}

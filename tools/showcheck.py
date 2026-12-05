@@ -34,6 +34,8 @@ for topic, v in show.items():
 talk = json.load(open(os.path.join(here, '..', 'data', 'laws.json'), encoding='utf-8')).get('talk')
 if talk:
     items = [('close', 'close', t) for t in talk.get('close', [])]
+    if talk.get('often'):
+        items.append(('dex', 'often', talk['often']))
     for c in talk['cases']:
         items += [(c['id'], k, c[k]) for k in ('tip', 'warn') if c.get(k)]
         for tn in c['turns']:
