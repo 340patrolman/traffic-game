@@ -386,19 +386,20 @@
   var DRILL_KO = { tow: '🪝 견인고리·견인줄 연습', scene: '🚧 사고 현장 후방 안전조치 연습', junction: '🚦 교차로 근무' };
   // (v0.10.170 부터 견인도 같다) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
   function drillParam() { var m = /[?&]drill=(tow|scene|junction)/.exec(location.search); if (m && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
-  // 📽 보여주기 주소 — ?show=rear|winter|tow|junction · &play=1 이 없는 ?drill=scene·tow·junction 도 같은 것(T-Book 단추)
-  function showParam() { var m = /[?&]show=(rear|winter|tow|junction)(&|$)/.exec(location.search); if (m) return m[1]; var d = /[?&]drill=(scene|tow|junction)(&|$)/.exec(location.search); return d && !/[?&]play=1/.test(location.search) ? (d[1] === 'scene' ? 'rear' : d[1]) : null; }
+  // 📽 보여주기 주소 — ?show=rear|winter|tow|junction|talk(말 주고받기 · js/talk.js) · &play=1 이 없는 ?drill=scene·tow·junction 도 같은 것(T-Book 단추)
+  function showParam() { var m = /[?&]show=(rear|winter|tow|junction|talk)(&|$)/.exec(location.search); if (m) return m[1]; var d = /[?&]drill=(scene|tow|junction)(&|$)/.exec(location.search); return d && !/[?&]play=1/.test(location.search) ? (d[1] === 'scene' ? 'rear' : d[1]) : null; }
   G.startShow = function (topic) {
-    if (!TG.Show) return false;
+    var talk = topic === 'talk';
+    if (talk ? !TG.Talk : !TG.Show) return false;
     document.body.classList.add('showmode');
     var wait = document.getElementById('showWait');
     if (!wait) { wait = document.createElement('div'); wait.id = 'showWait'; document.body.appendChild(wait); }
     wait.textContent = '📽 보여주기를 준비합니다…';
     var fail = function (why) { wait.innerHTML = '<p></p><a href="' + location.pathname + '">게임 첫 화면으로</a>'; wait.firstChild.textContent = '📽 ' + why; };
     var tries = 0, go = function () {
-      if (!G.laws || !G.laws.show) { if (!G.laws && ++tries < 100) { setTimeout(go, 150); return; } fail('설명 자료를 읽지 못했습니다 — 새로 고침 해 주세요'); return; }
+      if (!G.laws || !G.laws[talk ? 'talk' : 'show']) { if (!G.laws && ++tries < 100) { setTimeout(go, 150); return; } fail('설명 자료를 읽지 못했습니다 — 새로 고침 해 주세요'); return; }
       start(settings.car, 'free');
-      if (!G.show) G.show = new TG.Show(G);
+      if (!G.show) G.show = talk ? new TG.Talk(G) : new TG.Show(G);
       G.state = 'show';
       if (!G.show.start(topic)) { TG.audio.setMuted(!settings.sound); showTitle(); fail('이 지도에서는 보여주기를 열 수 없습니다'); return; }
       wait.parentNode.removeChild(wait);

@@ -30,4 +30,41 @@ for topic, v in show.items():
     for st in v['steps']:
         if st.get('field'):
             print('   (현장 기준 · 티북에 아직 없을 수 있음) %s | %s' % (st['id'], st['field']))
+# 🗣 말 주고받기(talk) — say·tip·warn·close 와 대답의 t·why 가 원문 그대로인지(gsay·gt·gwhy·scene·label 은 게임이 지은 말)
+talk = json.load(open(os.path.join(here, '..', 'data', 'laws.json'), encoding='utf-8')).get('talk')
+if talk:
+    items = [('close', 'close', t) for t in talk.get('close', [])]
+    for c in talk['cases']:
+        items += [(c['id'], k, c[k]) for k in ('tip', 'warn') if c.get(k)]
+        for tn in c['turns']:
+            if tn.get('say'):
+                items.append((c['id'], 'say', tn['say']))
+            for op in tn['opts']:
+                items += [(c['id'], k, op[k]) for k in ('t', 'why') if op.get(k)]
+    # 🔒 티북에서 잠근 칸(psych_content·spicy_content·staff_content)의 문장은 공개 게임에 싣지 않는다 — 잠금 칸과 스크립트를 걷어 낸 화면 글에 있어야 한다
+    page = tb
+    for lock in ('spicy_content', 'psych_content', 'staff_content'):
+        a0, depth, a1 = page.find('<div id="%s"' % lock), 0, 0
+        for m in re.finditer(r'<(/?)div\b[^>]*>', page[a0:] if a0 >= 0 else ''):
+            depth += -1 if m.group(1) else 1
+            if depth == 0:
+                a1 = a0 + m.end()
+                break
+        if a0 < 0 or not a1:
+            print('talk: 잠금 칸(%s)을 못 찾았다 — 티북 구조가 바뀌었는지 본다' % lock); bad += 1
+        else:
+            page = page[:a0] + ' ' + page[a1:]
+    shown = re.sub(r'<script[\s\S]*?</script>|<!--[\s\S]*?-->', ' ', page)
+    opened = norm(html.unescape(re.sub(r'<[^>]+>', '', shown)))
+    items += [(c['id'], 'bone', c['bone']) for c in talk['cases'] if c.get('bone')]
+    shut = [m for m in items if norm(m[2]) not in opened]
+    print('talk: 열린 화면 글에 없는(잠금·스크립트) 문장 %d' % len(shut))
+    for m in shut:
+        print('   %s %s | %s' % m)
+    bad += len(shut)
+    miss = [m for m in items if norm(m[2]) not in body]
+    print('talk: 문장 %d · T-Book 에 없는 것 %d' % (len(items), len(miss)))
+    for m in miss:
+        print('   %s %s | %s' % m)
+    bad += len(miss)
 sys.exit(1 if bad else 0)
