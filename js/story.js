@@ -288,6 +288,7 @@ TG.Story = function (game) {
   self.hwSpot = hwSpot;   // 검사용
   self.finishNow = function () { if (st && !st.done) { finish(true); st = null; } };   // 검사용: 지금 사슬을 끝낸 것으로
   this.onIncident = function (car) {
+    if (game.auto && game.auto.on()) return;   // 🤖 오토가 한 일은 사건 사슬에 넣지 않는다
     if (!st || st.done || st.steps[st.i].k !== 'scene') return;
     stepDone(0);
   };
@@ -371,6 +372,7 @@ TG.Story = function (game) {
   };
   // 단속 고지 완료 · 영상 단속 · 무전 조회 — 기존 판정이 그대로 사슬을 밀어 준다
   this.onEnforced = function (car) {
+    if (game.auto && game.auto.on()) return;   // 🤖 오토가 한 일은 사건 사슬에 넣지 않는다
     if (!st || st.done) return;
     var s = st.steps[st.i];
     if (s.k === 'jam') { if (car && car === st.car) { releaseJam(); stepDone(0); } return; }
@@ -380,6 +382,7 @@ TG.Story = function (game) {
     stepDone(0);
   };
   this.onVideo = function (car) {
+    if (game.auto && game.auto.on()) return;   // 🤖 오토가 한 일은 사건 사슬에 넣지 않는다
     if (!st || st.done) return;
     var s = st.steps[st.i];
     if (s.k !== 'video') return;
@@ -388,6 +391,7 @@ TG.Story = function (game) {
     stepDone(0);
   };
   this.onRadio = function (car) {
+    if (game.auto && game.auto.on()) return;   // 🤖 오토가 한 일은 사건 사슬에 넣지 않는다
     if (!st || st.done) return;
     if (st.steps[st.i].k !== 'radio') return;
     stepDone(0);

@@ -175,10 +175,10 @@ TG.Response = function (game) {
 
   // ---------- 📡 무전 상황 전파 ----------
   // 상황실·인접 순찰차에 알린다. 등급 C 는 몇 초 뒤 다른 순찰차가 안전한 곳에서 처리하고, 등급 A 는 이때부터 추격이 정당해진다.
-  this.radio = function () {
+  this.radio = function (only) {
     if (TG.audio.squelch) TG.audio.squelch();   // 무전 스퀄치 — 앰프(📢)와 소리로 구분된다
     if (game.state !== 'play' || game.paused) return false;
-    var car = target(120);
+    var car = only || target(120);
     if (!car) {
       game.hud.notice('📡 무전 — 순찰 중 특이사항 없음. 상황실 교신 완료', 'info', 2400);
       TG.audio.say('상황실, 순찰 중 특이사항 없습니다', { kind: 'officer', queue: true });

@@ -173,6 +173,7 @@ TG.Praise = function (game) {
   };
   // 🎖 메달 — 한 근무에 한 번만. 「처음으로 해낸 일」에 준다(콜오브듀티의 메달 팝업).
   this.medal = function (id, name, xp) {
+    if (game.auto && game.auto.on()) return false;   // 🤖 오토가 한 일은 경력에 넣지 않는다
     if (TG.mode && TG.mode.sim) return false;
     if (self.session.medals.indexOf(id) >= 0) return false;
     self.session.medals.push(id);
@@ -212,6 +213,7 @@ TG.Praise = function (game) {
   // ---- 칭찬 한 번 ----
   // kind: LINES 의 열쇠 · xp: 경험치 · opts.feed: 피드에 적을 짧은 말 · opts.voice: 소리내어 말한다
   this.cheer = function (kind, xp, opts) {
+    if (game.auto && game.auto.on()) return 0;   // 🤖 오토가 한 일은 경력에 넣지 않는다
     if (TG.mode && TG.mode.sim) return 0;   // 🧪 시뮬레이션: 칭찬·경험치 없음
     opts = opts || {};
     var line = pick(kind);
@@ -234,6 +236,7 @@ TG.Praise = function (game) {
   };
   // 놓쳤을 때 — **벌이 아니다.** 콤보만 끊고 「다시 가자」로 돌려보낸다.
   this.miss = function (quiet) {
+    if (game.auto && game.auto.on()) return;   // 🤖 오토가 한 일은 경력에 넣지 않는다
     if (self.combo >= 3 && !quiet) banner(pick('miss'), '연속 ' + self.combo + '회에서 끊김', false);
     self.combo = 0;
     var c = EL('comboChip'); if (c) c.className = '';

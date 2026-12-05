@@ -2300,3 +2300,28 @@ body.showmode #hud,body.showmode #touch,body.showmode #title,body.showmode .over
 .shpick.wide{grid-column:1/-1}
 #showWait{position:fixed;inset:0;z-index:61;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;padding:24px;text-align:center;background:#090e1a;color:#f4f7fb;font-size:17px;font-weight:800}
 #showWait a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:12px;border:2px solid var(--accent);color:var(--accent);text-decoration:none}
+/* 🤖 오토 모드(v0.10.176) — 단추는 순찰·오픈 순찰의 차 안에서만 · 상태 칸은 켜져 있는 동안 */
+.tbtn.autobtn{display:none;position:fixed;pointer-events:auto;left:calc(12px + var(--sa-l));top:46%;width:56px;height:56px;background:rgba(47,140,255,.22);border-color:rgba(120,185,255,.8)}
+.tbtn.autobtn .ico{font-size:22px} .tbtn.autobtn span:last-child{font-size:10.5px;font-weight:800}
+.tbtn.autobtn.active{background:rgba(47,140,255,.75);border-color:#cfe5ff;box-shadow:0 0 14px rgba(47,140,255,.85)}
+html body.autocan:not(.onfoot):not(.replaying) .tbtn.autobtn{display:flex}
+html body.pedalctl:not(.onfoot):not(.portrait) .tbtn.autobtn{top:auto;left:calc(148px + var(--sa-l));bottom:calc(164px + var(--sa-b))}
+html body.pedalctl:not(.onfoot).portrait .tbtn.autobtn{top:auto;left:calc(132px + var(--sa-l));bottom:calc(156px + var(--sa-b));width:52px;height:52px}
+html body.pedalctl.autocan:not(.onfoot):not(.portrait) #toolTray{left:calc(212px + var(--sa-l))}
+@media (orientation:landscape) and (max-width:720px){ html body.pedalctl.autocan:not(.onfoot):not(.portrait) #toolTray{left:calc(274px + var(--sa-l))} }
+@media (orientation:landscape) and (max-height:370px){ html body.pedalctl:not(.onfoot):not(.portrait) .tbtn.autobtn{bottom:calc(158px + var(--sa-b))} }
+#autoPanel{position:fixed;z-index:7;left:50%;transform:translateX(-50%);top:calc(var(--hudh,150px) + 8px + var(--sa-t));width:min(340px,calc(100vw - 20px));padding:8px 10px;border-radius:14px;background:rgba(8,20,44,.86);border:1.5px solid rgba(110,175,255,.75);color:#eaf3ff;text-align:center;pointer-events:auto}
+#autoPanel[hidden]{display:none}
+#autoPanel b{display:block;font-size:13.5px;font-weight:900;color:#9fd0ff}
+#autoPanel span{display:block;font-size:13px;font-weight:700;line-height:1.35;margin-top:2px;min-height:18px;word-break:keep-all}
+#autoPanel .ap-chips{display:flex;gap:6px;margin-top:6px}
+#autoPanel .ap-chips button{flex:1;min-height:40px;border-radius:10px;border:1px solid rgba(170,205,255,.45);background:rgba(255,255,255,.08);color:#fff;font-size:12.5px;font-weight:800;pointer-events:auto}
+#autoPanel .ap-chips button.sel{background:#2f8cff;border-color:#cfe5ff}
+#autoRow{display:none;margin-top:5px;padding:4px 8px;border-radius:9px;background:rgba(47,140,255,.24);border:1px solid rgba(110,175,255,.75);color:#eaf3ff;font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+body.autoon #autoRow{display:block}
+#autoPanel.mini{width:auto;min-width:200px;max-width:calc(100vw - 20px);padding:5px 12px}
+@media (orientation:landscape){#autoPanel{top:calc(118px + var(--sa-t));width:min(300px,38vw);padding:5px 8px}#autoPanel .ap-chips button{min-height:34px}#autoPanel span{font-size:12px}}
+body:not(.ingame) #autoPanel,body.showmode #autoPanel,body.replaying #autoPanel{display:none!important}
+.shpicks.autopicks{margin-top:8px}
+.shpick.autogo{border-color:rgba(120,185,255,.75);background:rgba(47,140,255,.14);text-align:left;font-family:inherit}
+

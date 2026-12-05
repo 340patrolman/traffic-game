@@ -113,13 +113,14 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       if (myU === 'R' && (car.isBus || car.isMoto || car.rightLane || car.type === 'truck' || car.type === 'pickup')) myU = 'SR';   // 끝 차로로 가라고 정한 차종(버스·이륜차·화물 지정차로)은 우회전 전용 차로에서도 직진할 수 있게(독립 검수 — 늘 우회전만 하던 것)
       var protU = !!(signals.hasLeftFor && signals.hasLeftFor(N, d));
       if (myU.indexOf('S') >= 0 && city.nodeFrom(N, d)) ou.push(['S', 0.62]);
-      if (myU.indexOf('S') >= 0 && exit && !car.isBus && !car.isMoto) ou.push(['X', 0.5]);
+      if (myU.indexOf('S') >= 0 && exit && !car.isBus && !car.isMoto && !car.pilot) ou.push(['X', 0.5]);
       if (myU.indexOf('R') >= 0 && city.nodeFrom(N, (d + 3) % 4)) ou.push(['R', myU === 'R' ? 1 : 0.28]);
       if (myU.indexOf('L') >= 0 && protU && city.nodeFrom(N, (d + 1) % 4) && !car.isBus) ou.push(['L', myU.indexOf('S') < 0 ? 1 : 0.4]);
+      if (car.pilot) ou.forEach(function (o) { if (o[0] === 'L') o[1] *= 0.3; });   // 🤖 길잡이는 좌회전을 덜 고른다(보호 좌회전 대기가 길다)
       if (ou.length) { var su = 0; ou.forEach(function (o) { su += o[1]; }); var xu = rng() * su; for (var iu = 0; iu < ou.length; iu++) { xu -= ou[iu][1]; if (xu <= 0) return ou[iu][0]; } return ou[ou.length - 1][0]; }
     }
     if (city.nodeFrom(N, d)) opts.push(['S', 0.62]);
-    if (exit && !car.isBus && !car.isMoto && !car.isBike && !car.isPM) opts.push(['X', 0.5]);   // 이륜차·자전거·PM 은 고속도로로 나가지 않는다
+    if (exit && !car.isBus && !car.isMoto && !car.isBike && !car.isPM && !car.pilot) opts.push(['X', 0.5]);   // 이륜차·자전거·PM 은 고속도로로 나가지 않는다
     var rdN = city.roadOf(N, d), nLn = city.lanesOf(rdN.axis, rdN.idx);
     if (city.nodeFrom(N, (d + 3) % 4) && (!car || nLn === 1 || car.laneIdx >= nLn - 1)) opts.push(['R', 0.28]);  // 우회전은 가장 바깥 차로에서만
     // 보호 좌회전이 있는 접근로(v0.9.49): 1차로 차의 일부가 좌회전 화살표에 맞춰 돈다(1차로 = 좌회전 전용). 다른 차로는 좌회전하지 않는다.
@@ -131,6 +132,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       if (city.nodeFrom(N, (d + 1) % 4)) return 'L';
       return 'S';
     }
+    if (car && car.pilot && opts.length > 1) opts.forEach(function (o) { if (o[0] === 'L') o[1] *= 0.3; });
     var sum = 0; opts.forEach(function (o) { sum += o[1]; });
     var x = rng() * sum;
     for (var i = 0; i < opts.length; i++) { x -= opts[i][1]; if (x <= 0) return opts[i][0]; }
@@ -458,7 +460,8 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       if (oheadDot < 0.3 && ov > 1) return;
       if (along < bestAlong) { bestAlong = along; best = { along: along, len: olen, v: ov }; }
     }
-    for (var i = 0; i < cars.length; i++) { var o = cars[i]; if (o === car) continue; var of = forwardOf(o); consider(o, o.len, o.v, of[0] * fx + of[1] * fz); }
+    for (var i = 0; i < cars.length; i++) { var o = cars[i]; if (o === car || o === car.ignore) continue; var of = forwardOf(o); consider(o, o.len, o.v, of[0] * fx + of[1] * fz); }
+    if (car.pilot) return best;
     var pl = self.player;
     if (pl) { var pf = pl.forward(); consider(pl, pl.len, Math.max(0, pl.vF), pf[0] * fx + pf[1] * fz); }
     var pk0 = self.parkedCar;   // (v0.10.164) 내려서 걸을 때 세워 둔 순찰차
@@ -1149,6 +1152,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   };
   // 위반은 목격 여부와 상관없이 차량에 기록한다(터치 단속 퀴즈의 정답 근거). 화살표·HUD 알림은 플레이어가 목격했을 때만.
   function flag(car, type, node, seen) {
+    if (car.pilot) return;   // 🤖 오토 모드 길잡이(보이지 않는다)는 위반 기록 대상이 아니다
     if (car.violation && car.violation.seen && !seen) return;
     car.violation = { type: type, t: self.time, node: node, seen: !!seen }; car.marker.visible = !!seen;
     if (car.pendingAlso) { car.violation.also = car.pendingAlso; car.pendingAlso = null; }   // 함께 위반 — 알림이 나가기 전에 붙인다
@@ -1251,4 +1255,30 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     else if (car.mode !== 'drive') { car.mode = 'release'; car.yieldT = 3; car.violation = null; car.marker.visible = false; car.busLaneT = 0; if (car.route) car.route.lane = Math.max(car.route.lane, car.isBus ? 0 : 1); }
   };
   this.approachPoint = approachPoint;
+
+  // 🤖 오토 모드(v0.10.176) — 순찰차가 따라갈 **보이지 않는 준법 AI**. cars[] 에 넣지 않아 다른 차·충돌·위반 판정에 끼지 않는다.
+  //  신호·정지선·보행자·앞차·차로 규칙은 다른 차와 같은 drive() 가 정한다. 길 밖(주차장 등)에서는 못 만든다(null).
+  this.makePilot = function (pl, heading, popt) {
+    var h = heading !== undefined ? heading : pl.heading, fr = city.frameAt(pl.pos.x, pl.pos.z, h);
+    if (!fr || fr.kind === 'off') return null;
+    var id0 = nextId;
+    var c = makeCar('sedan', pl.pos.x, pl.pos.z, h, { violator: false, pedViolator: false, trait: null, mount: false, noLicense: false, wanted: false, busLaneViolator: false, laneViolator: false, noSignalViolator: false, brtViol: false, laneIdx: 0 });
+    cars.splice(cars.indexOf(c), 1); scene.remove(c.mesh); nextId = id0;
+    c.pilot = true; c.straight = !!(popt && popt.straight); c.len = pl.len; c.wid = pl.wid; c.speedK = 1; c.cruise = cfg.AI_CRUISE; c.v = Math.max(0, pl.vF || 0); c.y = pl.y || 0; c.lcCd = 1e9;
+    if (fr.kind === 'grid') {
+      var d = TG.headingToDir(h), N2 = city.nodeAhead(pl.pos.x, pl.pos.z, d, 0);
+      if (!N2) return null;
+      var rd = city.roadOf(N2, d), n = city.lanesOf(rd.axis, rd.idx), lat = city.laneFrame(pl.pos.x, pl.pos.z, h).lateral, bl = 0, bd = 1e9;
+      for (var k = 0; k < n; k++) { var dd = Math.abs(city.laneOff(rd.axis, rd.idx, k) - lat); if (dd < bd) { bd = dd; bl = k; } }
+      c.laneIdx = bl;
+      c.path.push(approachPoint(c, N2, d)); c.lastNode = N2; c.lastDir = d; extend(c); extend(c);
+    } else {
+      var offs = self.terrain.laneOffsets(fr.link.P(fr.i)), l2 = 0, d2 = 1e9;
+      for (var j = 0; j < offs.length; j++) { var e2 = Math.abs(offs[j] - fr.lateral); if (e2 < d2) { d2 = e2; l2 = j; } }
+      c.laneIdx = l2;
+      c.route = { link: fr.link, dirA: fr.dirA, i: fr.i, lane: l2, lanePrev: null }; appendLink(c, 30);
+    }
+    return c.path.length ? c : null;
+  };
+  this.drivePilot = function (c, dt) { var sv = self.stats.violations; drive(c, dt); self.stats.violations = sv; };
 };

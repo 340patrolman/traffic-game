@@ -50,6 +50,7 @@ TG.hud = (function () {
   //  이 값은 게임 설계값이다.
   var NOTICE_MAX = { alert: 3200, bad: 3000, warn: 2400, good: 2400, info: 2200 };
   function notice(text, kind, ms) {
+    if (TG.game && TG.game.auto && TG.game.auto.on()) text = String(text).replace(/ ?\(\+\d+\)/g, '');   // 🤖 오토 중에는 점수가 없으니 점수 표시도 뺀다
     ms = Math.min(ms || 2200, NOTICE_MAX[kind || 'info'] || 2400);
     if (TG.metricsNotice) TG.metricsNotice(text, ms);   // 📏 F5 안내문 시간(보기만 한다)
     el.notice.textContent = plain(text); el.notice.className = 'notice ' + (kind || 'info'); el.notice.style.opacity = 1; noticeT = ms / 1000;
@@ -173,7 +174,7 @@ TG.hud = (function () {
   function showHud(on) { el.hud.style.display = on ? 'block' : 'none'; }
   function setTimerText(t) { el.timer.textContent = t; }
   // 게임 감각: 점수 팝(떠오르는 숫자) · 위반 포착 플래시 · 별 터짐
-  function pop(text, kind) { var box = $('pops'); if (!box) return; var d = document.createElement('div'); d.className = 'pop ' + (kind || ''); d.textContent = text; d.style.left = (44 + (TG.mode && TG.mode.nativeRandom ? TG.mode.nativeRandom() : Math.random()) * 12) + '%'; box.appendChild(d); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1400); }
+  function pop(text, kind) { var box = $('pops'); if (!box || (TG.game && TG.game.auto && TG.game.auto.on() && /\+\d/.test(text))) return; var d = document.createElement('div'); d.className = 'pop ' + (kind || ''); d.textContent = text; d.style.left = (44 + (TG.mode && TG.mode.nativeRandom ? TG.mode.nativeRandom() : Math.random()) * 12) + '%'; box.appendChild(d); setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, 1400); }
   function flash() { var f = $('flash'); if (!f) return; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }
   function burst(emoji, n) { var box = $('pops'); if (!box) return; for (var i = 0; i < (n || 8); i++) { var s = document.createElement('div'); s.className = 'burst'; s.textContent = emoji; var a = (TG.mode && TG.mode.nativeRandom ? TG.mode.nativeRandom() : Math.random()) * Math.PI * 2, r = 60 + (TG.mode && TG.mode.nativeRandom ? TG.mode.nativeRandom() : Math.random()) * 120; s.style.left = '50%'; s.style.top = '42%'; s.style.setProperty('--dx', Math.cos(a) * r + 'px'); s.style.setProperty('--dy', (Math.sin(a) * r - 40) + 'px'); box.appendChild(s); (function (el2) { setTimeout(function () { if (el2.parentNode) el2.parentNode.removeChild(el2); }, 1500); })(s); } }
   function setSectionText(t) { if (el._sec !== t) { el._sec = t; el.section.textContent = t; } }

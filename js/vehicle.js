@@ -381,6 +381,20 @@
     this.signUpdate(dt);                           // 승강식 전광판
     this.syncMesh();
   };
+  // 🤖 오토 모드(v0.10.176): 자리·방향·속도는 밖(js/auto.js)이 정하고, 등화·바퀴·핸들·경광등·계기는 평소 update 가 그린다
+  P.follow = function (x, z, h, v, dt) {
+    var c = this.controls, d = Math.max(dt, 1e-3), a = (v - this.vF) / d, yaw = TG.wrapAngle(h - this.heading) / d, keep = this.assist;
+    c.throttle = a > 0.3 ? 0.45 : (Math.abs(v) > 0.5 && a > -0.3 ? 0.18 : 0); c.brake = (a < -0.8 || Math.abs(v) < 0.3) ? 0.6 : 0; c.steer = 0; c.reverse = 0; c.brakeRev = false;
+    this.assist = false; this.update(d); this.assist = keep;
+    var s = this.spec, kap = Math.abs(v) > 0.6 ? yaw / v : 0, delta = Math.atan(kap * s.wheelbase);
+    this.steer = TG.clamp(delta * (1 + Math.abs(v) / 17) / s.steerMax, -1, 1);
+    this.pos.x = x; this.pos.z = z; this.heading = h; this.vF = v; this.vL = 0; this.vx = Math.sin(h) * v; this.vz = Math.cos(h) * v; this.yawPrev = yaw; this.lastImpact = 0; this.stopT = 0;
+    this.gear = v < -0.05 ? 'R' : 'D'; this.revLamp.visible = v < -0.05; this.brakeLamp.visible = a < -0.8 || Math.abs(v) < 0.3;
+    this.y = this.city.heightAt(x, z, this.y);
+    var T = this.telemetry; T.speed = Math.abs(v); T.aLong = TG.clamp(a, -8, 4); T.aLat = v * yaw; T.kappa = kap; T.skid = 0; T.understeer = false; T.oversteer = false; T.offroad = false; T.stopDist = v > 0 ? v * v / (2 * s.brake) : 0;
+    this.wheels[0].rotation.y = this.wheels[1].rotation.y = delta; this.steer3d.rotation.z = -this.steer * 1.4;
+    this.syncMesh();
+  };
   P.syncMesh = function () { this.mesh.position.set(this.pos.x, this.y, this.pos.z); this.mesh.rotation.set(this.pitch, this.heading, this.roll); };
   P.setSiren = function (on) { this.siren = on; };
   // 시점: 'chase'(추적) | 'cockpit'(차내). 차내에서는 실내를 보이고, 차체 뒷면 컬링 덕에 앞유리·후드가 자연스럽게 보인다.
