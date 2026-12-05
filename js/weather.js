@@ -5,14 +5,14 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
   var self = this;
   this.name = 'clear'; this.grip = 1; this.dark = false;
   var PRESETS = {
-    clear:  { label: '맑음',  hemi: [0xd6e6ff, 0x7f7256, 0.75], sun: [0xfff0d2, 1.15, 110], fog: [0xcfe0f3, 220, 1500], sky: [0x3f7fd6, 0xdbe9f6], exposure: 1.02, road: 0xffffff, ground: 0xffffff, grip: 1.0, particles: null },
-    sunset: { label: '석양',  hemi: [0xffcfa8, 0x6b5a48, 0.6],  sun: [0xffb070, 1.0, 38],   fog: [0xf1c7a3, 200, 1400], sky: [0x4a5aa8, 0xffb27a], exposure: 1.0,  road: 0xf2e6da, ground: 0xf4dcc4, grip: 1.0, particles: null },
-    night:  { label: '밤',    hemi: [0x2a3a5c, 0x0e1116, 0.42], sun: [0x9fb4ff, 0.22, 90],  fog: [0x0a0f1c, 110, 900],  sky: [0x04070e, 0x131a2c], exposure: 0.95, road: 0xb8bcc6, ground: 0x9aa3b8, grip: 1.0, particles: null, dark: true },
-    rain:   { label: '비',    hemi: [0x9aa6b5, 0x55534d, 0.62], sun: [0xc0c8d0, 0.45, 100], fog: [0x9fa9b5, 90, 700],   sky: [0x5c6673, 0xaab3bd], exposure: 0.95, road: 0x7d8186, ground: 0xc7cbcf, grip: 0.78, particles: 'rain' },
-    snow:   { label: '눈',    hemi: [0xe8f0ff, 0xb9c0c8, 0.85], sun: [0xffffff, 0.65, 100], fog: [0xe6ecf2, 100, 800],  sky: [0x9fb0c4, 0xf0f4f8], exposure: 1.0,  road: 0xd9dde2, ground: 0xf4f7fa, grip: 0.62, particles: 'snow' },
-    windy:  { label: '강풍',  hemi: [0xc9d3dc, 0x6e6a60, 0.7],  sun: [0xe8e2d0, 0.8, 90],   fog: [0xb9c2cc, 140, 900],  sky: [0x5f7290, 0xc7ced6], exposure: 0.98, road: 0xf2f2f2, ground: 0xe6e3da, grip: 0.95, particles: 'dust', wind: 1 },
+    clear:  { label: '맑음',  hemi: [0xd6e6ff, 0x7f7256, 0.75], sun: [0xfff0d2, 1.15, 110], fog: [0xcfe0f3, 220, 1500], sky: [0x3f7fd6, 0xdbe9f6], exposure: 1.02, road: 0xffffff, asphalt: 0.5, ground: 0xffffff, grip: 1.0, particles: null },
+    sunset: { label: '석양',  hemi: [0xffcfa8, 0x6b5a48, 0.6],  sun: [0xffb070, 1.0, 38],   fog: [0xf1c7a3, 200, 1400], sky: [0x4a5aa8, 0xffb27a], exposure: 1.0,  road: 0xf2e6da, asphalt: 0.6, ground: 0xf4dcc4, grip: 1.0, particles: null },
+    night:  { label: '밤',    hemi: [0x2a3a5c, 0x0e1116, 0.42], sun: [0x9fb4ff, 0.22, 90],  fog: [0x0a0f1c, 110, 900],  sky: [0x04070e, 0x131a2c], exposure: 0.95, road: 0xb8bcc6, asphalt: 0.95, ground: 0x9aa3b8, grip: 1.0, particles: null, dark: true },
+    rain:   { label: '비',    hemi: [0x9aa6b5, 0x55534d, 0.62], sun: [0xc0c8d0, 0.45, 100], fog: [0x9fa9b5, 90, 700],   sky: [0x5c6673, 0xaab3bd], exposure: 0.95, road: 0x7d8186, asphalt: 0.9, ground: 0xc7cbcf, grip: 0.78, particles: 'rain' },
+    snow:   { label: '눈',    hemi: [0xe8f0ff, 0xb9c0c8, 0.85], sun: [0xffffff, 0.65, 100], fog: [0xe6ecf2, 100, 800],  sky: [0x9fb0c4, 0xf0f4f8], exposure: 1.0,  road: 0xd9dde2, asphalt: 0.8, ground: 0xf4f7fa, grip: 0.62, particles: 'snow' },
+    windy:  { label: '강풍',  hemi: [0xc9d3dc, 0x6e6a60, 0.7],  sun: [0xe8e2d0, 0.8, 90],   fog: [0xb9c2cc, 140, 900],  sky: [0x5f7290, 0xc7ced6], exposure: 0.98, road: 0xf2f2f2, asphalt: 0.52, ground: 0xe6e3da, grip: 0.95, particles: 'dust', wind: 1 },
   };
-  PRESETS.cloudy = { label: '흐림', hemi: [0xbfc8d2, 0x66635b, 0.7], sun: [0xd9dbdd, 0.55, 95], fog: [0xb4bcc6, 160, 1000], sky: [0x6f7f92, 0xc3cad2], exposure: 0.97, road: 0xeeeeee, ground: 0xe3e2dc, grip: 1.0, particles: null };
+  PRESETS.cloudy = { label: '흐림', hemi: [0xbfc8d2, 0x66635b, 0.7], sun: [0xd9dbdd, 0.55, 95], fog: [0xb4bcc6, 160, 1000], sky: [0x6f7f92, 0xc3cad2], exposure: 0.97, road: 0xeeeeee, asphalt: 0.55, ground: 0xe3e2dc, grip: 1.0, particles: null };
   this.presets = PRESETS;
   this.wind = 0; this.gust = 0; this.windDir = [1, 0.2];   // 서→동 바람(월드 벡터)
   // 티북(T-Book) 연동: 티북이 「교통경찰GAME」 링크에 붙여 준 현재 날씨(open-meteo 종류)·기온·테마를 게임 프리셋으로 바꾼다.
@@ -110,7 +110,7 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
     }
     if (renderer) renderer.toneMappingExposure = P.exposure;
     var M = TG.mats || { road: [], ground: [] };
-    M.road.forEach(function (m) { m.color.setHex(P.road); });
+    M.road.forEach(function (m) { m.color.setHex(P.road); if (m.userData.asphalt && P.asphalt) m.color.multiplyScalar(P.asphalt); });   // (v0.10.167) 아스팔트만 어둡게 — 낮에 도로가 하얗게 떠 흰 차선(조명 안 받음)이 묻혔다
     M.ground.forEach(function (m) { m.color.setHex(P.ground); });
     kind = P.particles; points.visible = !!kind; if (kind) points.material = kind === 'rain' ? rainMat : kind === 'dust' ? dustMat : snowMat;
     self.wind = P.wind || 0;

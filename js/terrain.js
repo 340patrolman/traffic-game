@@ -1028,7 +1028,7 @@ TG.buildTerrain = function (scene, city, cfg) {
     gantry(ring, ((ex.atIndex - 12) % ring.N + ring.N) % ring.N, '↗ ' + info[0] + ' 출구|' + info[1] + ' · 우측', '본선|계속 주행');
   });
   mesh(busTextGeo.build(), new THREE.MeshBasicMaterial({ map: TG.tex.roadText('버스전용', '#2f6fd6'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false, false);
-  var roadMatT = new THREE.MeshLambertMaterial({ map: TG.tex.asphalt(), vertexColors: true }); TG.mats.road.push(roadMatT);
+  var roadMatT = new THREE.MeshLambertMaterial({ map: TG.tex.asphalt(), vertexColors: true }); roadMatT.userData.asphalt = true; TG.mats.road.push(roadMatT);
   mesh(road.build(), roadMatT, false, true);
   mesh(mark.build(), new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), false, false);
   Object.keys(signFaces).forEach(function (k) {
