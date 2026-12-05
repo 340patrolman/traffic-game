@@ -309,9 +309,9 @@ TG.Show = function (G) {
   // 끌기: 순찰차가 앞으로 가며 갓길로 붙고, 고장차는 줄 길이를 지키며 따라온다(줄은 늘어나지 않는다)
   function updatePull(dt) {
     var Q = S.tow, c = Q.car; Q.t += dt;
-    if (Q.t > 13) { pullReset(); followTow(true); return; }
-    followTow(false);
-    if (Q.t < 1.2) return;
+    if (Q.t > (Q.loop || 13)) { pullReset(); if (!Q.fixed) followTow(true); return; }
+    if (!Q.fixed) followTow(false);
+    if (Q.t < (Q.wait || 1.2)) return;
     var total = 34, l1 = S.L.half - 1.4;
     Q.v = Math.min(PULL_V, Q.v + 1.1 * dt); if (Q.s > total - 7) Q.v = Math.max(0, Math.min(Q.v, (total - Q.s) * 0.6));
     Q.s = Math.min(total, Q.s + Q.v * dt);
@@ -338,12 +338,23 @@ TG.Show = function (G) {
     var lat = Q.l0 + (lane(S.L.n - 3) - Q.l0) * u;
     putCar(Q.m, back, lat, u > 0 && u < 1 ? 0.2 * Math.sin(u * Math.PI) : 0); Q.m.visible = back > -65;
   }
+  // 사고 차량: 위치를 먼저 남기고(스프레이 표시) → 한 대는 순찰차가 끌고 → 움직이는 한 대는 스스로 갓길로 → 차로가 열린다
+  function updateCrash(dt) {
+    var Q = S.tow, B = Q.other; updatePull(dt);
+    var t = Q.t;
+    Q.marks.forEach(function (m, k) { m.visible = t > 1.2 + k * 0.22; });
+    var u = EASE((t - 7.5) / 4.5), back = B.back0 + (B.back1 - B.back0) * u, lat = B.lat0 + (S.L.half - 1.4 - B.lat0) * EASE((t - 7.5) / 3);
+    putCar(B.m, back, lat, B.yaw0 * (1 - EASE((t - 7.5) / 1.4)) + (u > 0 && u < 1 ? 0.14 * Math.sin(u * Math.PI) : 0));
+    var open = t > 12;
+    Q.open.visible = open; Q.openTag.visible = open; Q.haven.visible = t > 5.5; Q.tag.visible = t > 5.4; Q.markTag.visible = t > 1.2;
+  }
   function updateTow(dt) {
     for (var i = 0; i < S.blink.length; i++) S.blink[i].visible = (S.t % 0.8) < 0.45;
     var Q = S.tow; if (!Q) return;
     if (Q.kind === 'hook') updateHook();
     if (Q.kind === 'swerve') updateSwerve();
     if (Q.kind === 'pull') updatePull(dt);
+    if (Q.kind === 'crash') updateCrash(dt);
     if (Q.kind === 'rope') {                                   // 순찰차가 앞에 와 선 뒤 줄이 이어진다
       var u = EASE((S.t - 0.4) / 3), pb = Q.pb0 - 12 * (1 - u);
       patrol(pb, Q.car.lat, 0, true); Q.rope.visible = u >= 1; if (u >= 1) ropeBetween(Q.rope, pb, Q.car.lat, Q.car);
@@ -415,6 +426,28 @@ TG.Show = function (G) {
       S.tow = { kind: 'pull', car: car, rope: rope(), pb0: towFrontBack(car), tag: label(T[0], 50, l0, 3.4, '#ffcf3f') };
       pullReset();
     }
+    if (id === 'crash') {
+      car = broken(50, l0, 'sedan'); car.back0 = 50; car.lat0 = l0; blinkers(50, l0, car);
+      S.blink.forEach(function (m) { S.marks.remove(m); car.m.add(m); var dx = m.position.x - (S.L.x + l0), dz = m.position.z - (S.L.z0 + 50), h = TG.DIR_HEADING[S.L.d]; m.position.set(dx * Math.cos(h) - dz * Math.sin(h), m.position.y, dx * Math.sin(h) + dz * Math.cos(h)); m.rotation.y = 0; });
+      var other = { m: prop('tow_other', 'hatch', 0x6a3f52), back0: 55.3, back1: 27, lat0: lane(n - 1) - 0.7, yaw0: -0.42 };
+      putCar(other.m, other.back0, other.lat0, other.yaw0);
+      var os = sizeOf(other.m), marks = [];
+      // 바퀴 자리마다 ㄱ 자 표시(노란 스프레이)
+      [[50, l0, car, 0], [other.back0, other.lat0, os, other.yaw0]].forEach(function (c) {
+        var cb = c[0], cl = c[1], sz = c[2], yaw = c[3];
+        [[-1, -1], [-1, 1], [1, 1], [1, -1]].forEach(function (w) {
+          var a = w[0] * (sz.len / 2 + 0.15), b = w[1] * (sz.wid / 2 + 0.15), dl = b * Math.cos(yaw) - a * Math.sin(yaw), db = a * Math.cos(yaw) + b * Math.sin(yaw);
+          var m1 = block(0.75, 0.02, 0.16, 0xffe11f, cb + db, cl + dl - w[1] * 0.28, 0.13), m2 = block(0.16, 0.02, 0.75, 0xffe11f, cb + db - w[0] * 0.28, cl + dl, 0.13);
+          m1.visible = m2.visible = false; marks.push(m1, m2);
+        });
+      });
+      var open = block(6.4, 0.03, 22, 0x4aa8ff, 51, (lane(n - 2) + lane(n - 1)) / 2, 0.11, 0.28); open.visible = false;
+      var hv = block(2.4, 0.03, 36, 0x3fcf6a, 20, half - 1.4, 0.1, 0.4); hv.visible = false;
+      var ot = label(T[2], 47, l0 + 1.2, 0.6, '#9fd0ff'); ot.visible = false;
+      S.tow = { kind: 'crash', car: car, rope: rope(), pb0: towFrontBack(car), tag: label(T[1], 50, l0, 3.4, '#7ee08f'), wait: 5.6, loop: 18, fixed: true, other: other, marks: marks, open: open, openTag: ot, haven: hv };
+      S.tow.markTag = label(T[0], 58.5, lane(n - 2) - 0.4, 0.5, '#ffcf3f'); S.tow.markTag.visible = false;
+      pullReset();
+    }
     if (id === 'end') {
       var sl = half - 1.4; car = broken(30, sl, 'sedan'); blinkers(30, sl, car);
       patrol(towFrontBack(car), sl, 0, true); ropeBetween(rope(), towFrontBack(car), sl, car);
@@ -477,11 +510,11 @@ TG.Show = function (G) {
   var TSHOTS = {
     why: [[74, 21, 9], [49, 9.5, 0.5]], gear: [[68, 26, 12], [32, 11, 0]], air: [[73, 19.5, 11], [48, 10, 1]],
     hook: [[44.9, 11.7, 1.55], [47.6, 9.4, 0.5], 'close'], rope: [[63, 22, 8.5], [44, 10, 0.5]], stand: [[63, 21, 15], [42, 10, 0]],
-    pull: [[66, 27, 16], [30, 12, 0]], end: [[56, 28, 12], [24, 13, 0]]
+    pull: [[66, 27, 16], [30, 12, 0]], crash: [[77, 24, 18], [42, 8.6, 0], 'near'], end: [[56, 28, 12], [24, 13, 0]]
   };
   function shot(snap) {
-    var tbl = S.topic === 'winter' ? WSHOTS : S.topic === 'tow' ? TSHOTS : SHOTS, s = tbl[S.id] || tbl.end, portrait = window.innerHeight > window.innerWidth, k = portrait ? 1.12 : 1.3;   // 가로 화면은 낮아서 더 물러선다
-    var a = s[0], b = s[1], lb = b[0] + (portrait ? 0 : 14), p = P(b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * (portrait ? 0.62 : 0.85)), q = P(lb, b[1]);
+    var tbl = S.topic === 'winter' ? WSHOTS : S.topic === 'tow' ? TSHOTS : SHOTS, s = tbl[S.id] || tbl.end, portrait = window.innerHeight > window.innerWidth, k = portrait ? 1.12 : (s[2] === 'near' ? 0.85 : 1.3);   // 가로 화면은 낮아서 더 물러선다
+    var a = s[0], b = s[1], lb = b[0] + (portrait ? 0 : s[2] === 'near' ? -4 : 14), p = P(b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * (portrait ? 0.62 : 0.85)), q = P(lb, b[1]);
     S.portrait = portrait; S.camTo = [p.x, a[2] * (portrait ? k : 1.18), p.z]; S.lookTo = [q.x, b[2], q.z];
     if (s[2] === 'close') { var z = portrait ? 1.3 : 1.15, c0 = P(b[0] + (a[0] - b[0]) * z, b[1] + (a[1] - b[1]) * z), c1 = P(b[0], b[1]); S.camTo = [c0.x, b[2] + (a[2] - b[2]) * z, c0.z]; S.lookTo = [c1.x, b[2], c1.z]; }   // 손 크기 장면은 가까이서
     if (snap) { S.cam = S.camTo.slice(); S.look = S.lookTo.slice(); }
@@ -525,10 +558,12 @@ TG.Show = function (G) {
     el.querySelector('.sh-name').textContent = '📽 ' + S.D.title + ' · ' + S.D.from;
     el.querySelector('.sh-dots').innerHTML = S.D.steps.map(function (_, k) { return '<i class="' + (k === S.i ? 'now' : k < S.i ? 'done' : '') + '"></i>'; }).join('') + '<b>' + (S.i + 1) + ' / ' + n + '</b>';
     el.querySelector('h2').textContent = st.title;
-    el.querySelector('.sh-body').classList.toggle('long', st.text.join('').length > (last && S.topic === 'tow' ? 100 : 150));
-    el.querySelector('.sh-body').innerHTML = st.text.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + (st.warn ? '<p class="warn">⚠ ' + esc(st.warn) + '</p>' : '') + (st.note ? '<p class="note">' + esc(st.note) + '</p>' : '') + (st.scene ? '<p class="note">🎬 ' + esc(st.scene) + '</p>' : '');
+    el.querySelector('.sh-body').classList.toggle('long', (st.text.join('') + (st.field || '')).length > (last && S.topic === 'tow' ? 100 : 150));
+    el.querySelector('.sh-body').innerHTML = st.text.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + (st.warn ? '<p class="warn">⚠ ' + (st.warnHead ? esc(st.warnHead) + ' — ' : '') + esc(st.warn) + '</p>' : '') + (st.note ? '<p class="note">' + esc(st.note) + '</p>' : '') + (st.scene ? '<p class="note">🎬 ' + esc(st.scene) + '</p>' : '');
+    if (st.field) { var bd = el.querySelector('.sh-body'), fp = document.createElement('p'); fp.className = 'field'; fp.textContent = '🧭 현장 기준 — ' + st.field; bd.insertBefore(fp, bd.firstChild); }
     el.querySelector('.sh-end').innerHTML = last ? '<a class="sh-do" href="' + S.D.drill + '">' + esc(S.D.drillLabel || '🦺 직접 해보기') + '</a><a class="sh-book" href="' + S.D.back + '">📘 T-Book 으로</a>' + (S.D.more ? '<a class="sh-more" href="' + S.D.more.href + '">' + esc(S.D.more.label) + '</a>' : '') : '';
     el.querySelector('.sh-sheet').classList.toggle('end', last);
+    el.querySelector('.sh-sheet').classList.toggle('tall', !!(st.field && st.warn));
     el.querySelector('.sh-prev').disabled = S.i === 0;
     el.querySelector('.sh-next').textContent = last ? '🔁 처음부터' : '다음 ▶';
     el.querySelector('.sh-sheet').scrollTop = 0;
