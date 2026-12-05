@@ -304,10 +304,11 @@ TG.Enforcement = function (game) {
       var L2 = lawById('license');
       setTimeout(function () { game.hud.notice('MDT 면허 조회: 무면허 운전 확인 — 추가 조치 (+15) · ' + fmtArticle(L2), 'alert', 5200); TG.audio.alert(); }, 1800);
     } else setTimeout(function () { if (game.state === 'play') game.hud.hint('MDT 면허 조회: 이상 없음'); }, 1800);
+    var drunkStop = !!(car.violation && car.violation.type === 'drunk');   // (v0.10.176) 아래 setYield(false) 가 violation 을 지운다 — 그 뒤에 읽어 절차 화면이 한 번도 안 열렸다
     game.traffic.setYield(car, false);
     self.state = 'release'; releaseT = 4; game.hud.setTarget(null);
     // 음주 의심으로 세운 차는 여기서 끝나지 않는다 — 감지 → 음용수 → 측정 → 고지 → (불복 시) 채혈까지 밟는다.
-    if (car.violation && car.violation.type === 'drunk' && game.drunkProc) {
+    if (drunkStop && game.drunkProc) {
       setTimeout(function () { if (game.state === 'play') game.drunkProc.start(car); }, 900);
     }
   }
