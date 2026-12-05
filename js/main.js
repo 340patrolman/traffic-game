@@ -387,7 +387,7 @@
   // (v0.10.165) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
   function drillParam() { var m = /[?&]drill=(tow|scene)/.exec(location.search); if (m && m[1] === 'scene' && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
   // 📽 보여주기 주소 — ?show=rear (후방 안전조치) · ?drill=scene 도 같은 것
-  function showParam() { var m = /[?&]show=(rear)(&|$)/.exec(location.search); if (m) return m[1]; return /[?&]drill=scene(&|$)/.test(location.search) && !/[?&]play=1/.test(location.search) ? 'rear' : null; }
+  function showParam() { var m = /[?&]show=(rear|winter)(&|$)/.exec(location.search); if (m) return m[1]; return /[?&]drill=scene(&|$)/.test(location.search) && !/[?&]play=1/.test(location.search) ? 'rear' : null; }
   G.startShow = function (topic) {
     if (!TG.Show) return false;
     document.body.classList.add('showmode');

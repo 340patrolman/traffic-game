@@ -2186,11 +2186,13 @@ body.showmode #hud,body.showmode #touch,body.showmode #title,body.showmode .over
 #showUI .sh-body p{margin:0 0 7px;font-size:17px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
 #showUI .sh-body p.warn{color:#ff9b8f;font-weight:700}
 #showUI .sh-body p.note{font-size:13px;color:#aebacb}
-#showUI .sh-end{display:flex;gap:8px;margin:4px 0 2px}
+#showUI .sh-body.long p{font-size:14px;line-height:1.45;margin-bottom:4px}
+#showUI .sh-end{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 2px}
 #showUI .sh-end:empty{display:none}
 #showUI .sh-end a{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;text-decoration:none;font-weight:800;font-size:16px}
 #showUI .sh-do{background:rgba(255,207,63,.18);border:2px solid var(--accent);color:var(--accent)}
 #showUI .sh-book{background:rgba(77,141,255,.2);border:2px solid var(--blue);color:#cfe0ff}
+#showUI .sh-end .sh-more{flex:1 1 100%;min-height:42px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.28);color:#e6edf8;font-size:15px}
 #showUI .sh-nav{position:sticky;bottom:calc(-10px - var(--sa-b));display:flex;gap:8px;padding:8px 0 calc(2px + var(--sa-b));background:linear-gradient(rgba(9,14,26,0),rgba(9,14,26,.96) 30%)}
 #showUI .sh-nav button{min-height:52px;border-radius:14px;border:1px solid var(--edge);background:rgba(255,255,255,.08);color:inherit;font-size:16px;font-weight:800}
 #showUI .sh-prev{flex:1}

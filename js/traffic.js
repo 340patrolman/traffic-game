@@ -422,7 +422,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
         var pf = pl.forward(), ahead = (gx - pl.pos.x) * pf[0] + (gz - pl.pos.z) * pf[1];
         if (ahead > 0 && dist2 < 60 && Math.abs((gx - pl.pos.x) * -pf[1] + (gz - pl.pos.z) * pf[0]) < 8) continue;
       }
-      if (tooClose(gx, gz)) continue;
+      if (!(opts.at && opts.pack) && tooClose(gx, gz)) continue;   // pack = 보여주기에서 나란히 선 차(v0.10.169)
       var ctype = opts.type || TG.pick(rng, CITY_TYPES);
       car = makeCar(ctype, gx, gz, TG.DIR_HEADING[d], { violator: opts.violator, pedViolator: opts.pedViolator, straight: opts.straight, cruise: opts.cruise, wantsExit: opts.wantsExit, laneIdx: laneIdx, trait: opts.trait, noLicense: opts.noLicense, color: opts.color, mount: opts.mount, pmHelmet: opts.pmHelmet, pmTwo: opts.pmTwo });
       if (opts.at && opts.laneIdx === undefined) { var lf = city.laneFrame(gx, gz, TG.DIR_HEADING[d]); car.laneIdx = lf.lateral > 4 ? 1 : 0; }
