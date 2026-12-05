@@ -128,7 +128,7 @@
     }
     // 🏙 도시 공공데이터(v0.10.44) — 행사·축제·집회·교통량·단속 카메라. 지도 항목에 적힌 것만 읽는다(기본 지도는 없음)
     if (TG.Ontology) { G.onto = new TG.Ontology(G); G.onto.load(TG.MAP_ENTRY); }   // 🧭 정체 원인 온톨로지(v0.10.70 · 1단계 — 읽기만)
-    if (TG.CityData) { G.citydata = new TG.CityData(G); if (minimap) minimap.cd = G.citydata; G.citydata.load(TG.MAP_ENTRY, function () { if (G.state === 'title' && G.areaPicker) { var an = document.getElementById('areaName'); if (an) an.textContent = G.areaPicker.label(); } }); }
+    if (TG.CityData) { G.citydata = new TG.CityData(G); if (minimap) minimap.cd = G.citydata; G.citydata.load(TG.MAP_ENTRY, function () { if (G.state === 'title' && G.areaPicker) { var an = document.getElementById('areaName'); if (an) an.textContent = G.areaPicker.label(); if (G.hubMapLabel) G.hubMapLabel(); } }); }
     if (TG.JamPuzzle) G.jam = new TG.JamPuzzle(G);   // 🧩 꼬리물기 풀기
     if (TG.Here) G.here = new TG.Here(G);          // 📍 이 자리 — 지도가 품은 자료를 그 자리 기준으로 모아 보인다
     // 🏢 실제 건물 윤곽(1:1 지도 전용) — 지도 항목에 buildings 가 있을 때만
@@ -523,7 +523,7 @@
         var need = TG.UNITS.unlockOf ? TG.UNITS.unlockOf(u.id) : 0, lv = G.praise ? G.praise.level() : 0;
         var rk = G.praise && G.praise.rank ? G.praise.rank(need) : null;
         if (need > lv) { b.classList.add('locked'); b.setAttribute('data-need', need); }
-        var realTag = '<em class="' + (u.real ? 'ok' : 'dv') + '">' + (u.real ? '🚓 실제 순찰차로 운용 중인 차종' : '🎮 게임이 상상으로 올린 등급(실제 순찰 운용 아님)') + '</em>';
+        var realTag = '<em class="rt ' + (u.real ? 'ok' : 'dv') + '">' + (u.real ? '🚓 실제 순찰차로 운용 중인 차종' : '🎮 게임이 상상으로 올린 등급(실제 순찰 운용 아님)') + '</em>';
         b.innerHTML = '<b>' + u.name + (need > lv ? ' 🔒' : '') + '</b><span>' + u.desc + '</span>' + rows + realTag + spec +
           (need > lv ? '<em class="lk">🔒 ' + (rk ? rk.name : '다음 계급') + '부터 — 한 번 더 누르면 그냥 탑니다</em>' : '');
         box.appendChild(b);
@@ -609,10 +609,28 @@
     }
     // 🗺 첫 화면 지도 고르기(v0.10.40 · 소유자 「처음부터 선택하기가 가능한지」) — 전에는 교통시설 › 지도 안에 숨어 있었다.
     //  지도는 부팅 때 읽으므로 다른 지도를 누르면 판을 새로 연다. 운전 중에는 순환도로 밖 🛰 관문으로도 건너간다.
-    (function titleMore() {   // v0.10.106 「더보기」 상자 — 연 채로 두었으면 다음에도 열어 둔다(교실을 자주 여는 선생님용)
-      var d = $('titleMore'); if (!d) return;
-      if (TG.save.get('title_more', false)) d.open = true;
-      d.addEventListener('toggle', function () { TG.save.set('title_more', d.open); });
+    // 🧭 갈래 바로가기(v0.10.173 · 소유자 2026-12-05 「최초화면에서 각 항목별로 잘 찾아갈 수 있도록」) — 여섯 칸 중 하나를 누르면 그 갈래만 펼친다.
+    //  한 번 더 누르면 접는다. 마지막으로 연 갈래는 기기에 남겨 다음에도 펼쳐 둔다(교실을 자주 여는 선생님용 — 옛 「더보기」 상자 기억 title_more 를 이었다).
+    (function titleHub() {
+      var hub = $('tHub'); if (!hub) return;
+      var tiles = hub.querySelectorAll('[data-sec]'), secs = document.querySelectorAll('#tSecs .tsec');
+      function open(k, scroll) {
+        tiles.forEach(function (t) { var on = t.getAttribute('data-sec') === k; t.classList.toggle('on', on); t.setAttribute('aria-expanded', on ? 'true' : 'false'); });
+        var shown = null; secs.forEach(function (x) { x.hidden = x.getAttribute('data-sec') !== k; if (!x.hidden) shown = x; });
+        TG.save.set('title_sec', k || null);
+        if (shown && scroll && shown.scrollIntoView) setTimeout(function () { shown.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 30);
+      }
+      tiles.forEach(function (t) { input.bindTap(t, function () { open(t.classList.contains('on') ? null : t.getAttribute('data-sec'), true); }); });
+      document.querySelectorAll('#tSecs .tsec-x').forEach(function (b) { input.bindTap(b, function () { open(null); if (hub.scrollIntoView) hub.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); });
+      var sv = TG.save.get('title_sec', '?');   // '?' = 이 기기에서 한 번도 안 고름 → 옛 「더보기」 기억을 잇는다 · null = 다 접어 둠
+      if (sv === '?') sv = TG.save.get('title_more', false) ? 'duty' : null;
+      if (sv && document.querySelector('#tSecs .tsec[data-sec="' + sv + '"]')) open(sv, false);
+      G.hubMapLabel = function () {   // 지도 칸 밑줄 = 지금 지도 · 출발 동네 — 동네 이름을 칠할 때마다 같이 부른다
+        var mt = $('tHubMap'), on = document.querySelector('#mapChips .mapchip.on'), an = $('areaName'); if (!mt) return;
+        var nm = on && on.firstChild ? String(on.firstChild.textContent).trim().replace(/^\S+\s+/, '') : (city.mapName || '');
+        if (nm) mt.textContent = nm + (an && an.textContent ? ' · ' + an.textContent : '');
+      };
+      setTimeout(G.hubMapLabel, 0);   // 지도 단추·출발 지역을 그린 뒤
     })();
     (function mapChips() {
       var el = $('mapChips'), idx = TG.MAPS; if (!el) return;
@@ -642,7 +660,7 @@
       }
       G.areaPos = areaPos;
       function label() { var s = TG.save.get(KEY, null); if (!s) return '기본 자리'; var ij = s.split(','), N = city.nodes[+ij[0]] && city.nodes[+ij[0]][+ij[1]]; return N ? city.nodeName(N) : '기본 자리'; }
-      function paint() { var el = $('areaName'); if (el) el.textContent = label(); }
+      function paint() { var el = $('areaName'); if (el) el.textContent = label(); if (G.hubMapLabel) G.hubMapLabel(); }
       function summary(i, j) {
         var N = city.nodes[i][j], parts = [];
         if (G.pop && G.pop.ready && G.pop.ready()) { var dg = G.pop.dongOf(N); if (dg && dg.name) parts.push(dg.name); }

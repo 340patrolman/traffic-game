@@ -311,6 +311,44 @@ details.more .cars{margin:12px 0 8px}
 /* v0.10.140 폰에서 「⚙ 차량」을 펴면 순찰차 카드 6장이 한 줄에 끼어 장마다 42~57px · 높이 1,068px(글자가 한 자씩 세로로) — 375 실측. 줄을 넘기고 한 장 최소 폭을 준다 */
 details.more .cars{flex-wrap:wrap}
 details.more .cars .carpick{flex:1 1 128px;min-width:0}
+/* 🧭 첫 화면 갈래 바로가기(v0.10.173) — 여섯 칸(폰 세로 2열 · 가로 3열) · 누르면 그 갈래만 아래에 펼친다 */
+.thub{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:min(100%,420px);margin:10px auto 2px;pointer-events:auto}
+.thub-t{pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:76px;padding:7px 6px 8px;border-radius:14px;border:1.5px solid rgba(120,160,230,.34);background:rgba(255,255,255,.05);color:var(--fg);font-family:inherit;cursor:pointer;position:relative;transition:background .15s,border-color .15s}
+.thub-t i{font-style:normal;font-size:22px;line-height:1;margin-bottom:4px}
+.thub-t b{font-size:14.5px;font-weight:900;line-height:1.15;color:#fff;word-break:keep-all}
+.thub-t small{font-size:11px;font-weight:700;opacity:.7;line-height:1.25;margin-top:3px;word-break:keep-all}
+.thub-t[data-sec="show"]{border-color:rgba(255,200,80,.55);background:rgba(255,200,80,.08)}
+.thub-t[data-sec="edu"]{border-color:rgba(110,210,150,.5)}
+.thub-t.on{border-color:var(--blue);background:rgba(77,141,255,.22);box-shadow:0 0 0 2px rgba(77,141,255,.3)}
+.thub-t.on::after{content:'▾';position:absolute;right:8px;top:5px;font-size:12px;color:#cfe0ff}
+.tsec{margin:8px auto 0;width:100%;max-width:640px;box-sizing:border-box;text-align:left;border:1.5px solid rgba(77,141,255,.55);border-radius:16px;padding:8px 10px 10px;background:rgba(255,255,255,.035);pointer-events:auto;animation:tsecIn .18s ease-out}
+.tsec[hidden]{display:none}
+.tsec-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 2px 8px}
+.tsec-h b{font-size:14px;font-weight:900;color:#cfe0ff}
+.tsec-x{pointer-events:auto;flex:none;background:none;border:1px solid var(--edge);border-radius:12px;color:var(--dim);font:inherit;font-size:12px;padding:6px 10px;min-height:36px;cursor:pointer}
+.tsec .mgroup{border:0;padding:0;background:none}
+.tsec .mg-title{display:none}
+.tsec .cars{display:flex;gap:8px;margin:2px 0 8px;flex-wrap:wrap}
+.tsec .cars .carpick{flex:1 1 128px;min-width:0}
+.tsec .titlelinks{margin-top:10px}
+.tsec-note{font-size:12px;color:var(--dim);margin:0 2px 8px;line-height:1.45}
+.shpicks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.shpick{pointer-events:auto;display:flex;flex-direction:column;justify-content:center;min-height:58px;padding:8px 10px;border-radius:14px;border:1.5px solid rgba(255,200,80,.5);background:rgba(255,200,80,.08);color:#fff;text-decoration:none;font-weight:800;font-size:14px;line-height:1.2}
+.shpick small{font-size:11px;font-weight:700;opacity:.72;margin-top:3px;word-break:keep-all}
+.shpick:active,.thub-t:active{transform:scale(.97)}
+@keyframes tsecIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.tsec,.thub-t{animation:none;transition:none}}
+@media (max-width:350px){.thub-t i{font-size:20px}.thub-t b{font-size:13.5px}.thub-t small{font-size:10.5px}}
+/* 근무 단추는 두 칸 격자(한 줄에 하나씩 들쭉날쭉하던 것) · 설명 글은 이름 밑 줄로 */
+.tsec .mgroup.cop .mg-btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.tsec .mgroup.cop .mpick{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:50px;padding:6px 6px!important;line-height:1.2;word-break:keep-all}
+.tsec .mgroup.cop .mpick small{display:block;font-size:10.5px;font-weight:700;opacity:.72;margin-top:2px}
+/* 순찰차 카드: 고른 차만 자세히(한 줄 다 씀) · 나머지는 이름·제원·실제/상상 표시만 */
+.tsec .cars .carpick.sel{flex-basis:100%}
+.tsec .cars .carpick.unitcard:not(.sel)>span,.tsec .cars .carpick.unitcard:not(.sel)>em:not(.lk):not(.rt){display:none}
+/* 낮은 폰(360×640 등) — 이름을 줄여 갈래 여섯 칸이 첫 화면에 들게 */
+@media (orientation:portrait) and (max-height:700px){#title h1{font-size:34px;margin:2px 0}#title .workbtn{margin:8px auto 6px;padding:11px 14px 9px}.thub-t{min-height:66px}.thub{gap:6px}}
+@media (max-height:520px) and (min-aspect-ratio:4/3){.thub{grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:6px;margin-top:6px}.thub-t{min-height:60px;padding:5px 4px 6px}.thub-t i{font-size:18px;margin-bottom:2px}.thub-t b{font-size:13px}.thub-t small{font-size:10px}}
 .tbtn.hand{display:none;position:fixed;right:calc(16px + var(--sa-r));bottom:calc(200px + var(--sa-b));width:76px;height:76px;background:rgba(255,210,63,.22);border-color:rgba(255,210,63,.9)}
 .tbtn.hand .ico{font-size:28px}
 body.onfoot .tbtn.hand{display:flex}
