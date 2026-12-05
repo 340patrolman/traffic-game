@@ -987,11 +987,26 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       var clFr = city.frameAt(car.pos.x, car.pos.z, car.heading);
       if (clFr.kind === 'grid') extraT = -2.1 - (clFr.lateral - car.extra);
     }
+    car.farY = false;
+    // (v0.10.176) 긴 블록 = 교차로 사이가 300m 를 넘는 곧은 구간(서초구 1:1 은 378m~1.5km · 놀이용 80m · 축약 트윈은 130m 아래라 걸리지 않는다)
+    var longB = false;
+    if (!onLink && ap && ap.node) { var pn0 = city.nodeFrom(ap.node, (ap.d + 2) % 4); longB = !!pn0 && Math.hypot(ap.node.x - pn0.x, ap.node.z - pn0.z) > 300; }
     if (car.mode === 'yield' || car.mode === 'stopped') {
       var frame = city.frameAt(car.pos.x, car.pos.z, car.heading);
       var shoulder = onLink ? self.terrain.shoulderOf(cur.lp) : frame.shoulder;
       var laneOffNow = onLink ? cur.off : (frame.kind === 'grid' ? frame.lateral - car.extra : LANE);   // 경로점 기준 차로(현재 위치가 아니라) — 진동 방지
       // ↑ 경로점의 차로 = 지금 가로 위치 − 지금 옆 이동량. laneIdx 로 계산하면 차로를 바꾼 차(경로점은 옛 차로에 남는다)가 갓길 3.5m 앞에서 멈춰 「정차」가 끝내 안 됐다(2026-09-17 첫 출근 검사에서 찾음)
+      // (v0.10.176) 긴 블록(다음 경로점이 수백 m 앞): 몸이 「경로점 + 옆 이동」을 못 따라가 위 식이 0 아래로 나오고, 경로점을 곧장 겨눠
+      //  갓길까지 몇 분이 걸려 정차가 안 됐다(실측: 13.7m 중 2초에 0.1m). 이때는 **경로점의 가로 자리**를 직접 읽고, 아래에서 도로 중심선 기준으로 겨눈다.
+      //  짧은 블록에 걸면 선 차가 연석 쪽으로 머리를 튼다(놀이용 지도 「단속 정차→하차」·「정차 캠」 실패로 확인) — 긴 블록·유도 중에만.
+      if (longB && car.mode === 'yield' && frame.kind === 'grid' && !city.nearIntersectionZone(car.pos.x, car.pos.z)) {
+        var Ly = 4 + car.v * 0.45, wy = null;
+        for (var my = car.idx; my < path.length; my++) { var py = path[my]; if (Math.hypot(py.x - car.pos.x, py.z - car.pos.z) >= Ly || my === path.length - 1) { wy = py; break; } }
+        if (wy && Math.hypot(wy.x - car.pos.x, wy.z - car.pos.z) > Ly * 1.6) {
+          var rdY = city.roadOf(ap.node, ap.d), cY = rdY.axis === 'v' ? city.xs[rdY.idx] : city.zs[rdY.idx], fY = TG.DIR_VEC[ap.d], wPy = (rdY.axis === 'v' ? wy.x : wy.z) - cY;
+          if (Math.abs(wPy) < city.halfOf(rdY.axis, rdY.idx) + 2) { laneOffNow = wPy * (rdY.axis === 'v' ? -fY[1] : fY[0]); car.farY = true; }
+        }
+      }
       extraT = TG.clamp(shoulder - laneOffNow, 0, shoulder);   // 교차로 안에서는 다른 도로의 가로값이 잡힐 수 있다 — 범위를 묶는다
       car.yieldT += dt; target = Math.min(target, 5);
       var moved = frame.lateral >= shoulder - 0.8;
@@ -1061,7 +1076,8 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       //  경로 선분 방향을 쓰던 첫 시도는 1:1 의 듬성한 경로가 길 모양을 안 따라 차를 도로 밖으로 냈다).
       // (v0.10.145) **주행(drive) 중에만** — 정차 유도(yield) 중인 차에 걸면 이미 갓길에 선 차가 연석 쪽으로 머리를 틀어(방향 3.19 → 3.81) 「정차 완료」가 안 났다
       //  (상시 검증 「단속 정차→하차」·「정차 캠」이 v0.10.143 부터 두 번 연속 실패 · 켜고 끄며 가름).
-      if (!onLink && ap && car.mode === 'drive' && Math.hypot(tgt.x - car.pos.x, tgt.z - car.pos.z) > L * 1.6 && !city.nearIntersectionZone(car.pos.x, car.pos.z)) {
+      // (v0.10.176) 긴 블록에서는 정차 유도(farY)·유도 해제(release)도 같은 방식 — 옆 이동량을 경로점 가로 자리에서 셌으므로(위) 머리가 연석 쪽으로 틀리지 않는다
+      if (!onLink && ap && (car.mode === 'drive' || car.farY || (car.mode === 'release' && longB)) && Math.hypot(tgt.x - car.pos.x, tgt.z - car.pos.z) > L * 1.6 && !city.nearIntersectionZone(car.pos.x, car.pos.z)) {
         var rdA = city.roadOf(ap.node, ap.d), cA = rdA.axis === 'v' ? city.xs[rdA.idx] : city.zs[rdA.idx], hA = city.halfOf(rdA.axis, rdA.idx), fA = TG.DIR_VEC[ap.d], rA = [-fA[1], fA[0]];
         var cPerp = (rdA.axis === 'v' ? car.pos.x : car.pos.z) - cA, tPerp = (rdA.axis === 'v' ? tgt.x : tgt.z) - cA;
         if (Math.abs(cPerp) < hA + 2 && Math.abs(tPerp) < hA + 2) {
