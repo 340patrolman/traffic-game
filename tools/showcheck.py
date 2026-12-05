@@ -1,6 +1,6 @@
 """보여주기 설명 글 대조 — data/laws.json 의 show 칸(text·warn·note)이 T-Book 에 글자 그대로 있는지.
 usage: py -3.12 -X utf8 tools/showcheck.py <T-Book index.html>      (끝 코드 1 = 어긋남 → 글을 T-Book 최신 판에 맞춘다)
-공백·글머리표만 무시한다. `scene`(장면에 대한 게임의 말)과 이름표(labels)·제목은 대조하지 않는다."""
+공백·글머리표만 무시한다. `scene`(장면에 대한 게임의 말)·`field`(소유자 현장 기준 — 티북에 넣기 전)·이름표(labels)·제목은 대조하지 않는다."""
 import sys, os, re, io, json, html
 
 if len(sys.argv) < 2:
@@ -27,4 +27,7 @@ for topic, v in show.items():
     for m in miss:
         print('   %s %s | %s' % m)
     bad += len(miss)
+    for st in v['steps']:
+        if st.get('field'):
+            print('   (현장 기준 · 티북에 아직 없을 수 있음) %s | %s' % (st['id'], st['field']))
 sys.exit(1 if bad else 0)
