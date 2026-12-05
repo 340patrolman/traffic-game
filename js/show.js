@@ -1,0 +1,320 @@
+// 📽 보여주기(v0.10.165) — T-Book 에서 바로 열리는 **자동 시범 + 한 걸음씩 설명**.
+//  소유자(2026-11-28): 「라바콘으로 후방안전조치 … 바로 먼저 보여주고 하나하나 설명 · 통과를 하는 게 너무 많고 정보 전달이 제대로 되지 않아」.
+//  첫 화면·인트로·조작 없이 현장이 나오고, 장면이 스스로 움직이며, 「이전·다음」으로 넘긴다. 끝에 「직접 해보기」(종전 ?drill=)와 「T-Book 으로」.
+//  글·숫자는 data/laws.json 의 show 칸(T-Book 문장 그대로) — 코드에 적지 않는다. 차 속도·라바콘 개수·카메라 자리는 게임 설계값.
+//  게임 규칙(점수·감점·사건 감독)은 돌지 않는다 — main 의 상태 'show' 에서 신호·교통·이 파일만 돈다.
+TG.Show = function (G) {
+  var self = this, THREE_ = THREE, city = G.city, scene = G.scene, camera = G.camera, traffic = G.traffic, signals = G.signals;
+  var el = null, S = null;   // S = 지금 장면
+  var EASE = function (t) { t = TG.clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+  function data(topic) { return G.laws && G.laws.show && G.laws.show[topic]; }
+
+  // ---------- 자리: 편도 차로가 가장 많은 남북 길의 긴 구간에서 북쪽(−z)으로 달리는 방향. back = 사고 차에서 뒤(상류)로 m, lat = 중앙선에서 오른쪽 m ----------
+  function place() {
+    var xs = city.xs, zs = city.zs, bi = 0, bj = 0, best = -1, i, j;
+    for (i = 0; i < xs.length; i++) for (j = 0; j < zs.length - 1; j++) {
+      var len = zs[j + 1] - zs[j], sc = city.lanesOf('v', i) * 1000 + Math.min(len, 600);
+      if (len >= 330 && sc > best) { best = sc; bi = i; bj = j; }
+    }
+    if (best < 0) return null;
+    var len2 = zs[bj + 1] - zs[bj];
+    return { i: bi, j: bj, x: xs[bi], z0: zs[bj] + TG.clamp(len2 - 280, 90, 140), n: city.lanesOf('v', bi), half: city.halfOf('v', bi), node: city.nodes[bi][bj], up: zs[bj + 1], d: 2 };
+  }
+  function P(back, lat) { return { x: S.L.x + lat, z: S.L.z0 + back }; }
+  function lane(k) { return city.laneOff('v', S.L.i, k); }
+
+  // ---------- 글자 표지(화면에서 늘 같은 크기) — 같은 글은 그림을 한 번만 만든다 ----------
+  var LABELS = {};
+  function labelMat(text, color) {
+    var key = text + '|' + (color || ''); if (LABELS[key]) return LABELS[key];
+    var cv = document.createElement('canvas'), c = cv.getContext('2d'), fs = 54, pad = 26;
+    c.font = '800 ' + fs + 'px "Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+    var w = Math.ceil(c.measureText(text).width) + pad * 2, h = fs + 34; cv.width = w; cv.height = h;
+    c.font = '800 ' + fs + 'px "Apple SD Gothic Neo","Noto Sans KR",sans-serif';
+    c.fillStyle = 'rgba(8,12,22,.86)'; c.strokeStyle = color || '#ffcf3f'; c.lineWidth = 6;
+    var r = 22; c.beginPath(); c.moveTo(r, 3); c.arcTo(w - 3, 3, w - 3, h - 3, r); c.arcTo(w - 3, h - 3, 3, h - 3, r); c.arcTo(3, h - 3, 3, 3, r); c.arcTo(3, 3, w - 3, 3, r); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = color || '#ffcf3f'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText(text, w / 2, h / 2 + 3);
+    var tex = new THREE_.CanvasTexture(cv); tex.minFilter = THREE_.LinearFilter;
+    return (LABELS[key] = { mat: new THREE_.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false }), w: w, h: h });
+  }
+  function label(text, back, lat, y, color) {
+    var M = labelMat(text, color), sp = new THREE_.Sprite(M.mat);
+    var hh = 0.045; sp.scale.set(hh * M.w / M.h, hh, 1); sp.renderOrder = 20;
+    var p = P(back, lat); sp.position.set(p.x, y, p.z); S.labels.add(sp); return sp;
+  }
+  function bar(back0, back1, lat, color, wide) {
+    var len = Math.abs(back1 - back0), m = new THREE_.Mesh(new THREE_.BoxGeometry(wide || 0.35, 0.05, len), new THREE_.MeshBasicMaterial({ color: color || 0xffcf3f }));
+    var p = P((back0 + back1) / 2, lat); m.position.set(p.x, 0.09, p.z); S.marks.add(m); return m;
+  }
+  // 거리 자: 갓길 바깥에 노란 줄 + 50·100·150m 눈금
+  function ruler() {
+    var lat = S.L.half - 0.6; bar(0, 150, lat, 0xffcf3f, 0.28);
+    [0, 50, 100, 150].forEach(function (b) { var m = new THREE_.Mesh(new THREE_.BoxGeometry(2.2, 0.06, 0.5), new THREE_.MeshBasicMaterial({ color: 0xffcf3f })); var p = P(b, lat); m.position.set(p.x, 0.1, p.z); S.marks.add(m); });
+    [50, 100, 150].forEach(function (b) { label(b + 'm', b, lat + 2.2, 3.2); });
+  }
+
+  var CONE_K = 2.1;   // 폰에서 보이게 실제보다 크게(그림 설계값)
+  // ---------- 라바콘 ----------
+  //  lanes = 막는 차로 수(1 = 바깥 한 차로 · 2 = 두 차로). 50·100·150m 에 비스듬한 묶음 셋 + 막은 쪽 안쪽 경계 줄.
+  function coneSpots(lanes) {
+    var n = S.L.n, inner = lane(n - lanes) - 1.75, outer = lane(n - 1) + 1.5, out = [];
+    for (var b = 10; b <= 146; b += 17) { if (Math.abs(b - 50) < 7 || Math.abs(b - 100) < 7) continue; out.push({ back: b, lat: inner + 0.25, row: true }); }
+    [50, 100, 150].forEach(function (c) {
+      var m = lanes === 2 ? 5 : 3;
+      for (var k = 0; k < m; k++) { var t = k / (m - 1); out.push({ back: c + 4 - t * 8, lat: outer + (inner + 0.25 - outer) * t, tier: c }); }
+    });
+    return out;
+  }
+  // 라바콘을 목표 자리로 — 없는 것은 위에서 내려와 놓이고, 있는 것은 미끄러져 간다. delay = 하나씩 놓이는 간격(초)
+  function setCones(lanes, o) {
+    o = o || {}; var spots = coneSpots(lanes);
+    spots.forEach(function (sp, k) {
+      var c = S.cones[k];
+      var jl = o.jitter ? (k % 2 ? 1 : -1) * (0.55 + 0.55 * Math.abs(Math.sin(k * 7.31))) : 0, jb = o.jitter ? Math.cos(k * 4.77) * 2.4 : 0;
+      if (!c) {
+        var cm = S.conePool[k];
+        if (!cm) { cm = S.conePool[k] = G.iscene.coneMesh(0, 0, k % 2 === 0); cm.scale.setScalar(CONE_K); if (cm.material.emissive) cm.material.emissive.setHex(k % 2 === 0 ? 0xa84a00 : 0x6a2c00); }
+        c = S.cones[k] = { mesh: cm, back: sp.back, lat: sp.lat, tb: sp.back, tl: sp.lat, born: o.instant ? -9 : S.t + k * (o.delay === undefined ? 0.09 : o.delay), hit: 0 };
+        S.group.add(c.mesh);
+      }
+      c.tb = sp.back + jb; c.tl = sp.lat + jl; c.from = { back: c.back, lat: c.lat }; c.mt = o.instant ? -9 : S.t + (o.wait || 0);
+      if (o.instant) { c.back = c.tb; c.lat = c.tl; }
+    });
+    while (S.cones.length > spots.length) S.group.remove(S.cones.pop().mesh);
+    // 차량 AI 에게 막힌 차로를 알린다(막은 차로의 차는 안쪽으로 옮기고 서행 — js/traffic.js zones)
+    var zs = [], n = S.L.n, o0 = P(0, 0);
+    for (var q = 0; q < lanes; q++) zs.push({ x: o0.x, z: o0.z, d: S.L.d, axis: 'v', idx: S.L.i, lane: n - 1 - q, back: 150 });
+    traffic.control.zones = zs;
+  }
+  function clearCones() { S.cones.forEach(function (c) { S.group.remove(c.mesh); }); S.cones = []; traffic.control.zones = []; }
+  function updateCones() {
+    for (var k = 0; k < S.cones.length; k++) {
+      var c = S.cones[k], u = EASE((S.t - c.mt) / 1.1);
+      if (c.from && S.t >= c.mt) { c.back = c.from.back + (c.tb - c.from.back) * u; c.lat = c.from.lat + (c.tl - c.from.lat) * u; if (u >= 1) c.from = null; }
+      var p = P(c.back, c.lat), a = S.t - c.born;
+      c.mesh.visible = a >= 0; c.mesh.position.set(p.x, a < 0.35 && a >= 0 ? (1 - a / 0.35) * 2.2 : 0, p.z); c.mesh.rotation.set(0, 0, 0);
+    }
+  }
+
+  // ---------- 순찰차(방패) ----------
+  function patrol(back, lat, yaw, visible) {
+    var pl = G.player, p = P(back, lat);
+    pl.teleport(p.x, p.z, TG.DIR_HEADING[S.L.d] + yaw); pl.setSiren(true); pl.hazard = true; pl.mesh.visible = visible !== false;
+    S.patrol = { back: back, lat: lat, yaw: yaw, on: visible !== false };
+  }
+  function patrolAway() { patrol(60, S.L.half + 60, 0, false); }   // 길 밖 먼 곳에 감춘다(교통은 순찰차 둘레만 남긴다)
+  function patrolParked() { patrol(40, lane(S.L.n - 1) - 0.4, -0.26, true); }
+
+  // ---------- 지나가는 차 ----------
+  function spawnCar(k, back, v) {
+    var p = P(back, lane(k));
+    for (var i = 0; i < traffic.cars.length; i++) { var o = traffic.cars[i]; if (Math.abs(o.pos.x - p.x) < 2.4 && Math.abs(o.pos.z - p.z) < 16) return null; }
+    var types = ['sedan', 'hatch', 'suv', 'sedan', 'suv', 'van'];
+    return traffic.spawn({ at: { x: p.x, z: p.z, d: S.L.d, node: S.L.node }, v: v, cruise: v + 1.5, straight: true, violator: false, trait: null, laneIdx: k, type: types[S.spawnN++ % types.length] });
+  }
+  function updateTraffic(dt) {
+    S.spawnT -= dt;
+    if (S.spawnT <= 0) {
+      S.spawnT = 1.5;
+      var n = S.L.n, k = S.spawnN % n;
+      if (S.avoid !== undefined && k === S.avoid) k = Math.max(0, k - 1);
+      spawnCar(k, Math.min(270, S.L.up - S.L.z0 - 14), 12);
+    }
+    var cs = traffic.cars;
+    for (var i = cs.length - 1; i >= 0; i--) { var c = cs[i]; if (c.mode === 'drive' && c.pos.z - S.L.z0 < -70) traffic.remove(c); }
+  }
+
+  // ---------- 최초 충격용 라바콘: 한 대가 못 보고 치고 지나간다 ----------
+  var HIT_BACK = 168;
+  function impactReset() {
+    var n = S.L.n;
+    if (!S.first) { S.first = G.iscene.coneMesh(0, 0, true); S.first.scale.setScalar(CONE_K * 1.35); if (S.first.material.emissive) S.first.material.emissive.setHex(0xa84a00); S.group.add(S.first); }
+    var p = P(HIT_BACK, lane(n - 1) - 0.6); S.first.position.set(p.x, 0, p.z); S.first.rotation.set(0, 0, 0); S.first.visible = true;
+    if (S.hitCar) { scene.remove(S.hitCar.mesh); S.hitCar = null; }
+    if (!S.hitMesh) S.hitMesh = new THREE_.Mesh(TG.vehmesh.build('sedan', 0x6f7d94, false), new THREE_.MeshLambertMaterial({ vertexColors: true }));
+    var mesh = S.hitMesh; scene.add(mesh); S.hitCar = { mesh: mesh, back: 232, lat: lane(n - 1) - 0.6, v: 15, hit: -1 };
+    S.hitT = 0;
+  }
+  function updateImpact(dt) {
+    var H = S.hitCar; if (!H) return;
+    S.hitT += dt;
+    if (H.hit < 0 && H.back <= HIT_BACK + 2.4) { H.hit = S.t; S.pop = label('퍽!', HIT_BACK, H.lat + 1.5, 4.2, '#ff6b5a'); if (TG.audio.thump) TG.audio.thump(1); if (S.voice) TG.haptic(TG.HAPTIC.bad); }
+    if (H.hit >= 0) {
+      H.v = Math.max(0, H.v - 7 * dt);                       // 소리를 듣고 급히 줄이며 왼쪽(열린 차로)으로
+      H.lat += (lane(S.L.n - 3) - H.lat) * Math.min(1, dt * 0.9);
+      var a = S.t - H.hit, q = P(HIT_BACK - Math.min(a, 1.1) * 7, lane(S.L.n - 1) - 0.6 + Math.min(a, 1.1) * 2.4);
+      S.first.position.set(q.x, Math.max(0.3, Math.sin(Math.min(1, a / 1.1) * Math.PI) * 2.1), q.z); S.first.rotation.set(Math.min(a * 5, 4.6), 0, Math.min(a * 3, 1.5));
+      if (S.pop && a > 1.8) { S.labels.remove(S.pop); S.pop = null; }
+    }
+    H.back -= H.v * dt;
+    var p = P(H.back, H.lat); H.mesh.position.set(p.x, 0, p.z); H.mesh.rotation.y = TG.DIR_HEADING[S.L.d] + (H.hit >= 0 && H.v > 1 ? 0.07 : 0);
+    if (S.hitT > 9) impactReset();
+  }
+
+  // ---------- 불꽃신호기 · 경찰관 ----------
+  function flares(on) {
+    S.flares.forEach(function (f) { S.group.remove(f); }); S.flares = [];
+    if (!on) return;
+    var outer = lane(S.L.n - 1) + 1.2, inner = lane(S.L.n - 2) - 1.2;
+    [0, 1, 2, 3].forEach(function (k) { var t = k / 3, p = P(186 - t * 22, outer + (inner - outer) * t), m = S.flarePool[k] || (S.flarePool[k] = G.iscene.flareMesh(p.x, p.z)); m.position.set(p.x, 0, p.z); m.scale.set(1.6, 1.6, 1.6); S.group.add(m); S.flares.push(m); });
+  }
+  function officer(on) {
+    S.officer = null; if (S.officerA) S.officerA.rig.group.visible = false;
+    if (!on || !TG.Character || !TG.Character.actor) return;
+    var s = P(42, lane(S.L.n - 1) + 1.2), t = P(30, S.L.half + 2.2), a = S.officerA;
+    if (!a) a = S.officerA = TG.Character.actor(scene, G.terrain, 'officer', s.x, s.z, Math.PI / 2);
+    a.pos.x = s.x; a.pos.z = s.z; a.v = 0; a.heading = Math.PI / 2; a.rig.group.visible = true; a.goTo(t.x, t.z, 1.5); a.face(0); S.officer = a;
+  }
+
+  // ---------- 장면 ----------
+  //  base(i): i 번째 장면이 시작할 때의 세상(앞 장면까지의 결과를 한 번에) — 이전·다음 어느 쪽으로 와도 같다
+  var ORDER = ['why', 'shield', 'cones', 'two', 'zigzag', 'impact', 'flare', 'out', 'end'];
+  function enter(idx) {
+    var st = S.D.steps[idx], id = st.id, at = ORDER.indexOf(id);
+    S.i = idx; S.t = 0; S.spawnT = 0.2; S.id = id; S.avoid = undefined;
+    while (S.labels.children.length) S.labels.remove(S.labels.children[0]);
+    while (S.marks.children.length) { var mk = S.marks.children[0]; S.marks.remove(mk); mk.geometry.dispose(); mk.material.dispose(); }
+    S.pop = null; if (S.hitCar) { scene.remove(S.hitCar.mesh); S.hitCar = null; } if (S.first) S.first.visible = false;
+    flares(false); officer(false); clearCones();
+    G.player.mesh.visible = true;
+    if (at <= 0) patrolAway();
+    if (at === 1) { patrol(150, lane(S.L.n - 1), 0, true); S.drive = { from: 150, to: 40 }; } else S.drive = null;
+    if (at >= 2) patrolParked();
+    if (at === 2) setCones(1, { delay: 0.12 });
+    if (at === 3) { setCones(1, { instant: true }); setCones(2, { delay: 0.12, wait: 0.6 }); }
+    if (at === 4) { setCones(2, { instant: true }); S.jit = false; }
+    if (at >= 5) setCones(2, { instant: true, jitter: true });
+    if (at === 5) { impactReset(); S.avoid = S.L.n - 1; }
+    if (at >= 6) flares(true);
+    if (at === 7) officer(true);
+    // 장면을 바로 열 때 막힌 차로의 라바콘 구간에 이미 서 있던 차는 치운다(새로 오는 차는 앞에서 차로를 옮긴다)
+    if (at <= 1) S.avoid = S.L.n - 1;
+    var shut = lane(S.L.n - (at >= 3 ? 2 : 1)) - 1.9, far = at <= 1 ? 280 : 215;
+    for (var q = traffic.cars.length - 1; q >= 0; q--) { var cq = traffic.cars[q]; if (cq.mode !== 'drive') continue; var bk = cq.pos.z - S.L.z0, lt = cq.pos.x - S.L.x; if (bk > -20 && bk < far && lt > shut) traffic.remove(cq); }
+    // 표지
+    var half = S.L.half;
+    if (id === 'why') { label('사고 차량', 0, lane(S.L.n - 1), 4, '#ff6b5a'); label('뒤에서 오는 차', 70, lane(1), 5, '#9fd0ff'); }
+    if (id === 'shield') { bar(0, 30, half - 0.6, 0x778899, 0.3); bar(30, 50, half - 0.6, 0xffcf3f, 0.7); label('후방 30~50m', 40, half + 2.5, 3.4); label('약 15도', 40, lane(S.L.n - 1), 4.6, '#9fd0ff'); }
+    if (id === 'cones') { ruler(); }
+    if (id === 'two') { ruler(); label('2개 차로', 72, lane(S.L.n - 3), 4.4, '#ff6b5a'); }
+    if (id === 'zigzag') { label('일렬 = 차선처럼 보인다', 70, lane(S.L.n - 3), 4.2, '#c8d2e0'); }
+    if (id === 'impact') { label('가장 뒤 라바콘', HIT_BACK, S.L.half, 4.2); }
+    if (id === 'flare') { label('불꽃신호기', 182, S.L.half, 4.2, '#ff9a3a'); label('200m 가시거리', 195, lane(0), 6.5, '#ff9a3a'); }
+    if (id === 'out') { label('차 흐름 바깥(가드레일 외측)', 30, half + 3, 3.8, '#7ee08f'); }
+    if (id === 'end') { ruler(); }
+    shot(idx === 0 && !S.started); S.started = true;
+    paint();
+    if (S.voice) speak();
+  }
+
+  // ---------- 카메라: [뒤, 오른쪽, 높이] 에서 [뒤, 오른쪽, 높이] 를 본다 ----------
+  var SHOTS = {
+    why: [[70, 26, 15], [12, 10, 0]], shield: [[68, 24, 11], [24, 12, 0]], cones: [[188, 19, 27], [90, 11, 0]],
+    two: [[176, 12, 25], [84, 9, 0]], zigzag: [[128, 7, 5.5], [70, 11.5, 0]], impact: [[190, 28, 9], [160, 11, 0]],
+    flare: [[226, 22, 17], [150, 10, 0]], out: [[62, 32, 10], [28, 15, 0.5]], end: [[206, 34, 50], [80, 9, 0]]
+  };
+  function shot(snap) {
+    var s = SHOTS[S.id] || SHOTS.end, portrait = window.innerHeight > window.innerWidth, k = portrait ? 1.12 : 1.3;   // 가로 화면은 낮아서 더 물러선다
+    var a = s[0], b = s[1], lb = b[0] + (portrait ? 0 : 14), p = P(b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * (portrait ? 0.62 : 0.85)), q = P(lb, b[1]);
+    S.portrait = portrait; S.camTo = [p.x, a[2] * (portrait ? k : 1.18), p.z]; S.lookTo = [q.x, b[2], q.z];
+    if (snap) { S.cam = S.camTo.slice(); S.look = S.lookTo.slice(); }
+  }
+  function updateCamera(dt) {
+    var k = 1 - Math.exp(-2.2 * dt);
+    for (var i = 0; i < 3; i++) { S.cam[i] += (S.camTo[i] - S.cam[i]) * k; S.look[i] += (S.lookTo[i] - S.look[i]) * k; }
+    var w = window.innerWidth, h = window.innerHeight, portrait = h > w;
+    if (S.portrait !== portrait) shot(false);
+    // 설명 칸이 가리는 만큼 장면을 위(세로)·왼쪽(가로)으로 민다
+    var sheet = el && el.querySelector('.sh-sheet'), sw = sheet ? sheet.offsetWidth : 0, sh = sheet ? sheet.offsetHeight : 0;
+    var ox = portrait ? 0 : Math.round(sw * 0.5), oy = portrait ? Math.round(sh * 0.46) : 0;
+    var key = w + 'x' + h + ':' + ox + ',' + oy;
+    var fov = portrait ? 66 : 52;
+    if (S.viewKey !== key || camera.fov !== fov) { S.viewKey = key; camera.fov = fov; camera.aspect = w / h; camera.setViewOffset(w, h, ox, oy, w, h); camera.updateProjectionMatrix(); }
+    camera.position.set(S.cam[0], S.cam[1], S.cam[2]); camera.lookAt(S.look[0], S.look[1], S.look[2]);
+    if (G.world && G.world.followSun) { var m = P(60, 8); G.world.followSun(m.x, m.z); }
+  }
+
+  // ---------- 설명 칸 ----------
+  function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  function buildUI() {
+    el = document.createElement('div'); el.id = 'showUI';
+    el.innerHTML = '<div class="sh-top"><span class="sh-name"></span><button class="sh-x" aria-label="보여주기 닫기">✕</button></div>' +
+      '<div class="sh-sheet" role="region" aria-label="설명"><div class="sh-dots"></div><h2></h2><div class="sh-body" aria-live="polite"></div><div class="sh-end"></div>' +
+      '<div class="sh-nav"><button class="sh-prev">◀ 이전</button><button class="sh-voice" aria-pressed="false">🔇 소리</button><button class="sh-next">다음 ▶</button></div></div>';
+    document.body.appendChild(el);
+    var on = function (sel, fn) { el.querySelector(sel).addEventListener('click', function (e) { e.preventDefault(); fn(); }); };
+    on('.sh-prev', function () { self.go(S.i - 1); });
+    on('.sh-next', function () { if (S.i >= S.D.steps.length - 1) self.go(0); else self.go(S.i + 1); });
+    on('.sh-voice', function () { self.voice(!S.voice); });
+    on('.sh-x', function () { location.href = location.pathname; });
+    window.addEventListener('keydown', function (e) {
+      if (!document.body.classList.contains('showmode') || !S) return;
+      if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { e.preventDefault(); self.go(S.i + (e.code === 'ArrowRight' ? 1 : -1)); }
+      if (!(e.ctrlKey || e.metaKey || e.altKey) && e.code !== 'Tab' && e.code !== 'Enter' && e.code !== 'Space') e.stopImmediatePropagation();
+    }, true);
+  }
+  function paint() {
+    var st = S.D.steps[S.i], n = S.D.steps.length, last = S.i === n - 1;
+    el.querySelector('.sh-name').textContent = '📽 ' + S.D.title + ' · ' + S.D.from;
+    el.querySelector('.sh-dots').innerHTML = S.D.steps.map(function (_, k) { return '<i class="' + (k === S.i ? 'now' : k < S.i ? 'done' : '') + '"></i>'; }).join('') + '<b>' + (S.i + 1) + ' / ' + n + '</b>';
+    el.querySelector('h2').textContent = st.title;
+    el.querySelector('.sh-body').innerHTML = st.text.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + (st.warn ? '<p class="warn">⚠ ' + esc(st.warn) + '</p>' : '') + (st.note ? '<p class="note">' + esc(st.note) + '</p>' : '');
+    el.querySelector('.sh-end').innerHTML = last ? '<a class="sh-do" href="' + S.D.drill + '">🦺 직접 해보기</a><a class="sh-book" href="' + S.D.back + '">📘 T-Book 으로</a>' : '';
+    el.querySelector('.sh-prev').disabled = S.i === 0;
+    el.querySelector('.sh-next').textContent = last ? '🔁 처음부터' : '다음 ▶';
+    el.querySelector('.sh-sheet').scrollTop = 0;
+  }
+  function speak() {
+    var st = S.D.steps[S.i];
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
+    if (TG.audio.say) TG.audio.say((st.title + '. ' + st.text.join(' ')).replace(/→/g, ', 그다음 ').replace(/~/g, '에서 ').replace(/\+/g, ' 와 '), { kind: 'narrator' });
+  }
+  self.voice = function (on) {
+    if (!S) return; S.voice = !!on;
+    var b = el.querySelector('.sh-voice'); b.textContent = on ? '🔊 소리' : '🔇 소리'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (on) { TG.audio.setMuted(false); TG.audio.resume(); speak(); } else { TG.audio.setMuted(true); try { window.speechSynthesis.cancel(); } catch (e) { } }
+  };
+
+  // ---------- 바깥에서 쓰는 것 ----------
+  self.start = function (topic) {
+    var D = data(topic), L = place();
+    if (!D || !L || !G.iscene) return false;
+    G.cfg.DESPAWN = 700;   // 보여주기는 한 구간을 멀리까지 본다 — 이 화면을 나가면 새로 고쳐지므로 되돌리지 않는다
+    S = { topic: topic, D: D, L: L, i: 0, t: 0, cones: [], conePool: [], flares: [], flarePool: [], spawnT: 0, spawnN: 0, voice: false, started: false,
+          group: new THREE_.Group(), labels: new THREE_.Group(), marks: new THREE_.Group() };
+    scene.add(S.group); scene.add(S.labels); scene.add(S.marks);
+    document.body.classList.add('showmode');
+    if (G.weather && G.weather.set) G.weather.set('night');
+    signals.set(L.node, 'v', 'green');
+    while (traffic.cars.length) traffic.remove(traffic.cars[0]); if (G.peds) while (G.peds.peds.length) G.peds.remove(G.peds.peds[0]);
+    var c = P(0, lane(L.n - 1)); S.crash = traffic.spawnIncident('crash', { x: c.x, z: c.z, heading: TG.DIR_HEADING[L.d] });
+    TG.audio.setMuted(true);
+    buildUI(); enter(0);
+    // 첫 장면부터 길에 차가 있게
+    for (var k = 0; k < L.n - 1; k++) { spawnCar(k, 80 + k * 26, 12); spawnCar(k, 160 + ((k * 37) % 50), 12); }
+    return true;
+  };
+  self.go = function (i) { if (!S) return; enter(TG.clamp(i, 0, S.D.steps.length - 1)); };
+  self.state = function () { return S ? { topic: S.topic, i: S.i, id: S.id, n: S.D.steps.length, cones: S.cones.length, flares: S.flares.length, cars: traffic.cars.length, t: +S.t.toFixed(1), at: [S.L.i, S.L.j, S.L.z0], hit: S.hitCar ? S.hitCar.hit : null } : null; };
+  self.tick = function (dt) {
+    if (!S) return;
+    S.t += dt;
+    signals.update(dt);
+    if (S.t < dt * 1.5 || (S.sigT = (S.sigT || 0) + dt) > 8) { S.sigT = 0; signals.set(S.L.node, 'v', 'green'); }
+    updateTraffic(dt); traffic.update(dt, 0); traffic.separate();
+    if (S.drive) {
+      var u = EASE((S.t - 0.4) / 3.6), b = S.drive.from + (S.drive.to - S.drive.from) * u;
+      patrol(b, lane(S.L.n - 1) - 0.4 * u, -0.26 * EASE((u - 0.7) / 0.3), true);
+      if (u >= 1) S.drive = null;
+    }
+    G.player.update(Math.min(dt, 0.001));
+    G.player.sigT = (G.player.sigT || 0) + dt;
+    if (S.id === 'zigzag' && !S.jit && S.t > 3.2) { S.jit = true; setCones(2, { jitter: true }); while (S.labels.children.length) S.labels.remove(S.labels.children[0]); label('삐뚤빼뚤 — "뭔가 이상하다"', 70, lane(S.L.n - 3), 4.2); }
+    updateCones();
+    if (S.id === 'impact') updateImpact(dt);
+    for (var i = 0; i < S.flares.length; i++) { var g = S.flares[i].userData.glow; if (g) { var s = 2.6 * (1 + 0.24 * Math.sin(S.t * 9 + i * 2)); g.scale.set(s, s, 1); } }
+    if (S.officer) S.officer.update(dt);
+    updateCamera(dt);
+  };
+};

@@ -216,7 +216,8 @@
     // ⚠ $ 는 bindUI() 안 지역 도우미다 — 여기서 쓰면 ReferenceError 가 나고,
     //    그 밑의 requestAnimationFrame(loop) 가 아예 안 돌아 **?test=1 · ?nointro=1 에서는 게임 루프가 안 돈다**.
     //    검사는 T.step() 으로 손수 감아 돌리므로 이것을 한 판도 잡지 못했다(v0.9.84 브라우저 페인에서 발견).
-    if (noIntro || isTest) { var bg0 = document.getElementById('boot'); if (bg0) bg0.style.display = 'none'; showTitle(); if (!isTest && drillParam() && G.startDrill) { hud.showTouch(true); G.startDrill(drillParam()); } }
+    if (noIntro || isTest) { var bg0 = document.getElementById('boot'); if (bg0) bg0.style.display = 'none'; showTitle(); if (!isTest && drillParam() && G.startDrill) { hud.showTouch(true); G.startDrill(drillParam()); } if (!isTest && showParam()) G.startShow(showParam()); }
+    else if (showParam()) { var bg1 = document.getElementById('boot'); if (bg1) bg1.style.display = 'none'; TG.audio.setMuted(true); showTitle(); G.startShow(showParam()); }   // 📽 보여주기는 첫 화면·인트로 없이 바로(소리는 설명 칸의 🔇 를 누를 때)
     else bootGate();
 
     requestAnimationFrame(loop);
@@ -383,7 +384,27 @@
   G.classUrl = function (k) { return CLASS_URL + '?class=' + k; };
   // 🦺 현장 안전 연습 바로 열기 주소 — ?drill=tow|scene (T-Book 「🎮 게임에서 해보기」 단추가 이것을 쓴다 · v0.10.161)
   var DRILL_KO = { tow: '🪝 견인고리·견인줄 연습', scene: '🚧 사고 현장 후방 안전조치 연습' };
-  function drillParam() { var m = /[?&]drill=(tow|scene)/.exec(location.search); return m ? m[1] : null; }
+  // (v0.10.165) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
+  function drillParam() { var m = /[?&]drill=(tow|scene)/.exec(location.search); if (m && m[1] === 'scene' && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
+  // 📽 보여주기 주소 — ?show=rear (후방 안전조치) · ?drill=scene 도 같은 것
+  function showParam() { var m = /[?&]show=(rear)(&|$)/.exec(location.search); if (m) return m[1]; return /[?&]drill=scene(&|$)/.test(location.search) && !/[?&]play=1/.test(location.search) ? 'rear' : null; }
+  G.startShow = function (topic) {
+    if (!TG.Show) return false;
+    document.body.classList.add('showmode');
+    var wait = document.getElementById('showWait');
+    if (!wait) { wait = document.createElement('div'); wait.id = 'showWait'; document.body.appendChild(wait); }
+    wait.textContent = '📽 보여주기를 준비합니다…';
+    var fail = function (why) { wait.innerHTML = '<p></p><a href="' + location.pathname + '">게임 첫 화면으로</a>'; wait.firstChild.textContent = '📽 ' + why; };
+    var tries = 0, go = function () {
+      if (!G.laws || !G.laws.show) { if (!G.laws && ++tries < 100) { setTimeout(go, 150); return; } fail('설명 자료를 읽지 못했습니다 — 새로 고침 해 주세요'); return; }
+      start(settings.car, 'free');
+      if (!G.show) G.show = new TG.Show(G);
+      G.state = 'show';
+      if (!G.show.start(topic)) { TG.audio.setMuted(!settings.sound); showTitle(); fail('이 지도에서는 보여주기를 열 수 없습니다'); return; }
+      wait.parentNode.removeChild(wait);
+    };
+    go(); return true;
+  };
   function bootGate() {
     var EL = function (id) { return document.getElementById(id); };   // $ 는 init 안 지역 도우미라 여기서는 못 쓴다
     var box = EL('boot'); if (!box) { startIntro(); return; }
@@ -3618,6 +3639,8 @@
         player.update(0.0001);
         if (intro.t > 15) endIntro();
       }
+    } else if (G.state === 'show') {
+      G.show.tick(dt);   // 📽 보여주기: 신호·교통·장면만(점수·감점·사건 감독은 돌지 않는다)
     } else if (G.state === 'title' || G.state === 'end') {
       var t = now / 1000 * 0.25;
       if (G.state === 'title') {   // 타이틀이 무음이면 게임이 꺼진 것처럼 보인다 — 소리가 풀리면 조용한 테마를 돌린다
@@ -3639,6 +3662,7 @@
     TG.test = {
       start: function (car) { start(car || 'sedan'); },
       drill: function (k) { return G.startDrill(k); },
+      show: function (k) { return G.startShow(k || 'rear'); },
       state: function () {
         var fr = player ? city.frameAt(player.pos.x, player.pos.z, player.heading) : null;
         return { state: G.state, paused: G.paused, score: G.score, stops: G.stats ? G.stats.stops : 0, cars: traffic.cars.length, peds: peds.peds.length,
@@ -3763,10 +3787,10 @@
   G.endMapLink = endMapLink;
   function bootMap(done) {
     if (location.protocol.indexOf('http') !== 0) { log('file:// — 지도 파일을 읽지 않고 기본 지도(서초구)로 시작합니다'); done(); return; }
-    var qs = new URLSearchParams(location.search), want = qs.get('map') || (isTest || drillParam() ? 'seocho' : TG.save.get('map', null));   // 검사는 지도를 안 적으면 늘 기본 지도(검사 좌표가 그 지도 기준이다)
+    var shw = showParam(), qs = new URLSearchParams(location.search), want = qs.get('map') || (isTest ? 'seocho' : shw ? 'seocho-1to1' : drillParam() ? 'seocho' : TG.save.get('map', null));   // 검사는 지도를 안 적으면 늘 기본 지도(검사 좌표가 그 지도 기준이다)
     // (v0.10.64 · 소유자 「1:1 지도가 메인이지만 선택할 수 있게」) 예전 판에서 기본 지도가 저장된 기기는 **한 번만** 메인(1:1)으로 옮긴다 — 그 뒤 고른 것은 그대로 기억한다
-    if (!isTest && !drillParam() && !qs.get('map') && want === 'seocho' && !TG.save.get('mapMain', null)) { want = null; TG.save.set('map', null); }
-    if (!isTest && !drillParam()) TG.save.set('mapMain', 1);
+    if (!isTest && !drillParam() && !shw && !qs.get('map') && want === 'seocho' && !TG.save.get('mapMain', null)) { want = null; TG.save.set('map', null); }
+    if (!isTest && !drillParam() && !shw) TG.save.set('mapMain', 1);
     if (!isTest && !drillParam() && !qs.get('map') && TG.PlaceKey && TG.PlaceKey.param()) want = 'seocho-full';   // 🔗 ?at= (지도 「여기서 근무해 보기」) — 지도를 안 적었으면 메인 지도에서
     if (qs.get('enter') === 'gate') G.enterGate = true;   // 관문으로 건너온 판 — 시작 자리를 관문 앞으로
     fetch('data/maps/index.json').then(function (r) { return r.json(); }).then(function (idx) {

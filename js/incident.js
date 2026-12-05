@@ -24,6 +24,9 @@ TG.IncidentScene = function (game) {
   // (v0.10.161) 날씨 이름은 weather.name 이다 — kind 로 읽어 비·눈에는 불꽃신호기를 요구하지 않고 있었다(T-Book 「눈·비·안개·야간 시 … 불꽃신호기 추가 설치」).
   function dark() { return !!(game.weather && (game.weather.dark || game.weather.name === 'rain' || game.weather.name === 'snow')); }
   self.darkNow = dark;
+  // 📽 보여주기(js/show.js)가 같은 모양의 라바콘·불꽃신호기를 쓴다
+  self.coneMesh = function (x, z, glow) { return coneMesh(x, z, glow); };
+  self.flareMesh = function (x, z) { return flareMesh(x, z); };
 
   // 현장 차량이 선 도로를 읽는다. 격자 도로에서만 쓴다(연결로 현장은 다음 판).
   function frameOf(car) {

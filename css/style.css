@@ -2168,3 +2168,41 @@ label.opt.has-pic>span{flex:0 0 auto;white-space:nowrap}label.opt.has-pic select
 @keyframes gd-mvf{0%,18%{transform:translateY(6px)}70%,100%{transform:translate(-300px,-144px)}}
 @keyframes gd-mv2{0%,18%{transform:scale(1.1)}70%,100%{transform:translate(-160px,-260px) scale(1.1)}}
 @keyframes gd-mvf2{0%,18%{transform:translateY(6px)}70%,100%{transform:translate(-160px,-254px)}}
+
+/* 📽 보여주기(v0.10.165) — 게임 조작·계기는 감추고 설명 칸만 */
+body.showmode #hud,body.showmode #touch,body.showmode #title,body.showmode .overlay:not(#showUI){display:none!important}
+#showUI{position:fixed;inset:0;z-index:60;pointer-events:none;color:#f4f7fb}
+#showUI button,#showUI a{pointer-events:auto;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#showUI .sh-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:calc(8px + var(--sa-t)) calc(12px + var(--sa-r)) 10px calc(12px + var(--sa-l));background:linear-gradient(rgba(6,10,20,.82),rgba(6,10,20,0))}
+#showUI .sh-name{flex:1;font-size:14px;font-weight:800;text-shadow:0 1px 4px #000}
+#showUI .sh-x{width:44px;height:44px;border-radius:12px;border:1px solid var(--edge);background:rgba(10,14,22,.8);color:inherit;font-size:20px}
+#showUI .sh-sheet{position:absolute;left:0;right:0;bottom:0;max-height:48vh;overflow:auto;pointer-events:auto;background:rgba(9,14,26,.93);border-top:2px solid var(--accent);border-radius:18px 18px 0 0;padding:10px calc(16px + var(--sa-r)) calc(10px + var(--sa-b)) calc(16px + var(--sa-l))}
+#showUI .sh-dots{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+#showUI .sh-dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.22)}
+#showUI .sh-dots i.done{background:rgba(255,207,63,.55)}
+#showUI .sh-dots i.now{width:22px;border-radius:5px;background:var(--accent)}
+#showUI .sh-dots b{margin-left:auto;font-size:13px;color:#c3cddb}
+#showUI h2{margin:2px 0 6px;font-size:22px;line-height:1.3;color:var(--accent)}
+#showUI .sh-body p{margin:0 0 7px;font-size:17px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+#showUI .sh-body p.warn{color:#ff9b8f;font-weight:700}
+#showUI .sh-body p.note{font-size:13px;color:#aebacb}
+#showUI .sh-end{display:flex;gap:8px;margin:4px 0 2px}
+#showUI .sh-end:empty{display:none}
+#showUI .sh-end a{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;text-decoration:none;font-weight:800;font-size:16px}
+#showUI .sh-do{background:rgba(255,207,63,.18);border:2px solid var(--accent);color:var(--accent)}
+#showUI .sh-book{background:rgba(77,141,255,.2);border:2px solid var(--blue);color:#cfe0ff}
+#showUI .sh-nav{position:sticky;bottom:calc(-10px - var(--sa-b));display:flex;gap:8px;padding:8px 0 calc(2px + var(--sa-b));background:linear-gradient(rgba(9,14,26,0),rgba(9,14,26,.96) 30%)}
+#showUI .sh-nav button{min-height:52px;border-radius:14px;border:1px solid var(--edge);background:rgba(255,255,255,.08);color:inherit;font-size:16px;font-weight:800}
+#showUI .sh-prev{flex:1}
+#showUI .sh-voice{flex:0 0 96px;font-size:14px!important}
+#showUI .sh-voice[aria-pressed="true"]{border-color:var(--ok);color:var(--ok)}
+#showUI .sh-next{flex:2;background:var(--accent)!important;border-color:var(--accent)!important;color:#1b1500!important;font-size:18px!important}
+#showUI .sh-prev:disabled{opacity:.35}
+@media (orientation:landscape){
+#showUI .sh-sheet{left:auto;top:0;width:min(380px,46vw);max-height:none;border-top:0;border-left:2px solid var(--accent);border-radius:0;padding-top:calc(10px + var(--sa-t))}
+#showUI .sh-top{right:min(380px,46vw)}
+#showUI h2{font-size:19px}
+#showUI .sh-body p{font-size:15px}
+}
+#showWait{position:fixed;inset:0;z-index:61;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;padding:24px;text-align:center;background:#090e1a;color:#f4f7fb;font-size:17px;font-weight:800}
+#showWait a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:12px;border:2px solid var(--accent);color:var(--accent);text-decoration:none}
