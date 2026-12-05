@@ -27,7 +27,8 @@ TG.buildTerrain = function (scene, city, cfg) {
   if (TG.MAP && TG.MAP.scale1to1 && city && city.xs && city.zs) {
     var gx0 = city.xs[0], gx1 = city.xs[city.xs.length - 1], gz0 = city.zs[0], gz1 = city.zs[city.zs.length - 1];
     FLAT = { x0: gx0 - 120, x1: gx1 + 120, z0: gz0 - 120, z1: gz1 + 120 };
-    if (Math.max(gx1 - gx0, gz1 - gz0) > 1500) {   // (v0.10.42) 서초구 1:1 전역: 둘레도 도시다 — 순환도로 바깥 300m 까지 평지(가짜 언덕·웅덩이 위로 관문 길이 다리가 되던 것)
+    {   // (v0.10.42) 서초구 1:1 전역: 둘레도 도시다 — 순환도로 바깥 300m 까지 평지(가짜 언덕·웅덩이 위로 관문 길이 다리가 되던 것)
+      //  (v0.10.166) 격자 1.5km 가 안 되는 실측 지도(서초역 1:1)에도 같이 — 순환도로가 평지 상자 밖의 가짜 산(축약 지도용 봉우리) 위로 높이 112m 까지 올라가 차가 못 올라갔다
       var HXf = (gx1 - gx0) / 2, HZf = (gz1 - gz0) / 2, cxf = (gx0 + gx1) / 2, czf = (gz0 + gz1) / 2;
       var RAf = Math.max(440, HXf * 1.35 + 160, HXf * 1.5 + 100), RBf = Math.max(420, HZf * 1.35 + 160, HZf * 1.5 + 100);
       FLAT = { x0: cxf - RAf - 300, x1: cxf + RAf + 300, z0: czf - RBf - 300, z1: czf + RBf + 300 };
