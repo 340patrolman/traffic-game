@@ -384,10 +384,10 @@
   G.classUrl = function (k) { return CLASS_URL + '?class=' + k; };
   // 🦺 현장 안전 연습 바로 열기 주소 — ?drill=tow|scene (T-Book 「🎮 게임에서 해보기」 단추가 이것을 쓴다 · v0.10.161)
   var DRILL_KO = { tow: '🪝 견인고리·견인줄 연습', scene: '🚧 사고 현장 후방 안전조치 연습' };
-  // (v0.10.165) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
-  function drillParam() { var m = /[?&]drill=(tow|scene)/.exec(location.search); if (m && m[1] === 'scene' && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
-  // 📽 보여주기 주소 — ?show=rear (후방 안전조치) · ?drill=scene 도 같은 것
-  function showParam() { var m = /[?&]show=(rear|winter)(&|$)/.exec(location.search); if (m) return m[1]; return /[?&]drill=scene(&|$)/.test(location.search) && !/[?&]play=1/.test(location.search) ? 'rear' : null; }
+  // (v0.10.170 부터 견인도 같다) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
+  function drillParam() { var m = /[?&]drill=(tow|scene)/.exec(location.search); if (m && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
+  // 📽 보여주기 주소 — ?show=rear|winter|tow · &play=1 이 없는 ?drill=scene·tow 도 같은 것(T-Book 단추)
+  function showParam() { var m = /[?&]show=(rear|winter|tow)(&|$)/.exec(location.search); if (m) return m[1]; var d = /[?&]drill=(scene|tow)(&|$)/.exec(location.search); return d && !/[?&]play=1/.test(location.search) ? (d[1] === 'tow' ? 'tow' : 'rear') : null; }
   G.startShow = function (topic) {
     if (!TG.Show) return false;
     document.body.classList.add('showmode');

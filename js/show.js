@@ -1,4 +1,4 @@
-// 📽 보여주기(v0.10.165) — T-Book 에서 바로 열리는 **자동 시범 + 한 걸음씩 설명**. 주제: rear(후방 안전조치) · winter(겨울 폭설·결빙, v0.10.169)
+// 📽 보여주기(v0.10.165) — T-Book 에서 바로 열리는 **자동 시범 + 한 걸음씩 설명**. 주제: rear(후방 안전조치) · winter(겨울 폭설·결빙, v0.10.169) · tow(견인고리·견인줄, v0.10.170)
 //  소유자(2026-11-28): 「라바콘으로 후방안전조치 … 바로 먼저 보여주고 하나하나 설명 · 통과를 하는 게 너무 많고 정보 전달이 제대로 되지 않아」.
 //  첫 화면·인트로·조작 없이 현장이 나오고, 장면이 스스로 움직이며, 「이전·다음」으로 넘긴다. 끝에 「직접 해보기」(종전 ?drill=)와 「T-Book 으로」.
 //  글·숫자는 data/laws.json 의 show 칸(T-Book 문장 그대로) — 코드에 적지 않는다. 차 속도·라바콘 개수·카메라 자리는 게임 설계값.
@@ -118,7 +118,7 @@ TG.Show = function (G) {
     if (S.spawnT <= 0 && !S.noSpawn) {
       var snowy = S.topic === 'winter';
       S.spawnT = snowy ? 2.2 : 1.5;
-      var n = S.L.n, k = S.spawnN % n;
+      var n = S.L.n, k = S.spawnN % (S.maxLane || n);
       if (S.avoid !== undefined && k === S.avoid) k = Math.max(0, k - 1);
       if (S.avoid2 !== undefined && (k === S.avoid2 || k === S.avoid)) k = k % Math.max(1, n - 2);
       spawnCar(k, Math.min(270, S.L.up - S.L.z0 - 14), snowy ? 7 : 12);
@@ -194,7 +194,8 @@ TG.Show = function (G) {
   function clearWinter() {
     S.live.forEach(function (m) { scene.remove(m); }); S.live = [];
     S.stuck.forEach(function (q) { if (traffic.cars.indexOf(q.c) >= 0) traffic.remove(q.c); }); S.stuck = [];
-    S.slide = null; S.pair = null; S.noSpawn = false;
+    S.slide = null; S.pair = null; S.noSpawn = false; S.tow = null; S.maxLane = undefined;
+    S.blink.forEach(function (m) { if (m.parent && m.parent !== S.marks) { m.parent.remove(m); m.geometry.dispose(); m.material.dispose(); } }); S.blink = [];
   }
   function clearRoad(back0, back1) {
     for (var i = traffic.cars.length - 1; i >= 0; i--) { var c = traffic.cars[i]; if (c.mode !== 'drive') continue; var bk = c.pos.z - S.L.z0, lt = c.pos.x - S.L.x; if (bk > back0 && bk < back1 && lt > 0) traffic.remove(c); }
@@ -263,6 +264,164 @@ TG.Show = function (G) {
     if (id === 'end') { patrol(42, half - 1.4, 0, true); }
   }
 
+  // ---------- 🪝 견인 편(v0.10.170) — 맑은 낮. 글은 laws.json show.tow, 여기는 장면만(줄 길이·속도·크기·색은 게임 설계값) ----------
+  var ROPE = 4.6, PULL_V = 4;
+  function sizeOf(m) { var g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); var bb = g.boundingBox; return { len: bb.max.z - bb.min.z, wid: bb.max.x - bb.min.x }; }
+  // 장면용 부품(구멍·고리·줄) — mesh 는 바깥에서 자리 잡는다
+  function part(geo, color) { var m = new THREE_.Mesh(geo, new THREE_.MeshBasicMaterial({ color: color })); S.marks.add(m); return m; }
+  // 비상등: 네 귀퉁이 주황 불이 깜박인다
+  function blinkers(back, lat, sz) {
+    [-1, 1].forEach(function (a) { [-1, 1].forEach(function (c) { S.blink.push(block(0.22, 0.16, 0.14, 0xffa51f, back + a * (sz.len / 2 + 0.02), lat + c * (sz.wid / 2 - 0.2), 0.78)); }); });
+  }
+  function broken(back, lat, type) {
+    var m = prop('tow_' + type, type, type === 'bus' ? 0x3f7f5a : 0x8d6a3b), sz = sizeOf(m);
+    putCar(m, back, lat, 0);
+    return { m: m, back: back, lat: lat, len: sz.len, wid: sz.wid };
+  }
+  function rope() { return part(new THREE_.BoxGeometry(0.1, 0.1, 1), 0xffd23f); }
+  function putRope(r, a, b) {   // a, b = 세계 좌표 {x,z}
+    var len = Math.max(0.1, Math.hypot(b.x - a.x, b.z - a.z));
+    r.position.set((a.x + b.x) / 2, 0.55, (a.z + b.z) / 2); r.scale.set(1, 1, len); r.rotation.y = Math.atan2(b.x - a.x, b.z - a.z);
+  }
+  function towOfficer(back, lat, toBack, toLat) {
+    if (!TG.Character || !TG.Character.actor) return;
+    var p = P(back, lat), q = P(toBack, toLat), a = S.officerA, h = Math.atan2(q.x - p.x, q.z - p.z);
+    if (!a) a = S.officerA = TG.Character.actor(scene, G.terrain, 'officer', p.x, p.z, h);
+    a.pos.x = p.x; a.pos.z = p.z; a.v = 0; a.heading = h; a.rig.group.visible = true; a.goTo(p.x, p.z, 1); a.face(h); S.officer = a;
+  }
+  // 갓길·안전지대 표시(초록 바닥)
+  function haven(back0, back1) { block(2.4, 0.03, back1 - back0, 0x3fcf6a, (back0 + back1) / 2, S.L.half - 1.4, 0.1, 0.4); }
+  // 순찰차가 고장차 앞(back 이 작은 쪽)에 선 자리
+  function towFrontBack(car) { return car.back - car.len / 2 - ROPE - G.player.len / 2 - 0.2; }
+  // 순찰차 자리·고장차 앞 끝에서 줄을 긋는다
+  function ropeBetween(r, pb, plat, car) { putRope(r, P(pb + G.player.len / 2 + 0.2, plat), P(car.back - car.len / 2, car.lat)); }
+  // 끌려가는 차를 따라가는 카메라 — 처음부터 갓길에 닿을 때까지 크게 보인다
+  function followTow(snap) {
+    var mb = S.tow.mid.z - S.L.z0, portrait = window.innerHeight > window.innerWidth, c = P(mb + (portrait ? 25 : 22), S.L.half + (portrait ? 6.5 : 9)), l = P(mb - 8, 11.2);
+    S.camTo = [c.x, portrait ? 13.5 : 11, c.z]; S.lookTo = [l.x, 0, l.z]; if (snap) { S.cam = S.camTo.slice(); S.look = S.lookTo.slice(); }
+  }
+  function pullReset() {
+    var Q = S.tow, c = Q.car; Q.t = 0; Q.s = 0; Q.v = 0; Q.pb = Q.pb0; Q.plat = c.lat0;
+    c.back = c.back0; c.lat = c.lat0; Q.front = P(c.back - c.len / 2, c.lat); Q.mid = P(c.back, c.lat);
+    putCar(c.m, c.back, c.lat, 0); patrol(Q.pb, Q.plat, 0, true); ropeBetween(Q.rope, Q.pb, Q.plat, c);
+    Q.tag.position.set(Q.mid.x, 3.4, Q.mid.z);
+  }
+  // 끌기: 순찰차가 앞으로 가며 갓길로 붙고, 고장차는 줄 길이를 지키며 따라온다(줄은 늘어나지 않는다)
+  function updatePull(dt) {
+    var Q = S.tow, c = Q.car; Q.t += dt;
+    if (Q.t > 13) { pullReset(); followTow(true); return; }
+    followTow(false);
+    if (Q.t < 1.2) return;
+    var total = 34, l1 = S.L.half - 1.4;
+    Q.v = Math.min(PULL_V, Q.v + 1.1 * dt); if (Q.s > total - 7) Q.v = Math.max(0, Math.min(Q.v, (total - Q.s) * 0.6));
+    Q.s = Math.min(total, Q.s + Q.v * dt);
+    var at = function (s) { return { back: Q.pb0 - s, lat: c.lat0 + (l1 - c.lat0) * EASE(s / 20) }; };
+    var n = at(Q.s), n2 = at(Q.s + 0.5), p0 = P(n.back, n.lat), p1 = P(n2.back, n2.lat), h = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+    Q.pb = n.back; Q.plat = n.lat; patrol(n.back, n.lat, h - TG.DIR_HEADING[S.L.d], true);
+    var back = G.player.len / 2 + 0.2, R = { x: p0.x - Math.sin(h) * back, z: p0.z - Math.cos(h) * back };
+    var F = Q.front, d = Math.hypot(F.x - R.x, F.z - R.z);
+    if (d > ROPE) { F.x = R.x + (F.x - R.x) * ROPE / d; F.z = R.z + (F.z - R.z) * ROPE / d; }
+    var M = Q.mid, e = Math.hypot(M.x - F.x, M.z - F.z) || 1; M.x = F.x + (M.x - F.x) * (c.len / 2) / e; M.z = F.z + (M.z - F.z) * (c.len / 2) / e;
+    var ch = Math.atan2(F.x - M.x, F.z - M.z); c.m.position.set(M.x, 0, M.z); c.m.rotation.y = ch;
+    putRope(Q.rope, R, F);
+    Q.tag.position.set(M.x, 3.4, M.z);
+  }
+  // 고리: 앞에서 다가와 돌며 구멍에 들어간다
+  function updateHook() {
+    var Q = S.tow, u = EASE(((S.t % 5) - 0.5) / 2.8), p = P(Q.hole - 0.14 - (1 - u) * 0.95, Q.lat);
+    Q.hook.position.set(p.x, 0.55, p.z); Q.hook.rotation.set(0, TG.DIR_HEADING[S.L.d], (1 - u) * Math.PI * 8);
+  }
+  // 뒤에서 오던 차가 서 있는 고장차를 늦게 보고 급히 피한다(되풀이). 17 → 8 → 14m/s 로 끊김 없이, 멀리 가서 사라진다
+  function updateSwerve() {
+    var Q = S.tow, t = S.t % 14, u1 = Math.min(Math.max(t - 3, 0), 1.5), u2 = Math.min(Math.max(t - 4.5, 0), 1.5);
+    var back = t < 3 ? 128 - 17 * t : 77 - (17 * u1 - 3 * u1 * u1) - (8 * u2 + 2 * u2 * u2) - 14 * Math.max(t - 6, 0), u = EASE((86 - back) / 22);
+    var lat = Q.l0 + (lane(S.L.n - 3) - Q.l0) * u;
+    putCar(Q.m, back, lat, u > 0 && u < 1 ? 0.2 * Math.sin(u * Math.PI) : 0); Q.m.visible = back > -65;
+  }
+  function updateTow(dt) {
+    for (var i = 0; i < S.blink.length; i++) S.blink[i].visible = (S.t % 0.8) < 0.45;
+    var Q = S.tow; if (!Q) return;
+    if (Q.kind === 'hook') updateHook();
+    if (Q.kind === 'swerve') updateSwerve();
+    if (Q.kind === 'pull') updatePull(dt);
+    if (Q.kind === 'rope') {                                   // 순찰차가 앞에 와 선 뒤 줄이 이어진다
+      var u = EASE((S.t - 0.4) / 3), pb = Q.pb0 - 12 * (1 - u);
+      patrol(pb, Q.car.lat, 0, true); Q.rope.visible = u >= 1; if (u >= 1) ropeBetween(Q.rope, pb, Q.car.lat, Q.car);
+    }
+  }
+  // 교통은 안쪽 차로로만 — 고장차 차로와 갓길 쪽은 비운다
+  function towLanes(keep) {
+    var n = S.L.n, o0 = P(0, 0), zs = [];
+    S.maxLane = Math.max(1, keep);
+    for (var k = S.maxLane; k < n; k++) zs.push({ x: o0.x, z: o0.z, d: S.L.d, axis: 'v', idx: S.L.i, lane: k, back: 150 });
+    traffic.control.zones = zs;
+    var edge = lane(S.maxLane) - 1.9;
+    for (var i = traffic.cars.length - 1; i >= 0; i--) { var c = traffic.cars[i]; if (c.mode !== 'drive') continue; var bk = c.pos.z - S.L.z0, lt = c.pos.x - S.L.x; if (bk > -40 && bk < 400 && lt > edge) traffic.remove(c); }
+  }
+  function enterTow(st) {
+    var id = st.id, n = S.L.n, half = S.L.half, T = st.labels || [], l0 = lane(n - 2), car;
+    towLanes(id === 'why' ? n - 3 : n - 2);
+    patrolAway();
+    if (id === 'why') {
+      car = broken(50, l0, 'sedan'); blinkers(50, l0, car);
+      if (n >= 4) { S.tow = { kind: 'swerve', l0: l0, m: prop('tow_swerve', 'suv', 0x51647f) }; updateSwerve(); }
+      label(T[0], 50, l0, 2.6, '#ff6b5a');
+    }
+    if (id === 'gear') {
+      car = broken(50, l0, 'sedan'); blinkers(50, l0, car); patrol(towFrontBack(car), l0, 0, true);
+      haven(4, 34); label(T[0], 20, half - 1.4, 3.2, '#7ee08f');
+    }
+    if (id === 'air') {
+      car = broken(52, l0, 'bus'); blinkers(52, l0, car); patrol(towFrontBack(car) - 1, l0, 0, true);
+      [car.len / 2 - 2.1, -car.len / 2 + 2.3].forEach(function (off) { block(0.12, 1.15, 1.35, 0xff4a3a, 52 + off, l0 + car.wid / 2 + 0.06, 0.55, 0.55); });
+      towOfficer(52 + car.len / 2 - 2.1, l0 + car.wid / 2 + 0.9, 52 + car.len / 2 - 2.1, l0);
+      label(T[0], 54, l0 + 1, 4.8, '#ff6b5a');
+    }
+    if (id === 'hook') {
+      car = broken(50, l0, 'sedan');
+      var front = 50 - car.len / 2, hlat = l0 + car.wid * 0.24;
+      var hole = part(new THREE_.CylinderGeometry(0.09, 0.09, 0.04, 20), 0x07080a), hp = P(front - 0.02, hlat); hole.rotation.x = Math.PI / 2; hole.position.set(hp.x, 0.55, hp.z);
+      var cap = part(new THREE_.BoxGeometry(0.17, 0.17, 0.04), 0x8d6a3b), cp = P(front - 0.1, hlat + 0.42); cap.position.set(cp.x, 0.09, cp.z); cap.rotation.x = -1.3;
+      var hook = S.hookG || (S.hookG = new THREE_.Group());
+      if (!hook.children.length) { var mat = new THREE_.MeshBasicMaterial({ color: 0xdfe6ee }), mat2 = new THREE_.MeshBasicMaterial({ color: 0x9aa6b4 }), ring = new THREE_.Mesh(new THREE_.TorusGeometry(0.12, 0.032, 10, 28), mat); ring.rotation.y = Math.PI / 2; ring.position.z = 0.26;   // 고리는 바깥(앞), 나사는 범퍼 쪽(−z = 차 뒤쪽)
+      var neck = new THREE_.Mesh(new THREE_.CylinderGeometry(0.036, 0.036, 0.26, 12), mat); neck.rotation.x = Math.PI / 2; neck.position.z = 0.02;
+      hook.add(ring); hook.add(neck);
+      for (var q = 0; q < 4; q++) { var th = new THREE_.Mesh(new THREE_.BoxGeometry(0.1, 0.018, 0.022), mat2); th.position.z = -0.1 + q * 0.045; hook.add(th); } }
+      hook.scale.setScalar(1.25); hook.rotation.order = 'YXZ'; scene.add(hook); S.live.push(hook);
+      S.tow = { kind: 'hook', hole: front, lat: hlat, hook: hook }; updateHook();
+      label(T[0], front - 0.75, hlat, 1.12, '#ffcf3f'); label(T[1], front + 0.1, hlat - 0.85, 0.1, '#9fd0ff');
+    }
+    if (id === 'rope') {
+      car = broken(50, l0, 'sedan'); blinkers(50, l0, car);
+      var r = rope(); r.visible = false; S.tow = { kind: 'rope', car: car, rope: r, pb0: towFrontBack(car) };
+      towOfficer(car.back - car.len / 2 - 0.6, l0 + 2.3, car.back - car.len / 2 - 0.6, l0);
+      label(T[0], S.tow.pb0, l0, 2.6, '#9fd0ff'); label(T[1], 52, l0, 3.4, '#ff9a8a'); label(T[2], car.back - car.len / 2 - ROPE / 2, l0 + 0.3, 1.5, '#ffcf3f');
+      updateTow(0);
+    }
+    if (id === 'stand') {
+      car = broken(50, l0, 'sedan'); blinkers(50, l0, car);
+      var pb = towFrontBack(car), mid = car.back - car.len / 2 - ROPE / 2;
+      patrol(pb, l0, 0, true); ropeBetween(rope(), pb, l0, car);
+      [-1, 1].forEach(function (w) { [[1.4, 1.9, 0.55], [2.75, 0.8, 0.32], [3.5, 0.7, 0.14]].forEach(function (z) { block(z[1], 0.04, ROPE, 0xff3b30, mid, l0 + w * z[0], 0.12, z[2]); }); });
+      [0.45, 0.32, 0.2, 0.11, 0.05].forEach(function (op, k) { block(1.5, 0.04, 8, 0xff3b30, pb - G.player.len / 2 - 4.6 - k * 8, l0, 0.12, op); block(1.5, 0.04, 8, 0xff3b30, car.back + car.len / 2 + 4.6 + k * 8, l0, 0.12, op); });
+      towOfficer(mid - 4, half + 0.4, mid, l0);
+      label(T[0], mid, l0 + 2.6, 2.2, '#ff6b5a'); label(T[1], pb - G.player.len / 2 - 4, l0, 1.2, '#ff6b5a');
+    }
+    if (id === 'pull') {
+      car = broken(50, l0, 'sedan'); car.back0 = 50; car.lat0 = l0; blinkers(50, l0, car);
+      S.blink.forEach(function (m) { S.marks.remove(m); car.m.add(m); });   // 비상등은 차를 따라간다
+      S.blink.forEach(function (m) { var dx = m.position.x - (S.L.x + l0), dz = m.position.z - (S.L.z0 + 50), h = TG.DIR_HEADING[S.L.d]; m.position.set(dx * Math.cos(h) - dz * Math.sin(h), m.position.y, dx * Math.sin(h) + dz * Math.cos(h)); m.rotation.y = 0; });
+      haven(2, 40); label(T[1], 6, half - 1.4, 2.6, '#7ee08f');
+      S.tow = { kind: 'pull', car: car, rope: rope(), pb0: towFrontBack(car), tag: label(T[0], 50, l0, 3.4, '#ffcf3f') };
+      pullReset();
+    }
+    if (id === 'end') {
+      var sl = half - 1.4; car = broken(30, sl, 'sedan'); blinkers(30, sl, car);
+      patrol(towFrontBack(car), sl, 0, true); ropeBetween(rope(), towFrontBack(car), sl, car);
+      haven(8, 44); label(T[0], 42, sl, 2.6, '#7ee08f');
+    }
+  }
+
   // ---------- 장면 ----------
   //  base(i): i 번째 장면이 시작할 때의 세상(앞 장면까지의 결과를 한 번에) — 이전·다음 어느 쪽으로 와도 같다
   var ORDER = ['why', 'shield', 'cones', 'two', 'zigzag', 'impact', 'flare', 'out', 'end'];
@@ -274,7 +433,7 @@ TG.Show = function (G) {
     S.pop = null; if (S.hitCar) { scene.remove(S.hitCar.mesh); S.hitCar = null; } if (S.first) S.first.visible = false;
     flares(false); officer(false); clearCones(); clearWinter(); S.avoid2 = undefined;
     G.player.mesh.visible = true;
-    if (S.topic === 'winter') { enterWinter(st); shot(idx === 0 && !S.started); S.started = true; paint(); if (S.voice) speak(); return; }
+    if (S.topic !== 'rear') { if (S.topic === 'tow') enterTow(st); else enterWinter(st); shot((idx === 0 && !S.started) || S.id === 'hook' || S.lastClose); S.lastClose = S.id === 'hook'; if (S.id === 'pull') followTow(false); S.started = true; paint(); if (S.voice) speak(); return; }
     if (at <= 0) patrolAway();
     if (at === 1) { patrol(150, lane(S.L.n - 1), 0, true); S.drive = { from: 150, to: 40 }; } else S.drive = null;
     if (at >= 2) patrolParked();
@@ -315,10 +474,16 @@ TG.Show = function (G) {
     forecast: [[52, 28, 9], [22, 14, 0]], ice: [[120, 23, 11.5], [72, 10, 0]], speed: [[214, 27, 21], [112, 7, 0]],
     hill: [[90, 22, 13], [42, 7, 0]], control: [[222, 28, 26], [152, 6, 0]], cold: [[52, 24, 6.5], [31, 15, 1]], end: [[206, 34, 50], [80, 9, 0]]
   };
+  var TSHOTS = {
+    why: [[74, 21, 9], [49, 9.5, 0.5]], gear: [[68, 26, 12], [32, 11, 0]], air: [[73, 19.5, 11], [48, 10, 1]],
+    hook: [[44.9, 11.7, 1.55], [47.6, 9.4, 0.5], 'close'], rope: [[63, 22, 8.5], [44, 10, 0.5]], stand: [[63, 21, 15], [42, 10, 0]],
+    pull: [[66, 27, 16], [30, 12, 0]], end: [[56, 28, 12], [24, 13, 0]]
+  };
   function shot(snap) {
-    var tbl = S.topic === 'winter' ? WSHOTS : SHOTS, s = tbl[S.id] || tbl.end, portrait = window.innerHeight > window.innerWidth, k = portrait ? 1.12 : 1.3;   // 가로 화면은 낮아서 더 물러선다
+    var tbl = S.topic === 'winter' ? WSHOTS : S.topic === 'tow' ? TSHOTS : SHOTS, s = tbl[S.id] || tbl.end, portrait = window.innerHeight > window.innerWidth, k = portrait ? 1.12 : 1.3;   // 가로 화면은 낮아서 더 물러선다
     var a = s[0], b = s[1], lb = b[0] + (portrait ? 0 : 14), p = P(b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * (portrait ? 0.62 : 0.85)), q = P(lb, b[1]);
     S.portrait = portrait; S.camTo = [p.x, a[2] * (portrait ? k : 1.18), p.z]; S.lookTo = [q.x, b[2], q.z];
+    if (s[2] === 'close') { var z = portrait ? 1.3 : 1.15, c0 = P(b[0] + (a[0] - b[0]) * z, b[1] + (a[1] - b[1]) * z), c1 = P(b[0], b[1]); S.camTo = [c0.x, b[2] + (a[2] - b[2]) * z, c0.z]; S.lookTo = [c1.x, b[2], c1.z]; }   // 손 크기 장면은 가까이서
     if (snap) { S.cam = S.camTo.slice(); S.look = S.lookTo.slice(); }
   }
   function updateCamera(dt) {
@@ -360,9 +525,10 @@ TG.Show = function (G) {
     el.querySelector('.sh-name').textContent = '📽 ' + S.D.title + ' · ' + S.D.from;
     el.querySelector('.sh-dots').innerHTML = S.D.steps.map(function (_, k) { return '<i class="' + (k === S.i ? 'now' : k < S.i ? 'done' : '') + '"></i>'; }).join('') + '<b>' + (S.i + 1) + ' / ' + n + '</b>';
     el.querySelector('h2').textContent = st.title;
-    el.querySelector('.sh-body').classList.toggle('long', st.text.join('').length > 150);
-    el.querySelector('.sh-body').innerHTML = st.text.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + (st.warn ? '<p class="warn">⚠ ' + esc(st.warn) + '</p>' : '') + (st.note ? '<p class="note">' + esc(st.note) + '</p>' : '');
+    el.querySelector('.sh-body').classList.toggle('long', st.text.join('').length > (last && S.topic === 'tow' ? 100 : 150));
+    el.querySelector('.sh-body').innerHTML = st.text.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + (st.warn ? '<p class="warn">⚠ ' + esc(st.warn) + '</p>' : '') + (st.note ? '<p class="note">' + esc(st.note) + '</p>' : '') + (st.scene ? '<p class="note">🎬 ' + esc(st.scene) + '</p>' : '');
     el.querySelector('.sh-end').innerHTML = last ? '<a class="sh-do" href="' + S.D.drill + '">' + esc(S.D.drillLabel || '🦺 직접 해보기') + '</a><a class="sh-book" href="' + S.D.back + '">📘 T-Book 으로</a>' + (S.D.more ? '<a class="sh-more" href="' + S.D.more.href + '">' + esc(S.D.more.label) + '</a>' : '') : '';
+    el.querySelector('.sh-sheet').classList.toggle('end', last);
     el.querySelector('.sh-prev').disabled = S.i === 0;
     el.querySelector('.sh-next').textContent = last ? '🔁 처음부터' : '다음 ▶';
     el.querySelector('.sh-sheet').scrollTop = 0;
@@ -383,19 +549,19 @@ TG.Show = function (G) {
     var D = data(topic), L = place();
     if (!D || !L || !G.iscene) return false;
     G.cfg.DESPAWN = 700;   // 보여주기는 한 구간을 멀리까지 본다 — 이 화면을 나가면 새로 고쳐지므로 되돌리지 않는다
-    S = { topic: topic, D: D, L: L, i: 0, t: 0, cones: [], conePool: [], flares: [], flarePool: [], props: {}, live: [], stuck: [], wallPool: [], spawnT: 0, spawnN: 0, voice: false, started: false,
+    S = { topic: topic, D: D, L: L, i: 0, t: 0, cones: [], conePool: [], flares: [], flarePool: [], props: {}, live: [], stuck: [], wallPool: [], blink: [], spawnT: 0, spawnN: 0, voice: false, started: false,
           group: new THREE_.Group(), labels: new THREE_.Group(), marks: new THREE_.Group() };
     scene.add(S.group); scene.add(S.labels); scene.add(S.marks);
     document.body.classList.add('showmode');
     var winter = topic === 'winter';
-    if (G.weather && G.weather.set) G.weather.set(winter ? 'snow' : 'night');
+    if (G.weather && G.weather.set) G.weather.set(winter ? 'snow' : topic === 'tow' ? 'clear' : 'night');
     signals.set(L.node, 'v', 'green');
     while (traffic.cars.length) traffic.remove(traffic.cars[0]); if (G.peds) while (G.peds.peds.length) G.peds.remove(G.peds.peds[0]);
-    if (!winter) { var c = P(0, lane(L.n - 1)); S.crash = traffic.spawnIncident('crash', { x: c.x, z: c.z, heading: TG.DIR_HEADING[L.d] }); }
+    if (topic === 'rear') { var c = P(0, lane(L.n - 1)); S.crash = traffic.spawnIncident('crash', { x: c.x, z: c.z, heading: TG.DIR_HEADING[L.d] }); }
     TG.audio.setMuted(true);
     buildUI(); enter(0);
     // 첫 장면부터 길에 차가 있게
-    for (var k = 0; k < L.n - 1; k++) { spawnCar(k, 80 + k * 26, winter ? 7 : 12); spawnCar(k, 160 + ((k * 37) % 50), winter ? 7 : 12); }
+    for (var k = 0; k < (S.maxLane || L.n - 1); k++) { spawnCar(k, 80 + k * 26, winter ? 7 : 12); spawnCar(k, 160 + ((k * 37) % 50), winter ? 7 : 12); }
     return true;
   };
   self.go = function (i) { if (!S) return; enter(TG.clamp(i, 0, S.D.steps.length - 1)); };
@@ -416,7 +582,7 @@ TG.Show = function (G) {
     if (S.id === 'zigzag' && !S.jit && S.t > 3.2) { S.jit = true; setCones(2, { jitter: true }); while (S.labels.children.length) S.labels.remove(S.labels.children[0]); label('삐뚤빼뚤 — "뭔가 이상하다"', 70, lane(S.L.n - 3), 4.2); }
     updateCones();
     if (S.id === 'impact') updateImpact(dt);
-    updateSlide(dt); updatePair(dt);
+    updateSlide(dt); updatePair(dt); updateTow(dt);
     for (var i = 0; i < S.flares.length; i++) { var g = S.flares[i].userData.glow; if (g) { var s = 2.6 * (1 + 0.24 * Math.sin(S.t * 9 + i * 2)); g.scale.set(s, s, 1); } }
     if (S.officer) S.officer.update(dt);
     updateCamera(dt);

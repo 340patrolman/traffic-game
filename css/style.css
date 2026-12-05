@@ -2189,6 +2189,8 @@ body.showmode #hud,body.showmode #touch,body.showmode #title,body.showmode .over
 #showUI .sh-body.long p{font-size:14px;line-height:1.45;margin-bottom:4px}
 #showUI .sh-end{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 2px}
 #showUI .sh-end:empty{display:none}
+@media (orientation:portrait){#showUI .sh-sheet.end{max-height:56vh}}   /* 끝 카드(단추 두 줄)는 조금 더 — 스크롤 없이 */
+@media (orientation:landscape){#showUI .sh-sheet.end .sh-end a{min-height:42px}#showUI .sh-sheet.end .sh-end .sh-more{min-height:36px}}
 #showUI .sh-end a{flex:1;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;text-decoration:none;font-weight:800;font-size:16px}
 #showUI .sh-do{background:rgba(255,207,63,.18);border:2px solid var(--accent);color:var(--accent)}
 #showUI .sh-book{background:rgba(77,141,255,.2);border:2px solid var(--blue);color:#cfe0ff}
