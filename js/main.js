@@ -386,7 +386,7 @@
   var DRILL_KO = { tow: '🪝 견인고리·견인줄 연습', scene: '🚧 사고 현장 후방 안전조치 연습', junction: '🚦 교차로 근무' };
   // (v0.10.170 부터 견인도 같다) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
   function drillParam() { var m = /[?&]drill=(tow|scene|junction)/.exec(location.search); if (m && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
-  function autoParam() { var m = /[?&]auto=(enforce|scene)(&|$)/.exec(location.search); return m ? m[1] : null; }   // 🤖 오토 모드 바로 열기
+  function autoParam() { var m = /[?&]auto=(practice|enforce|scene)(&|$)/.exec(location.search); return m ? m[1] : null; }   // 🤖 오토 모드 바로 열기
   // 📽 보여주기 주소 — ?show=rear|winter|tow|junction|talk(말 주고받기 · js/talk.js) · &play=1 이 없는 ?drill=scene·tow·junction 도 같은 것(T-Book 단추)
   function showParam() { var m = /[?&]show=(rear|winter|tow|junction|talk)(&|$)/.exec(location.search); if (m) return m[1]; var d = /[?&]drill=(scene|tow|junction)(&|$)/.exec(location.search); return d && !/[?&]play=1/.test(location.search) ? (d[1] === 'scene' ? 'rear' : d[1]) : null; }
   G.startShow = function (topic) {
@@ -1283,7 +1283,7 @@
   var spotNext = 0;
   function spotCue() {
     var now = performance.now(); if (now < spotNext) return; spotNext = now + 500;
-    if (!enforcement || !enforcement.evidenceOf || G.mode === 'kid' || G.selected || enforcement.state !== 'idle' || (TG.mode && TG.mode.sim) || G.paused) return;
+    if (!enforcement || !enforcement.evidenceOf || G.mode === 'kid' || G.selected || enforcement.state !== 'idle' || (TG.mode && TG.mode.sim) || G.paused || (G.auto && G.auto.practice())) return;   // 🎓 연습 오토는 답을 미리 말하지 않는다
     var me = actor(), btn = document.getElementById('btnEnforce'); if (!me || !btn || !me.forward) return;
     var pf = me.forward(), hit = null, bd = 40;
     traffic.cars.forEach(function (c) {
@@ -2432,7 +2432,7 @@
     hud.setSpeed(walker.speedKmh(), 0, 999); hud.setGear('D');
     minimap.draw(walker, traffic.cars, null, walk.dests[walk.idx] || null);
     TG.audio.update(dt, 0, 0, 0, 0, false);
-    if (G.timeLeft > 1e8) hud.setTimerText(G.mode === 'bike' ? '—' : '∞'); else { if (G.clockOn) G.timeLeft -= dt; hud.setTimer(Math.max(0, G.timeLeft)); }   // 시간 제한이 없는 모드(교실·자유 주행·서킷)는 숫자를 세지 않는다 — 하차하면 「16666666:30」이 찍혔다
+    if (G.timeLeft > 1e8) hud.setTimerText(G.mode === 'bike' ? '—' : '∞'); else { if (G.clockOn && !(G.auto && G.auto.practice())) G.timeLeft -= dt; hud.setTimer(Math.max(0, G.timeLeft)); }   // 시간 제한이 없는 모드(교실·자유 주행·서킷)는 숫자를 세지 않는다 — 하차하면 「16666666:30」이 찍혔다
     if (G.timeLeft <= 0) endShift(G.mode === 'duty' ? '근무 종료 — 소통 양호 ' + junction.score.cleared + '회' : (walk && walk.afoot) ? '근무 시간 종료' : '체험 시간 종료 — 목적지 ' + walk.arrived + '/' + walk.dests.length);
   }
   // 🚸 보행 신호 표시(소유자 2026-09-17: 「신호등이 기둥에 가려 건너도 되는지 판단할 수 없다」) — 신호를 보고 판단하는 것이 교실의 목표라 **늘 화면에 둔다**
@@ -2907,6 +2907,7 @@
       if (layers && car.violation && car.violation.node) layers.mark(car.violation.node, car.violation.type === 'pedestrian' ? 'near' : car.violation.type === 'signal' ? 'red' : 'brake');
       var name = { buslane: '버스전용차로 위반', pedestrian: '보행자 보호의무 위반(횡단보도)', signal: '신호위반' }[car.violation.type] || (enforcement && enforcement.nameOf ? enforcement.nameOf(car.violation.type) : car.violation.type);
       (car.violation.also || []).forEach(function (a) { name += ' + ' + (enforcement && enforcement.nameOf ? enforcement.nameOf(a) : a); });   // 함께 위반(킥보드 2인 탑승 + 인명보호장구 미착용)
+      if (G.auto && G.auto.practice()) name = '살펴보세요';   // 🎓 연습 오토: 어떤 위반인지는 사람이 판단한다
       hud.notice('위반 의심: ' + name, 'alert', 3200); hud.flash(); TG.audio.shutter(); G.punch = 1; if (G.cinema) G.cinema.lockOn(car, name); if (G.metrics) G.metrics.ev('violationSeen');   // 위반 포착: 카메라 셔터·플래시·줌 펀치 TG.audio.alert(); if (G.stats) G.stats.witnessed++;
     }
   }
@@ -3468,7 +3469,7 @@
     if (facil) facil.update(dt, traffic, player, onCamCatch);   // 무인 교통단속 장비
     collisions(dt);
     if (G.state !== 'play') return;
-    enforcement.update(dt); if (response) response.update(dt); if (G.dispatch) G.dispatch.update(dt); if (G.story) G.story.update(dt); if (G.director && !G.drill) G.director.update(dt); if (G.onto && G.onto.tick) { G.onto.tick(dt); if (G.onto.queueTick) G.onto.queueTick(dt); } if (G.daily && !(G.auto && G.auto.on())) G.daily.tick(dt); if (!(G.auto && G.auto.on())) hotEvent(dt);
+    enforcement.update(dt); if (response) response.update(dt); if (G.dispatch) G.dispatch.update(dt); if (G.story) G.story.update(dt); if (G.director && !G.drill && !(G.auto && G.auto.practice())) G.director.update(dt); if (G.onto && G.onto.tick) { G.onto.tick(dt); if (G.onto.queueTick) G.onto.queueTick(dt); } if (G.daily && !(G.auto && G.auto.on())) G.daily.tick(dt); if (!(G.auto && G.auto.on())) hotEvent(dt);
     if (G.brt && G.brt.on && BRT_MODES.indexOf(G.mode) >= 0) G.brt.update(dt, onFoot() && G.walker ? G.walker : player);   // 🚌 버스·승강장 사람(교실에서는 돌리지 않는다)
     if (G.iscene) {
       G.iscene.update(dt);
@@ -3538,7 +3539,7 @@
     hud.setGear(player.gear);
     minimap.draw(player, traffic.cars, enforcement.target, G.dispatch && G.dispatch.dest ? G.dispatch.dest : null);
     TG.audio.update(dt, TG.clamp(T.speed / player.spec.maxSpeed, 0, 1), player.controls.throttle, T.skid, player.speedKmh(), player.controls.brake > 0 || (player.controls.throttle === 0 && T.speed > 3), T.offroad ? 1 : 0);
-    if (G.mode === 'patrol' || G.mode === 'chase' || G.mode === 'crazy') { if (G.clockOn) G.timeLeft -= dt; hud.setTimer(Math.max(0, G.timeLeft)); if (G.timeLeft <= 0) endShift(G.mode === 'chase' ? '추격전 시간 종료' : G.mode === 'crazy' ? '🔥 시간 종료' : '근무 시간 종료'); }
+    if (G.mode === 'patrol' || G.mode === 'chase' || G.mode === 'crazy') { if (G.clockOn && !(G.auto && G.auto.practice())) G.timeLeft -= dt; hud.setTimer(Math.max(0, G.timeLeft)); if (G.timeLeft <= 0) endShift(G.mode === 'chase' ? '추격전 시간 종료' : G.mode === 'crazy' ? '🔥 시간 종료' : '근무 시간 종료'); }
     else { lapUpdate(dt); if (G.mode === 'circuit') coachUpdate(dt); }
   }
 

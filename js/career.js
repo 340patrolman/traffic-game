@@ -28,7 +28,7 @@ TG.Career = function (game) {
   // ---- 오답 노트 ----
   // 맞히면 그 항목의 남은 횟수가 하나 줄고, 0 이 되면 노트에서 빠진다. 틀리면 다시 는다.
   self.noteAnswer = function (id, correct) {
-    if (game.auto && game.auto.on()) return;   // 🤖 오토가 한 일은 경력에 넣지 않는다
+    if (game.auto && game.auto.on() && !game.auto.practice()) return;   // 🤖 오토가 한 일은 경력에 넣지 않는다(🎓 연습 오토의 판단은 사람이 한 것 — 오답 노트에 남긴다)
     if (!id || id === 'none') { if (correct) C.correct++; else C.wrong++; saveC(); return; }
     if (correct) {
       C.correct++;

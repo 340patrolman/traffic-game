@@ -160,6 +160,7 @@ TG.hud = (function () {
   function ticketResult(lines, kind, onClose) {
     el.ticketOptions.innerHTML = ''; el.ticketQuestion.style.display = 'none'; el.ticketResult.style.display = 'block';
     el.ticketResult.className = 'result ' + kind;
+    if (TG.game && TG.game.auto && TG.game.auto.on()) lines = lines.map(function (l) { return String(l).replace(/ ?\([+\-−]\d+\)/g, ''); });   // 🤖 오토 중에는 점수에 넣지 않는다
     el.ticketResult.innerHTML = lines.map(function (l, i) { return '<div class="' + (i === 0 ? 'main' : 'sub') + '">' + l + '</div>'; }).join('');
     el.btnTicketClose.style.display = '';
     var closed = false, close = function () { if (closed) return; closed = true; onClose(); };

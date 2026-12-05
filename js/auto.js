@@ -6,12 +6,31 @@
 //
 // 오토 중에는 점수·감점·경력·오답 노트에 넣지 않는다. 운전 입력(핸들·가속·제동)이 들어오면 바로 사람에게 넘긴다.
 // 아직 못 하는 것: 음주 측정 절차·견인(사람에게 넘긴다) · 추격(달아나는 차는 쫓지 않는다).
+//
+// 🎓 연습 오토(v0.10.177 · practice) — 소유자 「직접 운전할 수도 있지만 오토모드로 주행 중 여러 상황을 처리하는 연습」.
+// 운전(순항·정차 유도·후방 정차·합류)만 오토가 하고 **판단과 조치는 사람이 누른다**: 객관식 · 🚶 하차/승차 · 음주 절차 ·
+// 🚨 경광등 · ⚠ 비상등 · 📡 무전 · 🚧 라바콘. 상황은 순서표(DECK)대로 앞에 놓고, 정답이 새는 안내는 감춘다.
+// 점수·경력은 넣지 않는다. 틀린 판단은 오답 노트에 남긴다.
 // 수치(감속·간격·시간)는 모두 게임 설계값이다. 법령 문구는 여기 없다.
 (function () {
   var MODES_OK = { patrol: 1, open: 1 };
+  var KIND_KO = { practice: '🎓 상황 연습', enforce: '순찰·단속', scene: '사고처리' };
+  // 🎓 연습 상황 순서표(게임 설계값) — decoy 는 거치대 휴대전화(적법): 「위반 없음」을 고르는 연습
+  var DECK = [
+    { id: 'phone', car: { type: 'sedan', trait: 'phone' } },
+    { id: 'crash', scene: 'crash' },
+    { id: 'drunk', car: { type: 'sedan', trait: 'drunk' } },
+    { id: 'mount', car: { type: 'suv', trait: null, mount: true }, decoy: true },
+    { id: 'parking', parked: true },
+    { id: 'seatbelt', car: { type: 'sedan', trait: 'nobelt' } },
+    { id: 'broken', scene: 'broken' },
+    { id: 'pm', car: { type: 'pm', trait: null, pmHelmet: false }, edge: true },
+    { id: 'animal', car: { type: 'hatch', trait: 'animal' } },
+    { id: 'tint', car: { type: 'sedan', trait: 'tint' } }
+  ];
   TG.Auto = function (G) {
     var self = this, st = null, ribbon = null, ring = null, panelT = 0;
-    var cfg = G.cfg, city = G.city;
+    var cfg = G.cfg, city = G.city, cued = null;
     function $(id) { return document.getElementById(id); }
     function inList(c) { return !!c && G.traffic.cars.indexOf(c) >= 0; }
     function say(text, kind, ms) { G.hud.notice('🤖 ' + text, kind || 'info', ms || 2200); }
@@ -26,7 +45,8 @@
     this.on = function () { return !!st; };
     this.pilot = function () { return st ? st.pilot : null; };   // 검사용(읽기만)
     this.kind = function () { return st ? st.kind : null; };
-    this.state = function () { return st ? { kind: st.kind, phase: st.phase, car: st.car ? st.car.id : null, cases: st.cases, scenes: st.scenes, t: +st.t.toFixed(1), status: st.status } : null; };
+    this.practice = function () { return !!st && st.kind === 'practice'; };
+    this.state = function () { return st ? { kind: st.kind, phase: st.phase, car: st.car ? st.car.id : null, want: st.want ? st.want.id : null, cases: st.cases, scenes: st.scenes, right: st.right, total: st.total, deck: st.deck, t: +st.t.toFixed(1), status: st.status } : null; };
 
     // ---------- 켜고 끄기 ----------
     this.start = function (kind) {
@@ -34,37 +54,43 @@
       if (!MODES_OK[G.mode]) { say('오토는 순찰 근무·오픈 순찰에서 켭니다', 'warn'); return false; }
       if (TG.mode && TG.mode.sim) { say('시뮬레이션 모드에서는 켜지 않습니다', 'warn'); return false; }
       if (G.afoot) { say('승차한 뒤에 켭니다', 'warn'); return false; }
-      if (st) { st.kind = kind; st.cool = 1; say(kind === 'scene' ? '사고처리로 바꿉니다' : '순찰·단속으로 바꿉니다'); paintPanel(); return true; }
+      if (st) { st.kind = kind; st.cool = 1; st.want = null; say(KIND_KO[kind] + '(으)로 바꿉니다'); if (kind === 'practice') practiceHint(); paintPanel(); return true; }
       if (G.enforcement.state !== 'idle' && G.enforcement.state !== 'release') { say('지금 하던 단속을 마치고 켭니다', 'warn'); return false; }
       var pilot = G.traffic.makePilot(G.player);
       if (!pilot) { say('도로 위에서 켜 주세요', 'warn'); return false; }
-      st = { kind: kind, phase: 'patrol', pilot: pilot, car: null, t: 0, pt: 0, cool: 3, scan: 0, stall: 0, hold: 0, cases: 0, scenes: 0, status: '', v: pilot.v, snap: JSON.stringify(G.stats || {}) };
+      st = { kind: kind, phase: 'patrol', pilot: pilot, car: null, t: 0, pt: 0, cool: 3, scan: 0, stall: 0, hold: 0, cases: 0, scenes: 0, status: '', v: pilot.v, snap: JSON.stringify(G.stats || {}), right: 0, total: 0, deck: (TG.save.get('autodeck', 0) | 0) % DECK.length, want: null, wantT: 0, decoy: false, fail: 0 };
       if (G.emergOn && G.setEmerg) G.setEmerg(false);
       closePanel();   // 달리는 동안은 계기 칸 한 줄만 — 🤖 을 누르면 고르는 칸
-      say(kind === 'scene' ? '오토 사고처리 — 현장까지 스스로 갑니다' : '오토 순찰 — 위반을 보면 스스로 단속합니다', 'good', 2800);
-      G.hud.hint('핸들·가속·제동을 만지면 바로 수동 · 오토 중에는 점수에 넣지 않는다');
+      if (kind === 'practice') { say('연습 오토 — 운전은 오토, 판단과 조치는 직접 · 근무 시계는 선다', 'good', 3200); practiceHint(); }
+      else {
+        say(kind === 'scene' ? '오토 사고처리 — 현장까지 스스로 갑니다' : '오토 순찰 — 위반을 보면 스스로 단속합니다', 'good', 2800);
+        G.hud.hint('핸들·가속·제동을 만지면 바로 수동 · 오토 중에는 점수에 넣지 않는다');
+      }
       paintPanel();
       return true;
     };
+    function practiceHint() { G.hud.hint('위반은 답을 고르고 · 서면 🚶 하차 · 현장은 🚨 → 📡 → 🚧 · 핸들·가속을 만지면 수동 · 점수에 안 넣음(틀린 것은 오답 노트)'); }
     this.off = function (why, silent) {
       if (!st) return false;
       var was = st; st = null;
+      setCue(null);
+      var sum = was.total || was.scenes ? (was.kind === 'practice' ? '🎓 판단 ' + was.right + '/' + was.total + ' 맞힘 · 현장 ' + was.scenes + '건' : '') : '';
       // 오토가 한 일은 근무 기록에 남기지 않는다
       try { var s0 = JSON.parse(was.snap), s = G.stats; if (s) { for (var k in s) if (!(k in s0)) delete s[k]; for (var k2 in s0) s[k2] = s0[k2]; } } catch (e) {}
       if (G.player) { G.player.resync(); G.player.controls.throttle = 0; G.player.controls.brake = 0; G.player.controls.steer = 0; G.player.signal = was.sig0 || null; }
       hideFx(); closePanel();
       if (G.hud && G.hud.setStops) G.hud.setStops(G.stats.stops);
-      if (!silent) { say(why || '오토 해제 — 직접 운전합니다', why ? 'warn' : 'info', why ? 3200 : 1800); }
+      if (!silent) { say((why || '오토 해제 — 직접 운전합니다') + (sum ? ' · ' + sum : ''), why ? 'warn' : 'info', why || sum ? 3200 : 1800); }
       paintPanel();
       return true;
     };
-    this.toggle = function () { if (st) return self.off(); return self.start('enforce'); };
+    this.toggle = function () { if (st) return self.off(); return self.start('practice'); };
 
     function setPhase(p) { st.phase = p; st.pt = 0; }
     function resume() {   // 다시 순찰: 지금 자리에서 길잡이를 새로 만든다
       var p = G.traffic.makePilot(G.player);
-      if (!p) { self.off('도로를 벗어나 오토를 풉니다'); return false; }
-      p.v = Math.max(0, G.player.vF || 0); st.pilot = p; st.car = null; st.cool = st.kind === 'scene' ? 6 : 8; st.stall = 0; st.hold = 0; setPhase('patrol');
+      if (!p) { if (startUturn()) return true; self.off('도로를 벗어나 오토를 풉니다'); return false; }
+      p.v = Math.max(0, G.player.vF || 0); st.pilot = p; st.car = null; st.want = null; st.cueId = null; st.cool = st.kind === 'scene' ? 6 : st.kind === 'practice' ? 4 : 8; st.stall = 0; st.hold = 0; setPhase('patrol');
       return true;
     }
 
@@ -105,8 +131,9 @@
       p.signal = c.signal || null;
       var sp = stopPoint(c);
       // 신호 줄에 서 있는 시간(앞 70m 안 정지선의 신호가 녹색이 아님)은 「막힘」으로 세지 않는다 — 지우지도 않아, 정말 막힌 것은 녹색마다 쌓인다
-      if (c.v >= 0.3) st.stall = 0; else if (!(sp && sp.color !== 'green' && sp.m !== 'R')) st.stall += dt;
+      if (c.v >= 0.3) st.stall = 0; else if (!(sp && sp.color !== 'green' && sp.m !== 'R') && !redQueue(c)) st.stall += dt;
       st.status = statusOf(c, sp);
+      if (st.stall > 25 || st.hold > 10) unjam(c);
       if (st.stall > 45 || st.hold > 15) self.off('길이 막혀 있습니다 — 직접 빠져나가 주세요');
     }
     function stopPoint(c) {
@@ -117,6 +144,26 @@
         return { d: d, m: m, red: sg.s !== 'green' && d < 30 && m !== 'R', color: sg.s };
       }
       return null;
+    }
+    // 앞 줄의 선 차가 제 신호를 기다리는 중인가 — 내 방향은 녹색이어도 같은 차로의 좌회전 대기 줄 뒤라면 막힌 것이 아니다
+    function redQueue(c) {
+      var cars = G.traffic.cars;
+      for (var i = 0; i < cars.length; i++) {
+        var o = cars[i]; if (o.mode !== 'drive' || o.v >= 0.3 || !o.path) continue;
+        var r = rel(o.pos, c.pos, c.heading); if (r.along <= 0 || r.along > 30 || Math.abs(r.lat) > 2 || dot(o, c.heading) < 0.85) continue;
+        var s = stopPoint(o); if (s && s.color !== 'green' && s.m !== 'R') return true;
+      }
+      return false;
+    }
+    // 교차로 안에 서 버린 차처럼 길잡이가 비켜 갈 수 없는 것: 오래 막히면 바로 앞의 선 차 한 대를 치운다(사고·단속 대상은 두고)
+    function unjam(c) {
+      var cars = G.traffic.cars;
+      for (var i = cars.length - 1; i >= 0; i--) {
+        var o = cars[i]; if (o === st.car || o === G.enforcement.target || o.incident || o.mode === 'incident' || o.v >= 0.3) continue;
+        var r = rel(o.pos, c.pos, c.heading); if (r.along <= 0 || r.along > 9 || Math.abs(r.lat) > 3) continue;
+        G.traffic.remove(o); st.stall = Math.min(st.stall, 20); st.hold = Math.min(st.hold, 5); return true;
+      }
+      return false;
     }
     function pedAhead(c) {
       var fx = Math.sin(c.heading), fz = Math.cos(c.heading);
@@ -159,12 +206,12 @@
       if (!N || !M) return null;
       return { toStop: Math.abs((N.x - x) * f[0] + (N.z - z) * f[1]) - city.stopDist(N, d), back: Math.abs((x - M.x) * f[0] + (z - M.z) * f[1]) - city.crossHalf(M, d) };
     }
-    function spawnCrash() {
+    function spawnCrash(what) {
       var pl = G.player, fr = city.frameAt(pl.pos.x, pl.pos.z, pl.heading);
       if (fr.kind !== 'grid') return null;
       var d = TG.headingToDir(pl.heading), f = TG.DIR_VEC[d], r = [-f[1], f[0]], lanes = fr.lanes;
       if (lanes < 2 || Math.abs(TG.wrapAngle(pl.heading - TG.DIR_HEADING[d])) > 0.25) return null;
-      var off = city.laneOff(fr.axis, fr.idx, lanes - 1);
+      var broken = what === 'broken', off = broken ? city.shoulderOff(fr.axis, fr.idx) - 0.6 : city.laneOff(fr.axis, fr.idx, lanes - 1);   // 고장차는 갓길
       // [블록 안 뒤 여유, 정지선까지, 가장 가까운 거리] — 블록이 긴 지도는 넉넉히, 짧은 지도(놀이용 기본 · 블록 60~70m)는 둘째 조건으로
       var want = [[56, 16, 85], [30, 9, 60]];
       for (var w = 0; w < want.length; w++) for (var D = want[w][2]; D <= 170; D += 4) {
@@ -172,9 +219,46 @@
         var room = roomOf(x, z, d);
         if (!room || room.toStop < want[w][1] || room.back < want[w][0]) continue;
         for (var i = G.traffic.cars.length - 1; i >= 0; i--) { var o = G.traffic.cars[i]; if (!o.incident && Math.hypot(o.pos.x - x, o.pos.z - z) < 16) G.traffic.remove(o); }
-        return G.traffic.spawnIncident('crash', { x: x, z: z, heading: TG.DIR_HEADING[d] });
+        return G.traffic.spawnIncident(broken ? 'broken' : 'crash', { x: x, z: z, heading: TG.DIR_HEADING[d] });
       }
       return null;
+    }
+    // 🎓 상황 차를 내 앞 옆 차로(edge 면 맨 우측)에 놓는다 — 내 속도보다 조금 빠르게만 가서 눈에 남는다
+    function putCar(S) {
+      var pl = G.player, fr = city.frameAt(pl.pos.x, pl.pos.z, pl.heading);
+      if (fr.kind !== 'grid') return null;
+      var d = TG.headingToDir(pl.heading), f = TG.DIR_VEC[d], r = [-f[1], f[0]];
+      if (Math.abs(TG.wrapAngle(pl.heading - TG.DIR_HEADING[d])) > 0.25) return null;
+      var n = fr.lanes, mine = city.laneIndexAt ? city.laneIndexAt(fr.axis, fr.idx, fr.lateral) : 0;
+      var lane = S.edge ? n - 1 : n > 1 ? (mine === 0 ? 1 : mine - 1) : 0;
+      var off = city.laneOff(fr.axis, fr.idx, lane), v = TG.clamp(Math.abs(pl.vF || 0) + 0.3, 3.5, 11), o = S.car;
+      for (var D = 28; D <= 58; D += 6) {
+        var ax = pl.pos.x + f[0] * D, az = pl.pos.z + f[1] * D;
+        if (city.nearIntersectionZone(ax, az)) continue;
+        var x = fr.axis === 'v' ? fr.center + r[0] * off : ax, z = fr.axis === 'h' ? fr.center + r[1] * off : az;
+        var nd = city.nodeAhead(x, z, (d + 2) % 4, 0); if (!nd || !city.nodeAhead(x, z, d, 0)) continue;
+        var c = G.traffic.spawn({ at: { x: x, z: z, d: d, node: nd }, laneIdx: lane, v: v, cruise: v, straight: true, type: o.type, trait: o.trait, violator: false, mount: o.mount, pmHelmet: o.pmHelmet });
+        if (c) { c.directed = true; c.traitT = 6; c.drunkSeen = 2.5; c.pmT = 1.5; return c; }
+      }
+      return null;
+    }
+    function nextDeck() { st.deck = (st.deck + 1) % DECK.length; st.fail = 0; TG.save.set('autodeck', st.deck); }
+    function deal() {
+      var S = DECK[st.deck], made = null;
+      if (S.scene) made = spawnCrash(S.scene);
+      else if (S.parked) made = G.traffic.spawnParked({ d: TG.headingToDir(G.player.heading), maxD: 140 });
+      else made = putCar(S);
+      if (!made) { st.cool = 1.2; if (++st.fail >= 6) nextDeck(); return; }   // 자리가 안 나는 상황은 건너뛴다
+      nextDeck();
+      if (S.scene) { goScene(made); return; }
+      st.want = made; st.wantT = 0; st.decoy = !!S.decoy;
+    }
+    // 놓은 상황 차가 판단할 만큼 앞에 보이는가(위반 상황은 위반이 지금 눈에 보여야 한다)
+    function wantAhead() {
+      var c = st.want; if (!c || !inList(c) || c._autoDone || (c.mode !== 'drive' && c.mode !== 'parked') || st.wantT < 1.2) return null;
+      var pl = G.player, r = rel(c.pos, pl.pos, pl.heading);
+      if (r.along < 6 || r.along > 46 || Math.abs(r.lat) > 13 || dot(c, pl.heading) < 0.85 || !sameRoad(c)) return null;
+      return st.decoy || G.enforcement.suspectOf(c) ? c : null;
     }
     function goScene(c) {
       st.car = c; c._autoSkip = false;
@@ -187,19 +271,32 @@
     }
     function patrol(dt) {
       st.cool -= dt; st.scan -= dt;
+      if (st.want && st.pilot.v > 0.5) st.wantT += dt;   // 신호 대기는 시간에 넣지 않는다
       if (st.scan > 0) return;
       st.scan = 0.4;
-      var inc = aheadIncident();
+      var prac = st.kind === 'practice', inc = aheadIncident();
       if (inc) { goScene(inc); return; }
       if (st.cool > 0) return;
       if (st.kind === 'scene') { var made = spawnCrash(); if (made) goScene(made); return; }
       if (G.enforcement.state !== 'idle') return;
-      var v = violatorAhead();
+      var v = (prac && wantAhead()) || violatorAhead();
       if (v) {
         st.car = v; setPhase('spot');
-        var id = G.enforcement.suspectOf(v);
-        say('👁 위반 감지 — ' + (id ? G.enforcement.nameOf(id) : '확인 중'), 'alert', 2000);
+        if (prac) {
+          if (v === st.want) {   // 놓은 상황: 지금 눈에 보인 위반을 그대로 정답으로 남긴다 — 객관식이 뜨기 전에 차가 서면 「위반 없음」이 됐다(휴대전화는 주행 중 장면)
+            var seen = !st.decoy && !v.violation && G.enforcement.suspectOf(v);
+            if (seen) v.violation = { type: seen, t: G.traffic.time, node: null, seen: true };
+            st.want = null;
+          }
+          say('👁 앞 차를 살펴보세요 — 위반입니까?', 'alert', 2200);
+        }
+        else { var id = G.enforcement.suspectOf(v); say('👁 위반 감지 — ' + (id ? G.enforcement.nameOf(id) : '확인 중'), 'alert', 2000); }
+        return;
       }
+      if (!prac) return;
+      if (st.want) { if (!inList(st.want) || st.want._autoDone || st.wantT > 20) { st.want = null; st.cool = 1; } return; }
+      if (st.pilot.v < 1.5) return;   // 서 있는 동안에는 놓지 않는다 — 놓을 자리가 안 나 상황을 건너뛰게 된다
+      deal();
     }
 
     function endCase(why) {
@@ -213,22 +310,42 @@
     }
     function sirenSet(on) { var p = G.player; p.setSiren(on); TG.audio.setSiren(on, 'wail'); G.hud.setSiren(on); }
     function openQuiz() {
-      var c = st.car;
-      if (!inList(c) || c.mode !== 'drive') { endCase(null); return; }
+      var c = st.car, prac = st.kind === 'practice';
+      if (!inList(c) || !(c.mode === 'drive' || (prac && c.mode === 'parked'))) { endCase(null); return; }
       st.sirenOn = !!G.player.siren; c._autoDone = true;
-      var tier = G.response.tierOf(c);
-      if (tier === 'C') {   // 이륜차·자전거·PM 단순 위반: 쫓지 않고 영상
-        if (!c.violation) { endCase(null); return; }
-        st.cases++; G.response.blackbox(c); G.hud.hint('💭 이륜차·자전거·PM 단순 위반은 추격하지 않는다 — 영상 기록'); endCase(null); return;
+      if (!prac) {   // 연습은 영상·무전도 사람이 고른다
+        var tier = G.response.tierOf(c);
+        if (tier === 'C') {   // 이륜차·자전거·PM 단순 위반: 쫓지 않고 영상
+          if (!c.violation) { endCase(null); return; }
+          st.cases++; G.response.blackbox(c); G.hud.hint('💭 이륜차·자전거·PM 단순 위반은 추격하지 않는다 — 영상 기록'); endCase(null); return;
+        }
+        if (tier === 'A') G.response.radio(c);
       }
-      if (tier === 'A') G.response.radio(c);
-      setPhase('quiz'); st.quiz = { t: 0, answered: false, id: null };
-      if (!G.enforcement.quiz({ kind: 'car', car: c })) endCase(null);
+      setPhase('quiz'); st.quiz = { t: 0, answered: false, id: null }; st.q0 = G.stats.correct || 0;
+      if (!G.enforcement.quiz({ kind: 'car', car: c })) { endCase(null); return; }
+      st.truth = G.enforcement.answer();
+    }
+    // 🎓 사람이 답한 뒤: 맞혔는지 세고, 정차 유도가 시작됐으면 이어서 몬다
+    function quizDone() {
+      var E = G.enforcement, es = E.state;
+      st.total++; st.cases++; if ((G.stats.correct || 0) > st.q0) st.right++;
+      if ((es === 'yielding' || es === 'stopped' || es === 'await') && E.target) {
+        st.car = E.target; st.car._autoDone = true; st.drunk = st.truth === 'drunk';
+        st.crumbs = []; st.retreat = false; st.still = 0; st.v = Math.max(0, G.player.vF || 0); setPhase('chase'); return;
+      }
+      endCase(null);
     }
     // 객관식이 떠 있는 동안(게임이 멈춰 있다) — 읽을 시간을 두고 답을 누른다
     this.tickPaused = function (dt) {
       if (!st || G.state !== 'play') return;
       if (!G.pauseReasons.ticket || G.pauseReasons.menu) return;
+      if (st.kind === 'practice') {   // 🎓 답은 사람이 고른다 — 사람이 직접 터치해 연 객관식도 받아 이어 몬다
+        if (st.phase !== 'quiz') {
+          if (st.foot) { self.off('직접 단속 — 오토를 풉니다'); return; }
+          setPhase('quiz'); st.car = null; st.sirenOn = !!G.player.siren; st.q0 = G.stats.correct || 0; st.truth = G.enforcement.answer();
+        }
+        return;
+      }
       if (st.phase !== 'quiz') { self.off('직접 단속 — 오토를 풉니다'); return; }
       var q = st.quiz; q.t += dt;
       if (!q.answered && q.t > 2.2) {
@@ -279,14 +396,25 @@
       }
     }
     function caseExit(dt) {
-      hold(dt); st.status = '🚶 뒤를 살피고 내립니다';
+      hold(dt); st.status = st.kind === 'practice' ? '👉 뒤를 살피고 🚶 하차' : '🚶 뒤를 살피고 내립니다';
       if (G.enforcement.state !== 'await') { endCase(null); return; }
+      if (st.kind === 'practice') return;   // 🎓 하차는 사람이 누른다(tick 이 받는다)
       st.wait = (st.wait || 0) - dt;
       if (st.pt > 30) { self.off('뒤차가 끊이지 않습니다 — 직접 하차해 주세요'); return; }
       if (st.pt > 0.8 && st.wait <= 0) { st.wait = 1.2; if (!G.rearHazard()) { if (G.exitCar()) { st.foot = true; setPhase('foot'); } } }
     }
     function footTick(dt) {
-      if (!G.afoot) { st.foot = false; if (st.phase !== 'merge') setPhase('merge'); return; }
+      var sc = st.phase === 'swork' || st.phase === 'sclear';
+      if (!G.afoot) { st.foot = false; if (!sc && st.phase !== 'merge') setPhase('merge'); return; }
+      if (st.kind === 'practice') {   // 🎓 걷기·승차는 사람이 한다
+        if (st.phase === 'foot') {
+          st.status = '🚶 위반 사항을 알립니다';
+          var es = G.enforcement.state; if (es !== 'await' && es !== 'stopped' && es !== 'yielding') setPhase('back');
+        } else if (st.phase === 'back') st.status = st.drunk ? '👉 음주 절차를 마치고 🚶 승차' : '👉 순찰차에서 🚶 승차';
+        else if (st.phase === 'swork') sceneWait();
+        else if (st.phase === 'sclear') { st.status = '👉 순찰차에서 🚶 승차'; }
+        return;
+      }
       var mv = G.input.readMove();
       if (Math.hypot(mv.x || 0, mv.y || 0) > 0.35) { self.off('수동 — 걷기를 넘깁니다'); return; }
       if (st.phase === 'foot') {
@@ -305,12 +433,44 @@
       }
     }
     function merge(dt) {
-      hold(dt); G.player.signal = 'L'; st.status = '◀ 뒤를 보고 차로로 들어갑니다';
+      G.player.signal = 'L'; st.status = '◀ 뒤를 보고 차로로 들어갑니다';
+      var back = st.pt > 1.5 && st.pt < 20 && !G.rearHazard() ? roadSide() : 0;
+      if (back) { var q = pose(), fx = Math.sin(q.h), fz = Math.cos(q.h); move(q.x + (fz * back * 1.5 + fx * 0.8) * dt, q.z + (-fx * back * 1.5 + fz * 0.8) * dt, q.h, 1.2, dt); return; }   // 길 밖에 선 채면 먼저 길 안으로
+      hold(dt);
       if (st.pt > 1.5 && !G.rearHazard()) {
         if (st.sirenOn !== undefined && !st.sirenOn && G.player.siren) sirenSet(false);
         st.sirenOn = undefined;
-        if (resume()) G.player.signal = null;
+        if (resume() && st.phase !== 'uturn') G.player.signal = null;
       } else if (st.pt > 40) self.off('뒤차가 끊이지 않습니다 — 직접 출발해 주세요');
+    }
+
+    // 순찰차가 길 밖이면 길이 있는 쪽(1 = 왼쪽, -1 = 오른쪽), 길 안이면 0 — 갓길 끝에 선 뒤에도 오토가 풀리지 않게
+    function roadSide() {
+      var p = G.player, h = p.heading, x = p.pos.x, z = p.pos.z;
+      if (city.frameAt(x, z, h).kind !== 'off') return 0;
+      for (var d = 2; d <= 12; d += 2) {
+        if (city.frameAt(x + Math.cos(h) * d, z - Math.sin(h) * d, h).kind !== 'off') return 1;
+        if (city.frameAt(x - Math.cos(h) * d, z + Math.sin(h) * d, h).kind !== 'off') return -1;
+      }
+      return 0;
+    }
+
+    // 지도 끝(앞에 교차로가 없는 길)에서 단속을 마치면 반원으로 돌려 나간다 — 종전엔 「도로를 벗어나」 오토가 풀렸다
+    function startUturn() {
+      var pl = G.player, fr = city.frameAt(pl.pos.x, pl.pos.z, pl.heading); if (fr.kind !== 'grid') return false;
+      var d = TG.headingToDir(pl.heading); if (city.nodeAhead(pl.pos.x, pl.pos.z, d, 0) || !city.nodeAhead(pl.pos.x, pl.pos.z, (d + 2) % 4, 0)) return false;
+      st.u = { R: Math.max(5, (fr.lateral + city.laneOff(fr.axis, fr.idx, 0)) / 2), h: TG.DIR_HEADING[d], x: pl.pos.x, z: pl.pos.z, a: 0 };
+      st.car = null; st.want = null; st.cueId = null; setPhase('uturn'); say('길 끝 — 돌려서 다시 순찰합니다', 'info', 2200); return true;
+    }
+    function uturn(dt) {
+      var u = st.u, fx = Math.sin(u.h), fz = Math.cos(u.h), rx = -fz, rz = fx;
+      st.status = '↩ 길 끝 — 돌려 나갑니다'; G.player.signal = 'L';
+      if (st.pt < 1 || (u.a < 0.2 && G.rearHazard())) { hold(dt); if (st.pt > 40) self.off('돌릴 틈이 없습니다 — 직접 돌려 주세요'); return; }
+      var a = Math.min(Math.PI, u.a + 3 / u.R * dt), c = Math.cos(a) - 1, n = Math.sin(a);
+      var x = u.x + (rx * c + fx * n) * u.R, z = u.z + (rz * c + fz * n) * u.R;
+      if (clearSpeed(x, z, u.h + a, null) < 0.2) { hold(dt); if (st.pt > 40) self.off('돌릴 틈이 없습니다 — 직접 돌려 주세요'); return; }
+      u.a = a; move(x, z, TG.wrapAngle(u.h + a), 3, dt);
+      if (a >= Math.PI) { G.player.signal = null; resume(); }
     }
 
     // ---------- 사고·고장 현장 ----------
@@ -323,6 +483,7 @@
       var d = TG.headingToDir(c.heading), fr = city.frameAt(pl.pos.x, pl.pos.z, pl.heading);
       var same = fr.kind !== 'grid' || city.nodeAhead(pl.pos.x, pl.pos.z, d, 0) === city.nodeAhead(c.pos.x, c.pos.z, d, 0);
       if (r.along <= 72 && same && TG.headingToDir(pl.heading) === d && !city.nearIntersectionZone(pl.pos.x, pl.pos.z)) { st.v = st.pilot.v; setPhase('sapp'); return; }
+      if (st.pilot.v < 0.3 && st.stall > 8 && r.along < 30) { st.v = 0; setPhase('sapp'); return; }   // 현장 차에 막혀 더 못 가면 선 자리에서 지킨다(교차로 바로 너머의 현장)
       pilotStep(dt);
       if (st && st.phase === 'sgo') st.status = (st.pilot.v < 0.5 ? st.status : '현장으로') + ' · 현장까지 ' + Math.round(r.along) + 'm';
     }
@@ -345,9 +506,30 @@
         else if (st.still > 12) self.off('현장 앞이 막혀 있습니다 — 직접 접근해 주세요');
       }
     }
+    // 🎓 현장에서 다음에 누를 것 — [강조할 단추, 안내]
+    function sceneStep(c) {
+      var pl = G.player;
+      if (!pl.siren) return ['btnSiren', '👉 🚨 경광등을 켜세요'];
+      if (!pl.hazard) return ['btnHaz', '👉 ⚠ 비상등을 켜세요'];
+      if (!c.radioed) return ['btnRadio', '👉 📡 무전 — 전파·견인'];
+      if (c.incident.kind === 'crash' && G.iscene) {
+        var nx = G.iscene.next(c);
+        if (nx.step === 'cone') return ['btnCone', '👉 🚧 라바콘 ' + nx.closed + '/' + nx.need + ' 차로'];
+        if (nx.step === 'flare') return ['btnCone', '👉 🔥 불꽃신호기'];
+      }
+      return [null, '✅ 그대로 — 안전조치 확인 중'];
+    }
+    function sceneWait() {
+      var c = st.car;
+      if (!inList(c) || !c.incident) { st.cueId = null; setPhase('sclear'); return; }
+      if (st.sirenOn === undefined) st.sirenOn = !!G.player.siren;
+      if (c.incident.handled) { st.scenes++; st.cueId = null; setPhase('sclear'); return; }
+      var s = sceneStep(c); st.cueId = s[0]; st.status = s[1];
+    }
     function sceneWork(dt) {
       var c = st.car, pl = G.player;
       hold(dt);
+      if (st.kind === 'practice') { sceneWait(); return; }
       if (!inList(c) || !c.incident) { setPhase('sclear'); return; }
       if (st.sirenOn === undefined) st.sirenOn = !!pl.siren;
       if (!pl.siren) sirenSet(true);
@@ -379,21 +561,25 @@
       if (G.state !== 'play' || !MODES_OK[G.mode]) { self.off(null, true); return; }
       st.t += dt; st.pt += dt;
       if (st.foot) footTick(dt);
-      else if (G.afoot) self.off('직접 하차 — 오토를 풉니다');
+      else if (G.afoot) {
+        if (st.kind === 'practice' && (st.phase === 'exit' || st.phase === 'swork' || st.phase === 'sclear')) { st.foot = true; if (st.phase === 'exit') setPhase('foot'); }
+        else self.off('직접 하차 — 오토를 풉니다');
+      }
       panelT -= dt; if (panelT <= 0 && st) { panelT = 0.25; paintPanel(); }
       drawFx();
     };
     // 차 안: 사람 입력이 없으면 순찰차를 몰고 true(= 평소 운전 물리를 건너뛴다)
     this.drive = function (dt, inp) {
       if (!st) return false;
-      if (Math.abs(inp.steer || 0) > 0.35 || (inp.throttle || 0) > 0.3 || (inp.brake || 0) > 0.3 || (inp.reverse || 0) > 0) { self.off('수동 전환'); return false; }
-      var ph = st.phase;
+      var ph = st.phase, wait = st.kind === 'practice' && (ph === 'quiz' || ph === 'exit' || ph === 'swork' || ph === 'sclear' || ph === 'back');   // 🎓 서서 기다리는 동안의 제동은 수동으로 치지 않는다
+      if (Math.abs(inp.steer || 0) > 0.35 || (inp.throttle || 0) > 0.3 || (!wait && ((inp.brake || 0) > 0.3 || (inp.reverse || 0) > 0))) { self.off('수동 전환'); return false; }
       if (ph === 'patrol') { pilotStep(dt); if (st) patrol(dt); }
-      else if (ph === 'spot') { pilotStep(dt); if (st && st.pt > 1.4) openQuiz(); }
-      else if (ph === 'quiz') { hold(dt); if (G.enforcement.state !== 'quiz') endCase(null); }
+      else if (ph === 'spot') { pilotStep(dt); if (st && st.pt > (st.kind === 'practice' ? 2.2 : 1.4)) openQuiz(); }
+      else if (ph === 'quiz') { hold(dt); if (G.enforcement.state !== 'quiz') { if (st.kind === 'practice') quizDone(); else endCase(null); } }
       else if (ph === 'chase') chase(dt);
       else if (ph === 'exit') caseExit(dt);
       else if (ph === 'merge') merge(dt);
+      else if (ph === 'uturn') uturn(dt);
       else if (ph === 'sgo') sceneGo(dt);
       else if (ph === 'sapp') sceneApproach(dt);
       else if (ph === 'swork') sceneWork(dt);
@@ -451,16 +637,30 @@
       ring.visible = !!tg;
       if (tg) { ring.position.set(tg.pos.x, (tg.y || 0) + 0.12, tg.pos.z); var k = 1 + 0.08 * Math.sin(st.t * 7); ring.scale.set(k, k, 1); ring.material.color.setHex(tg.incident ? 0xffa21a : 0xff3b30); }
     }
+    // 🎓 지금 눌러야 할 단추를 깜빡인다(장비 상자 안에 있으면 상자를)
+    function setCue(id) {
+      var el = id ? $(id) : null;
+      if (el && el.parentNode && el.parentNode.id === 'toolTray' && !document.body.classList.contains('toolsopen')) el = $('btnTools');
+      if (el === cued) return;
+      if (cued) cued.classList.remove('autocue');
+      cued = el; if (el) el.classList.add('autocue');
+    }
+    function cueId() {
+      if (!st || st.kind !== 'practice') return null;
+      if (st.phase === 'exit' || st.phase === 'back' || (st.phase === 'sclear' && st.foot)) return 'btnFoot';
+      return st.phase === 'swork' ? st.cueId : null;
+    }
     function paintPanel() {
       var pn = $('autoPanel'), btn = $('btnAuto');
+      setCue(cueId());
       document.body.classList.toggle('autoon', !!st);
       if (btn) btn.classList.toggle('active', !!st);
       if (!pn) return;
-      var row = $('autoRow'), line = st ? '🤖 ' + st.status : '';
+      var row = $('autoRow'), line = st ? (st.kind === 'practice' ? '🎓 ' : '🤖 ') + st.status : '';
       if (row && row.textContent !== line) row.textContent = line;
       var t = $('autoTitle'), s = $('autoStat');
-      if (t) t.textContent = st ? (st.kind === 'scene' ? '🤖 오토 · 사고처리' : '🤖 오토 · 순찰 단속') : '🤖 오토 — 무엇을 맡길까';
-      if (s) s.textContent = st ? st.status + (st.cases || st.scenes ? ' · 단속 ' + st.cases + ' · 현장 ' + st.scenes : '') : '핸들·가속·제동을 만지면 수동 · 점수에 안 넣음';
+      if (t) t.textContent = st ? (st.kind === 'practice' ? '🎓 연습 오토 · 판단은 직접' : st.kind === 'scene' ? '🤖 오토 · 사고처리' : '🤖 오토 · 순찰 단속') : '🤖 오토 — 무엇을 할까';
+      if (s) s.textContent = st ? st.status + (st.kind === 'practice' ? (st.total || st.scenes ? ' · 판단 ' + st.right + '/' + st.total + ' · 현장 ' + st.scenes : '') : st.cases || st.scenes ? ' · 단속 ' + st.cases + ' · 현장 ' + st.scenes : '') : '핸들·가속·제동을 만지면 수동 · 점수에 안 넣음';
       var bs = pn.querySelectorAll('[data-auto]');
       for (var i = 0; i < bs.length; i++) { var k = bs[i].getAttribute('data-auto'); bs[i].classList.toggle('sel', !!st && st.kind === k); if (k === 'off') bs[i].textContent = st ? '✖ 끄기' : '닫기'; }
     }

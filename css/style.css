@@ -2317,6 +2317,11 @@ html body.pedalctl.autocan:not(.onfoot):not(.portrait) #toolTray{left:calc(212px
 #autoPanel .ap-chips{display:flex;gap:6px;margin-top:6px}
 #autoPanel .ap-chips button{flex:1;min-height:40px;border-radius:10px;border:1px solid rgba(170,205,255,.45);background:rgba(255,255,255,.08);color:#fff;font-size:12.5px;font-weight:800;pointer-events:auto}
 #autoPanel .ap-chips button.sel{background:#2f8cff;border-color:#cfe5ff}
+#autoPanel .ap-chips{flex-wrap:wrap}#autoPanel .ap-chips button[data-auto="practice"]{flex-basis:100%}
+.shpicks.autopicks .shpick[data-go="practice"]{grid-column:1/-1;border-width:2px}
+.tbtn.autocue{animation:autocue .9s ease-in-out infinite;outline:3px solid #ffd23f;outline-offset:2px}
+@keyframes autocue{50%{outline-color:rgba(255,210,63,.2)}}
+@media (prefers-reduced-motion:reduce){.tbtn.autocue{animation:none}}
 #autoRow{display:none;margin-top:5px;padding:4px 8px;border-radius:9px;background:rgba(47,140,255,.24);border:1px solid rgba(110,175,255,.75);color:#eaf3ff;font-size:12.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 body.autoon #autoRow{display:block}
 #autoPanel.mini{width:auto;min-width:200px;max-width:calc(100vw - 20px);padding:5px 12px}
