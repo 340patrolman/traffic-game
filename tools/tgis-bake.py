@@ -266,6 +266,60 @@ def bake(mid):
         md = lambda vals: sorted(v for v in vals if v)[len([v for v in vals if v]) // 2] if any(vals) else None
         return [md([a for a, b in r]), md([b for a, b in r])]
     P = lambda i, j: RN[(i, j)][:2] if (i, j) in RN else None
+    # 가장자리 주차금지(009)·주정차금지(010) 노란선 — 구간(교차로 사이)마다 길 양쪽: 10m 단면의 절반 넘게 선이 있으면 많은 쪽 종류.
+    #  실제 길 중심선(OSM)이 있으면 그 위를 따라, 없으면 두 실제 교차로를 곧게 이어 잰다. 양끝 35m(교차로)는 뺀다.
+    CG = {}
+    for d, parts in conv(load(os.path.join(SRC, 'A058_L', 'A058_L'), lambda d: d['A058_KND_C'] in ('009', '010'), bb)):
+        for part in parts:
+            for k in range(len(part) - 1):
+                a, b = part[k], part[k + 1]
+                for cx in range(int(min(a[0], b[0]) // CELL), int(max(a[0], b[0]) // CELL) + 1):
+                    for cz in range(int(min(a[1], b[1]) // CELL), int(max(a[1], b[1]) // CELL) + 1):
+                        CG.setdefault((cx, cz), []).append((d['A058_KND_C'], a, b))
+
+    def curbside(px, pz, tg, half=30):
+        rgt = (-tg[1], tg[0]); ax_, az_ = px - rgt[0] * half, pz - rgt[1] * half; rx, rz = rgt[0] * 2 * half, rgt[1] * 2 * half
+        best = {1: None, -1: None}
+        cand = set()
+        for cx in range(int((px - half) // CELL), int((px + half) // CELL) + 1):
+            for cz in range(int((pz - half) // CELL), int((pz + half) // CELL) + 1):
+                cand.update(CG.get((cx, cz), []))
+        for k, a, b in cand:
+            sx, sz = b[0] - a[0], b[1] - a[1]; den = rx * sz - rz * sx
+            if abs(den) < 1e-9: continue
+            t = ((a[0] - ax_) * sz - (a[1] - az_) * sx) / den; u = ((a[0] - ax_) * rz - (a[1] - az_) * rx) / den
+            if not (0 <= t <= 1 and 0 <= u <= 1) or abs((sx * tg[0] + sz * tg[1]) / (math.hypot(sx, sz) or 1)) < 0.85: continue
+            o = t * 2 * half - half; sd = 1 if o > 0 else -1
+            if 4 < abs(o) < half and (best[sd] is None or abs(o) < best[sd][0]): best[sd] = (abs(o), k)
+        return best
+
+    def curbseg(p, q, ax, name):
+        L = math.hypot(q[0] - p[0], q[1] - p[1])
+        if L < 120: return [None, None]
+        pts = []
+        if name in RL:
+            k = 1 if ax == 'v' else 0
+            v = p[k] + 35 * (1 if q[k] > p[k] else -1)
+            while (q[k] - v) * (q[k] - p[k]) > 0 and abs(q[k] - v) > 35:
+                c = onroad(name, ax, v)
+                if c: pts.append(c)
+                v += 10 * (1 if q[k] > p[k] else -1)
+        if len(pts) < 6:
+            n = int((L - 70) // 10)
+            pts = [(p[0] + (q[0] - p[0]) * (35 + 10 * i) / L, p[1] + (q[1] - p[1]) * (35 + 10 * i) / L) for i in range(n)]
+        got = {1: [], -1: []}
+        for i, c in enumerate(pts):
+            a, b = pts[max(0, i - 1)], pts[min(len(pts) - 1, i + 1)]; l = math.hypot(b[0] - a[0], b[1] - a[1]) or 1
+            r = curbside(c[0], c[1], ((b[0] - a[0]) / l, (b[1] - a[1]) / l))
+            for sd in (1, -1):
+                if r[sd]: got[sd].append(r[sd][1])
+        def pick(v):
+            if len(pts) < 6 or len(v) < len(pts) * 0.5: return None
+            return 'q' if v.count('010') >= v.count('009') else 'p'
+        # 진행(+축) 방향의 오른쪽 = got[1]. 지도 쪽 [음(−x 또는 −z) 쪽, 양 쪽] 으로 바꿔 담는다
+        return [pick(got[1]), pick(got[-1])] if ax == 'v' else [pick(got[-1]), pick(got[1])]
+    out['curbV'] = [[curbseg(P(i, j), P(i, j + 1), 'v', VN[i] if i < len(VN) else None) if P(i, j) and P(i, j + 1) else [None, None] for j in range(len(zs) - 1)] for i in range(len(xs))]
+    out['curbH'] = [[curbseg(P(i, j), P(i + 1, j), 'h', HN[j] if j < len(HN) else None) if P(i, j) and P(i + 1, j) else [None, None] for i in range(len(xs) - 1)] for j in range(len(zs))]
     for i, x0 in enumerate(xs):
         out['midV'].append([segmid(P(i, j), P(i, j + 1), 'v') if P(i, j) and P(i, j + 1) else [None, None] for j in range(len(zs) - 1)])
     for j, z0 in enumerate(zs):
@@ -277,6 +331,9 @@ def bake(mid):
         'collected': '2026-11-28 · 차선·횡단보도 마지막 기록 2021 · 방향표시 2026-09',
         'note': '격자 교차로 접근로(진행 방향 d: 0 남·1 동·2 북·3 서)마다 use = 정지선 앞 노면 화살표(1차로부터) · gap = 횡단보도 바깥 끝에서 정지선까지(m · 게임 정지선 자리에 쓴다) · stop/cw = 교차로 가운데에서 m(참고) · bear = 실제 팔 방위(도) · midV/midH = 구간 가운데 편도 차로 수 [+방향, -방향]. 실제 교차로는 격자처럼 곧지 않다 — 이 값은 격자 교차로에 대응하는 실제 자리에서 잰 것이다.',
         'fix': old.get('fix', {}),
+        'curbNote': '가장자리 노란선(서울시 교통안전시설물 A058 009 주차금지=p 점선 · 010 주정차금지=q 실선) — curbV[세로길 i][구간 j] · curbH[가로길 j][구간 i] = [−x 또는 −z 쪽, +쪽]. 10m 단면 절반 넘게 선이 있는 쪽만(없으면 null).',
+        'curbV': out['curbV'],
+        'curbH': out['curbH'],
         'nodes': out['nodes']}
     # 지도 파일의 다른 칸은 손대지 않는다(손으로 맞춘 들여쓰기 그대로) — 맨 끝 "tgis" 칸만 갈아 끼운다. 교차로 하나가 한 줄.
     T0 = M['tgis']

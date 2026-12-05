@@ -204,6 +204,16 @@
         }
       }
     }
+    // 🟡 (v0.10.168) 길 가장자리 주차금지(p 점선)·주정차금지(q 실선) 노란선 — 서울시 교통안전시설물에서 구간·길 양쪽마다 잰 것(지도 tgis.curbV·curbH). 잰 값이 없는 구간은 긋지 않는다.
+    var TG9 = city.map && city.map.tgis;
+    function curbLine(axis, fixed, a0, a1, kinds, half) {
+      if (!kinds || a1 - a0 < 4) return;
+      [-1, 1].forEach(function (sd, k) {
+        var t = kinds[k]; if (!t) return;
+        var off = fixed + sd * (half - 0.24), piece = function (p0, p1) { var m = (p0 + p1) / 2, l = p1 - p0; if (axis === 'v') mk.rect(off, m, 0.14, l, 0, Y, YEL); else mk.rect(m, off, l, 0.14, 0, Y, YEL); };
+        if (t === 'q') piece(a0, a1); else for (var s = a0; s < a1 - 0.5; s += 3.5) piece(s, Math.min(a1, s + 2));
+      });
+    }
     // 접근로 d 로 nd 에 닿는 쪽의 차선을 얼마나 일찍 끝낼지(정지선 간격이 1.2m 를 넘는 곳만 · 그 밖은 종전 그대로)
     function tr(nd, d) { var t = city.stopDist(nd, d) - city.crossFar(nd, d), PK = city.pocket ? city.pocket(nd, d) : null; if (PK) return t + PK.st + PK.tp; return t > 1.2 ? t : 0; }   // (v0.10.164) 좌회전 포켓 접근로는 포켓 구간 앞에서 끝내고 아래 paintPocket 이 잇는다
     // 🛣 (v0.10.164) 좌회전 포켓 차선: 테이퍼(1m 조각으로 벌어진다) + 대기 구간. 가장자리 실선은 갓길 쪽으로 · 포켓 오른쪽 선은 중앙선에서 나와 실선 · 나머지 차로 사이는 점선(4m 선 · 4m 공백).
@@ -230,13 +240,15 @@
     for (var i2 = 0; i2 < xs.length; i2++) {
       var nd0 = city.nodes[i2][0], ndL = city.nodes[i2][zs.length - 1];
       if (city.hasStub('v', i2, 0)) seg('v', xs[i2], zs[0] - EXT, zs[0] - city.crossFar(nd0, 0), city.lanesV[i2], i2, trimV(null, nd0));
-      for (var j2 = 0; j2 < zs.length - 1; j2++) seg('v', xs[i2], zs[j2] + city.crossFar(city.nodes[i2][j2], 2), zs[j2 + 1] - city.crossFar(city.nodes[i2][j2 + 1], 0), city.lanesV[i2], i2, trimV(city.nodes[i2][j2], city.nodes[i2][j2 + 1]));
+      for (var j2 = 0; j2 < zs.length - 1; j2++) { var va = zs[j2] + city.crossFar(city.nodes[i2][j2], 2), vb = zs[j2 + 1] - city.crossFar(city.nodes[i2][j2 + 1], 0);
+        seg('v', xs[i2], va, vb, city.lanesV[i2], i2, trimV(city.nodes[i2][j2], city.nodes[i2][j2 + 1])); curbLine('v', xs[i2], va, vb, TG9 && TG9.curbV && TG9.curbV[i2] && TG9.curbV[i2][j2], city.halfV[i2]); }
       if (city.hasStub('v', i2, 1)) seg('v', xs[i2], zs[zs.length - 1] + city.crossFar(ndL, 2), zs[zs.length - 1] + EXT, city.lanesV[i2], i2, trimV(ndL, null));
     }
     for (var j3 = 0; j3 < zs.length; j3++) {
       var nd1 = city.nodes[0][j3], ndR = city.nodes[xs.length - 1][j3];
       if (city.hasStub('h', j3, 0)) seg('h', zs[j3], xs[0] - EXT, xs[0] - city.crossFar(nd1, 1), city.lanesH[j3], j3, trimH(null, nd1));
-      for (var i3 = 0; i3 < xs.length - 1; i3++) seg('h', zs[j3], xs[i3] + city.crossFar(city.nodes[i3][j3], 3), xs[i3 + 1] - city.crossFar(city.nodes[i3 + 1][j3], 1), city.lanesH[j3], j3, trimH(city.nodes[i3][j3], city.nodes[i3 + 1][j3]));
+      for (var i3 = 0; i3 < xs.length - 1; i3++) { var ha = xs[i3] + city.crossFar(city.nodes[i3][j3], 3), hb = xs[i3 + 1] - city.crossFar(city.nodes[i3 + 1][j3], 1);
+        seg('h', zs[j3], ha, hb, city.lanesH[j3], j3, trimH(city.nodes[i3][j3], city.nodes[i3 + 1][j3])); curbLine('h', zs[j3], ha, hb, TG9 && TG9.curbH && TG9.curbH[j3] && TG9.curbH[j3][i3], city.halfH[j3]); }
       if (city.hasStub('h', j3, 1)) seg('h', zs[j3], xs[xs.length - 1] + city.crossFar(ndR, 3), xs[xs.length - 1] + EXT, city.lanesH[j3], j3, trimH(ndR, null));
     }
     // 교차로: 접근로마다 정지선(접근 도로의 우측 반폭) + 횡단보도(접근 도로 전폭)
