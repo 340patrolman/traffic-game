@@ -68,3 +68,8 @@ SEOUL PATROL 의 건물·차량·표지·소리는 전부 코드로 만든다. �
 - **안심귀갓길 안전시설물·서비스(OA-21696·21697) · AED(OA-20327) · 소방용수(OA-21306) · 서초구 불법주정차 단속 CCTV(OA-20493) · 견인차량보관소(OA-20439) · 공중화장실(OA-22586) · 안심택배함(OA-20922) · 치매안심센터(OA-20352)** — 서울 열린데이터광장 · `data/safety-seocho.json`
 - **도로교통공단 다발지역 OpenAPI**(opendata.koroad.or.kr frequentzone · 2016~2025) — `data/hot10-seocho.json`
 - 교차로 이름: 서울시 T-GIS 교차로 · 서울 C-ITS · © OpenStreetMap contributors(ODbL)
+
+## 실제 도로망 주행(net.html)
+- 도로 중심선: 국가교통정보센터(ITS) 표준노드링크
+- 도로 면·교통섬·방지턱·노면 표시·신호: 서울특별시(교통안전시설물관리시스템 · 서울 열린데이터광장) — 데이터 압축지도 `data/tgis-lane`·`fac-signal` 에서 뽑음
+- 골목·건물: © OpenStreetMap contributors (ODbL)
