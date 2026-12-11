@@ -9,6 +9,7 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function sm(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
   function dutyOn() { return !!(TGN.duty && TGN.duty.active); }
+  function showOn() { return !!(TGN.show && TGN.show.active); }   // 보여주기 — 목적지는 보여주기가 정한다
   function copOn() { return !!(TGN.cop && TGN.cop.active); }   // 단속 근무 — 큰길로만 다니고, 인식 화면 대신 보통 화면
   function links() { return TGN.links(); }
   function at(L, s, lat) { var a = L.at(s); return { x: a.x - a.tz * lat, z: a.z + a.tx * lat, tx: a.tx, tz: a.tz }; }
@@ -150,14 +151,14 @@
   F.step = function (dt) {
     if (!ready) return;
     var P = TGN.player(), pc = TGN.patrol(), auto = TGN.auto();
-    if (auto && pc && !dutyOn() && !(copOn() && TGN.cop.following())) {
+    if (auto && pc && !dutyOn() && !showOn() && !(copOn() && TGN.cop.following())) {
       if (pc.ph === 'link' && (!pc.route || pc.ri >= pc.route.length - 2)) newRoute(pc);
       stuckT = pc.v < 0.15 && !pc.next && pc.ph === 'link' ? stuckT + dt : 0;
       if (stuckT > 12) { stuckT = 0; TGN.setAuto(false); TGN.placePlayer(); TGN.setAuto(true); }
     }
     pedT -= dt;
     peds.forEach(function (d) {
-      if (!d.on) { if (pedT <= 0 && !dutyOn()) { spawnPed(d); pedT = 0.25; } d.mesh.visible = d.on; if (!d.on) { var k = TGN.obst.indexOf(d.ob); if (k >= 0) TGN.obst.splice(k, 1); } return; }
+      if (!d.on) { if (pedT <= 0 && !dutyOn() && !showOn()) { spawnPed(d); pedT = 0.25; } d.mesh.visible = d.on; if (!d.on) { var k = TGN.obst.indexOf(d.ob); if (k >= 0) TGN.obst.splice(k, 1); } return; }
       var L = d.L, far = 2 * L.half + (L.mate ? 2 * L.half : 0);
       var q = at(L, d.s, d.lat), dist = Math.hypot(q.x - P.x, q.z - P.z);
       // 순찰차가 같은 골목에서 다가오면(16~30m) 건너기 시작한다
@@ -283,6 +284,7 @@
   }
   F.decide = function (pc) {
     var d = pc.dec || {}, v = pc.v, turn = Math.abs(pc.cr || 0) > 0.35 ? (pc.cr > 0 ? '우회전' : '좌회전') : '';
+    var sig = TGN.blink ? TGN.blink.of(pc) : null, side = sig === 'L' ? '왼쪽' : sig === 'R' ? '오른쪽' : '';
     if (pc.block && pc.block.ob.tag === 'ped' && pc.block.gap < 22) return v < 0.5 ? '보행자 양보 — 정지' : '보행자 발견 — 감속';
     if (pc.ph === 'link' && d.look) return v < 0.5 ? (d.look === 'main' ? '큰길 앞 일시정지 — 오는 차 확인' : '골목 교차로 일시정지 — 좌우 확인') : (d.look === 'main' ? '큰길이 앞에 — 세울 준비' : '골목 교차로 — 서행');
     if (pc.ph === 'link' && d.sig === 'r' && d.sigD < 70) return v < 0.5 ? '적색 신호 — 정지선에서 대기' : '적색 신호 — 정지선에 맞춰 감속';
@@ -290,8 +292,10 @@
     if (pc.lead && pc.lead.gap < 20 && v < 9) return pc.lead.car.v < 0.5 ? '앞차 정지 — 간격 두고 대기' : '앞차 따라가는 중';
     if (pc.block && pc.block.gap < 18) return '앞에 장애물 — 감속';
     if (d.nudge) return '길가 주차 차량 — 왼쪽으로 비켜 가기';
-    if (pc.ph === 'conn' && turn) return turn + ' 중';
-    if (pc.ph === 'link' && turn && pc.link.len - pc.s < 70) return Math.max(5, Math.round((pc.link.len - pc.s) / 5) * 5) + 'm 앞 ' + turn;
+    if (pc.ph === 'conn' && turn) return turn + ' 중' + (side ? ' — ' + side + ' 방향지시등' : '');
+    if (pc.ph === 'link' && pc.holdLane && side) return side + ' 방향지시등 켜고 — 차로 바꾸기 전 확인';
+    if (pc.ph === 'link' && turn && pc.link.len - pc.s < 70) return Math.max(5, Math.round((pc.link.len - pc.s) / 5) * 5) + 'm 앞 ' + turn + (side ? ' — ' + side + ' 방향지시등' : '');
+    if (pc.ph === 'link' && side) return side + ' 방향지시등 켜고 차로 바꾸는 중';
     if (pc.ph === 'link' && d.sig === 'g' && d.sigD < 45) return '녹색 신호 — 통과';
     return pc.link.alley ? '골목 서행 — 사람·차 살피기' : '차로 유지 주행';
   };
@@ -309,16 +313,17 @@
   }
   F.draw = function (dt) {
     if (!ready) return;
-    var auto = TGN.auto(), duty = dutyOn(), pc = TGN.patrol();
-    var show = auto && !!pc && !duty && !copOn();
+    var auto = TGN.auto(), duty = dutyOn(), pc = TGN.patrol(), demo = showOn();
+    var show = auto && !!pc && !duty && !copOn() && !demo;
     F.theme(show && F.pref);
     document.body.classList.toggle('onfsd', show);
     ui.style.display = show ? 'block' : 'none';
-    var path = auto && !!pc && !copOn() && (!duty || (TGN.duty.state() || {}).phase === 'dispatch');
+    var path = auto && !!pc && !copOn() && (demo ? TGN.show.driving() && pc.v > 0.5 : !duty || (TGN.duty.state() || {}).phase === 'dispatch');
     if (path) drawPath(pc); else { ribbon.visible = false; stopBar.visible = false; }
     if (show) { drawBoxes(pc); drawUi(pc, dt); }
     else {
-      boxes.forEach(function (b) { b.visible = false; }); labels.forEach(function (l) { l.style.display = 'none'; });
+      if (demo && path) drawBoxes(pc);   // 보여주기에서도 둘레를 알아보는 상자는 보인다
+      else { boxes.forEach(function (b) { b.visible = false; }); labels.forEach(function (l) { l.style.display = 'none'; }); }
       var lim = document.getElementById('h_limit'); if (lim && lim.parentNode) lim.parentNode.style.visibility = 'visible';
     }
   };
@@ -337,5 +342,6 @@
     var k = Math.min(1, dt * 6); camPos.lerp(t, k); camLook.lerp(l, k);
     camera.up.set(0, 1, 0); camera.position.copy(camPos); camera.lookAt(camLook); return true;
   };
+  F.pedMesh = pedMesh;
   F.info = function () { return { parked: parked.length, peds: peds.filter(function (d) { return d.on; }).length, themed: themed, goal: F.goal }; };
 })();

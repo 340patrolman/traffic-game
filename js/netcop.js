@@ -5,6 +5,10 @@
 (function () {
   'use strict';
   var C = TGN.cop = { active: false }, LAWS = null, S = null, ui = null, btn = null, nextId = 100000;
+  var RANK = null, CAREER = null;   // 본 게임의 진급 점수(tg_rank)와 오답 노트(tg_wrong · tg_career)를 그대로 쓴다
+  var XP_JUDGE = 22, XP_TICKET = 25;   // 본 게임의 「정확한 판단」·「정차 유도 완료」와 같은 값
+  function gain(n) { return RANK ? RANK.addXp(n, 'cop') : 0; }
+  function rankText() { if (!RANK) return ''; var nx = RANK.next(); return ' · ' + RANK.rank().name + ' ' + RANK.points() + (nx ? '/' + nx.pt : '') + '점'; }
   // 차례로 돌아가며 나온다. mount = 거치대에 둔 길안내(위반 아님 — 「위반 없음」이 정답)
   // 신호위반은 차례가 아니라, 앞의 빨간불에 맨 앞 차가 보일 때 나온다(다른 것 한 건 뒤부터)
   var ORDER = ['phone', 'seatbelt', 'mount', 'animal'];
@@ -37,10 +41,10 @@
     var m = document.createElement('div'); m.id = 'copm'; m.innerHTML = '<div class="card"></div>'; document.body.appendChild(m);
   }
   function status(text, button, fn) {
-    var key = text + '|' + (button || '');
+    var key = text + '|' + (button || '') + '|' + S.judged + '|' + S.tickets + rankText();
     if (S.shown !== key) {
       S.shown = key;
-      ui.innerHTML = '<div>' + text + '</div>' + (button ? '<button type="button">' + button + '</button>' : '') + '<div class="sc">판단 ' + S.right + '/' + S.judged + ' · 고지 ' + S.tickets + '건</div>';
+      ui.innerHTML = '<div>' + text + '</div>' + (button ? '<button type="button">' + button + '</button>' : '') + '<div class="sc">판단 ' + S.right + '/' + S.judged + ' · 고지 ' + S.tickets + '건' + rankText() + '</div>';
       if (button) ui.querySelector('button').addEventListener('click', fn);
     }
   }
@@ -87,12 +91,38 @@
     var L = info.L, s = info.s + 40;
     if (s > L.len - 20) { if (!(pc && pc.next && !pc.next.alley && !pc.next.internal && pc.next.len > 45)) return null; L = pc.next; s = 22; }   // 지금 길이 짧으면 다음 길에
     if (!onward(L)) return null;
-    var lane = Math.floor(TGN.rnd() * L.lanes), a = L.at(s), o = TGN.laneOff(L, lane, s), x = a.x - a.tz * o, z = a.z + a.tx * o;
-    if (TGN.cars().some(function (c) { return Math.hypot(c.x - x, c.z - z) < 11; })) return null;
+    var lane = Math.floor(TGN.rnd() * L.lanes);
+    return send(L, s, lane, 5, 11);
+  }
+  function send(L, s, lane, v, room) {
+    var a = L.at(s), o = TGN.laneOff(L, lane, s), x = a.x - a.tz * o, z = a.z + a.tx * o;
+    if (TGN.cars().some(function (c) { return Math.hypot(c.x - x, c.z - z) < room; })) return null;
     var mesh = TGN.carMesh('sedan', 0x8f959e); TGN.scene().add(mesh);
-    var car = { y: L.yAt(s), mesh: mesh, T: mesh.userData.T, link: L, s: s, lane: lane, v: 5, x: x, z: z, h: Math.atan2(a.tx, a.tz), conn: null, next: null, nextLane: 0, cs: 0, ph: 'link', cr: 0, loff: o, lcT: 0, id: nextId++ };
+    var car = { y: L.yAt(s), mesh: mesh, T: mesh.userData.T, link: L, s: s, lane: lane, v: v, x: x, z: z, h: Math.atan2(a.tx, a.tz), conn: null, next: null, nextLane: 0, cs: 0, ph: 'link', cr: 0, loff: o, lcT: 0, id: nextId++ };
     mesh.position.set(x, 0.02 + car.y, z); mesh.rotation.y = car.h;
     TGN.cars().push(car); return car;
+  }
+  // 🚦 신호 단속 — 빨간불에 걸리는 차를 길에서 못 만나면, 가까운 신호 교차로 앞에 서서 지켜본다
+  function stopLine(L) { return (L.stopS !== null && L.stopS !== undefined ? L.stopS : L.len - 6.2) - 2.7; }   // net.js stopOf 와 같은 값
+  // 그 교차로를 곧장 지나가는 길 — 보내는 차는 직진시킨다(돌면 신호가 달라지거나 순찰차에 막힌다)
+  function straight(L) {
+    var n = TGN.nodes()[L.t], out = n ? n.out : [];
+    for (var i = 0; i < out.length; i++) { var B = out[i], dot = L.end.tx * B.start.tx + L.end.tz * B.start.tz, cr = L.end.tx * B.start.tz - L.end.tz * B.start.tx; if (!B.alley && dot > 0.7 && Math.abs(cr) < 0.35) return B; }
+    return null;
+  }
+  // 순찰차(맨 오른쪽 차로)와 보내는 차(그 왼쪽 차로)가 서로 막지 않을 만큼 떨어진 길만
+  function apart(L, s) { return [s - 18, s, s + 15].every(function (q) { return Math.abs(TGN.laneOff(L, L.lanes - 1, q) - TGN.laneOff(L, L.lanes - 2, q)) >= 2.7; }); }
+  function post() {
+    var P = TGN.player();
+    function far(L) { var a = L.at(L.len); return Math.hypot(a.x - P.x, a.z - P.z); }
+    var list = TGN.links().filter(function (L) { var n = TGN.nodes()[L.t]; return n && n.sig && L.endInter && !L.internal && !L.alley && L.lanes >= 2 && stopLine(L) >= 55 && !!straight(L) && apart(L, stopLine(L) - 30); });
+    if (!list.length) return false;
+    list.sort(function (a, b) { return far(a) - far(b); });
+    var L = list[Math.floor(TGN.rnd() * Math.min(4, list.length))], s = stopLine(L) - 30;
+    TGN.cars().slice().forEach(function (o) { if (o.link === L && o.ph === 'link' && o.s > s - 30) TGN.removeCar(o); });
+    var pc = TGN.makePatrol(L, s, L.lanes - 1); pc.stopS = s; pc.sceneLane = true; TGN.setView('chase');   // sceneLane: 서 있는 동안 갈 방향 차로로 옮겨 가지 않는다
+    S.post = L; S.phase = 'post'; S.t = 0;
+    return true;
   }
   function take(c, type) {
     S.target = c; S.type = type; S.phase = 'watch'; S.t = 0; S.routeFor = null;
@@ -104,7 +134,7 @@
     var c = S.target;
     if (c) { c.runRed = false; c.ranRed = false; c.vcap = 0; c.stopS = null; c.lcT = 0; }
     var pc = TGN.patrol(); if (pc) { pc.stopS = null; pc.vcap = 0; pc.sceneLane = false; pc.route = null; }
-    TGN.dutyLock = false; lights(false); S.marker.visible = false;
+    TGN.dutyLock = false; lights(false); S.marker.visible = false; S.post = null;
     S.target = null; S.phase = 'search'; S.t = 0; S.wait = 5; modal(null);
   }
   function nextType() { if (S.type !== 'signal') S.k = (S.k + 1) % ORDER.length; }
@@ -126,8 +156,10 @@
     if (!S || S.phase !== 'ask') return;
     var ok = a === S.correct, violation = S.correct !== 'none';
     S.judged++; if (ok) S.right++;
+    if (CAREER) CAREER.noteAnswer(S.correct, ok);
+    var got = ok && violation ? gain(XP_JUDGE) : 0;
     S.phase = 'result';
-    var head = ok ? '<h4 class="ok">맞았습니다</h4>' : '<h4 class="no">정답은 「' + label(S.correct) + '」</h4>';
+    var head = ok ? '<h4 class="ok">맞았습니다' + (got ? ' · 경험치 +' + got : '') + '</h4>' : '<h4 class="no">정답은 「' + label(S.correct) + '」</h4>';
     var body, next;
     if (violation) {
       body = lawTable(S.correct); next = ok ? '🚨 정차시키기' : '다음 차 찾기';
@@ -171,7 +203,7 @@
     var card = modal('<h4>📋 정차 완료 — 고지</h4>' + lawTable(S.correct) + '<button type="button" class="go">고지하고 보내기</button>');
     card.querySelector('.go').addEventListener('click', done);
   }
-  function done() { if (!S || S.phase !== 'ticket') return; S.tickets++; nextType(); release(); }
+  function done() { if (!S || S.phase !== 'ticket') return; S.tickets++; gain(XP_TICKET); nextType(); release(); }
 
   // ---------------------------------------------------------------- 갱신
   C.following = function () { return !!S && S.phase !== 'search'; };   // 대상을 쫓는 동안은 순찰 목적지를 새로 잡지 않는다
@@ -189,14 +221,22 @@
       if (S.wait > 0) { S.wait -= dt; return; }
       var red = S.since >= 1 ? pick('signal') : null;
       if (red) { take(red, 'signal'); return; }
+      if (S.since >= 3 && TGN.auto() && post()) return;
       var type = ORDER[S.k], found = pick(type);
       if (!found && S.t > 5) found = place();
       if (found) take(found, type);
+    } else if (S.phase === 'post') {
+      status('🚦 교차로 앞에서 신호를 지켜봅니다');
+      var w = TGN.auto() ? TGN.patrol() : null;
+      if (!w || S.t > 50) { S.since = 1; release(); return; }
+      // 뒤에서(화면 밖) 오는 차가 보낼 차로를 막지 않게 치운다
+      TGN.cars().slice().forEach(function (o) { if (o.link === S.post && o.ph === 'link' && o.lane === S.post.lanes - 2 && o.s < w.s - 28) TGN.removeCar(o); });
+      if (S.t > 2 && TGN.sigState(S.post, 0) === 'r' && !TGN.cars().some(function (o) { return o.link === S.post && o.ph === 'link' && o.lane === S.post.lanes - 2 && o.s > w.s - 28; })) { var v = send(S.post, w.s - 18, S.post.lanes - 2, 10, 7); if (v) { v.route = [S.post, straight(S.post)]; v.ri = 0; take(v, 'signal'); } }
     } else if (S.phase === 'watch') {
       var d = dist(c), isRed = S.type === 'signal';
       S.marker.visible = !isRed || !!c.ranRed;
       if (isRed && !c.ranRed) { status('🚓 위반 차량을 찾는 중…'); if (S.t > 12 || d > 120) release(); return; }
-      if (isRed) c.vcap = 4.5;
+      if (isRed) { c.vcap = 4.5; var held = TGN.patrol(); if (held && S.post) { held.stopS = null; held.sceneLane = false; S.post = null; } }
       var near = d < (isRed ? 90 : 38);
       status(near ? (isRed ? '방금 앞차가 지나간 모습을 보셨나요?' : '노란 표시 차량이 수상합니다') : '노란 표시 차량을 따라갑니다 · ' + Math.round(d) + 'm', near ? '🔍 확인하기' : '', open);
       var pc = TGN.auto() ? TGN.patrol() : null;
@@ -252,6 +292,10 @@
   C.next = function () { var b = document.querySelector('#copm .go'); if (b) b.click(); };
   C.state = function () { return S ? { phase: S.phase, type: S.type, correct: S.correct, d: S.target ? Math.round(dist(S.target)) : null, judged: S.judged, right: S.right, tickets: S.tickets } : null; };
   C.load = function () {
+    if (TG.save && TG.Praise && TG.Career) {
+      TG.audio = TG.audio || { say: function () {} };   // 이 화면에는 소리 모듈이 없다(진급 때 말하기를 부른다)
+      RANK = new TG.Praise({}); CAREER = new TG.Career({});
+    }
     btn = document.getElementById('bC');
     if (btn) btn.addEventListener('click', function () { if (C.active) C.stop(); else C.start(); });
     var db = document.getElementById('bD');

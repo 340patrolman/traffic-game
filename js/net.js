@@ -458,6 +458,7 @@
   }
   function sigState(L, cr) {
     var n = NODES[L.t]; if (!n || !n.sig || L.internal || L.alley) return 'g';
+    if (TGN.sigForce) { var f = TGN.sigForce(L); if (f) return f; }   // 보여주기가 장면에 맞춰 신호를 정한다
     var rg = SIGD[n.sig]; if (rg) { var rs = realState(rg, L, cr || 0); if (rs) return rs; }
     var g = SIGG[n.sig];
     if (!g) { g = SIGG[n.sig] = { ref: { x: L.end.tx, z: L.end.tz }, off: (parseInt(n.sig, 10) * 37) % 90 }; }
@@ -570,7 +571,7 @@
         c.nextLane = bl; c.conn = makeConn(L, c.loff, c.next, bl);
       }
       if (c.next && L.len - c.s < 45) c.conn = makeConn(L, c.loff, c.next, c.nextLane);
-      tgt = L.limit / 3.6 * 0.82;
+      tgt = L.limit / 3.6 * (c.boost || 0.82);   // boost: 긴급출동 시범의 순찰차
       var rem = L.len - c.s;
       c.dec = { sig: null, sigD: 99, stopD: null, nudge: false, look: null };
       if (L.alley) {
@@ -673,7 +674,9 @@
       if (c.s >= L.len) { c.ph = 'conn'; c.cs = c.s - L.len; c.s = L.len; }
     } else { c.cs += dist; }
     if (c.ph === 'link') {
-      var a = L.at(c.s), tlo = laneOff(L, c.lane, c.s) + (c.nudge || 0), dlo = clamp(tlo - c.loff, -1.7 * dt, 1.7 * dt); c.loff += dlo;
+      var a = L.at(c.s), tlo = laneOff(L, c.lane, c.s) + (c.nudge || 0);
+      if (c.isPatrol && TGN.blink && TGN.blink.hold(c, tlo, dt)) tlo = c.loff;   // 방향지시등을 먼저 켜고 옮긴다
+      var dlo = clamp(tlo - c.loff, -1.7 * dt, 1.7 * dt); c.loff += dlo;
       c.x = a.x - a.tz * c.loff; c.z = a.z + a.tx * c.loff; c.h = Math.atan2(a.tx, a.tz) - (dt > 0 ? Math.atan2(dlo / dt, Math.max(c.v, 2.5)) : 0);
     } else {
       if (c.cs >= c.conn.len) {
@@ -853,12 +856,15 @@
     if (AUTO && wantsControl() && !TGN.dutyLock) setAuto(false);
     if (TGN.duty && TGN.duty.paused && TGN.duty.paused()) return;
     if (TGN.cop && TGN.cop.paused && TGN.cop.paused()) return;
+    if (TGN.show && TGN.show.active && TGN.show.frozen()) { TGN.show.update(dt); return; }
     if (TGN.scripted) { /* 근무 시연이 순찰차를 직접 움직인다 */ } else if (AUTO) stepPatrol(dt); else stepPlayer(dt);
     if (TGN.duty && TGN.duty.active) TGN.duty.update(dt);
     if (TGN.cop && TGN.cop.active) TGN.cop.update(dt);
+    if (TGN.show && TGN.show.active) TGN.show.update(dt);
     if (TGN.fsd) TGN.fsd.step(dt);
     for (var i = cars.length - 1; i >= 0; i--) { stepCar(cars[i], dt); if (cars[i].dead || Math.hypot(cars[i].x - P.x, cars[i].z - P.z) > 700) removeCar(cars[i]); }
     if (cars.length < TGN.carTarget && rnd() < 0.5) spawnCar();
+    if (TGN.blink) TGN.blink.update(dt);
     if (MK) TGN.Marks.update();
     if (sunLight) { sunLight.position.set(P.x + 60, 110, P.z + 40); sunLight.target.position.set(P.x, 0, P.z); sunLight.target.updateMatrixWorld(); }
   }
@@ -920,7 +926,7 @@
     Promise.all([fetch(base + '.json').then(function (r) { return r.json(); }), fetch(base + '-buildings.json').then(function (r) { return r.json(); }),
       fetch(base + '-marks.json').then(function (r) { return r.json(); }).catch(function () { return null; }),
       fetch(base + '-alleys.json').then(function (r) { return r.json(); }).catch(function () { return null; })])
-      .then(function (a) { init(a[0], a[1], a[2], a[3]); if (TGN.fsd) TGN.fsd.init(); if (TGN.cop) TGN.cop.load(); if (area !== 'seocho') { var dbx = document.getElementById('bD'); if (dbx) dbx.style.display = 'none'; } if (TGN.duty) { TGN.duty.load(); var db = document.getElementById('bD'); if (db) db.addEventListener('click', function () { if (TGN.duty.active) TGN.duty.stop(); else TGN.duty.start(); }); if (/[?&]duty=1/.test(location.search)) setTimeout(function () { TGN.duty.start(); }, 400); } })
+      .then(function (a) { init(a[0], a[1], a[2], a[3]); if (TGN.fsd) TGN.fsd.init(); if (TGN.cop) TGN.cop.load(); if (TGN.show) TGN.show.load(); if (area !== 'seocho') { var dbx = document.getElementById('bD'); if (dbx) dbx.style.display = 'none'; } if (TGN.duty) { TGN.duty.load(); var db = document.getElementById('bD'); if (db) db.addEventListener('click', function () { if (TGN.duty.active) TGN.duty.stop(); else TGN.duty.start(); }); if (/[?&]duty=1/.test(location.search)) setTimeout(function () { TGN.duty.start(); }, 400); } })
       .catch(function (e) { log('실패: ' + e.message); var ld = document.getElementById('loading'); if (ld) ld.textContent = '불러오지 못했습니다 — ' + e.message; });
   };
 })();
