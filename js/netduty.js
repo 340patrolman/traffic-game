@@ -101,12 +101,12 @@
   // ---------------------------------------------------------------- 장면 만들기
   function pickScene() {
     var L = null, LINKS = H.LINKS;
-    LINKS.forEach(function (l) { if (!l.internal && l.lanes >= 3 && l.len >= 330 && (!L || l.len > L.len)) L = l; });
+    LINKS.forEach(function (l) { if (!l.internal && !l.elev && l.lanes >= 3 && l.len >= 330 && (!L || l.len > L.len)) L = l; });
     return L;
   }
   function findStart(scene) {
     var best = null, LINKS = H.LINKS, cand = [];
-    LINKS.forEach(function (l) { if (l.internal || l.alley || l === scene || l.len < 30) return; var d = Math.hypot(l.start.x - scene.start.x, l.start.z - scene.start.z); if (d > 200 && d < 1300) cand.push(l); });
+    LINKS.forEach(function (l) { if (l.internal || l.alley || l.elev || l === scene || l.len < 30) return; var d = Math.hypot(l.start.x - scene.start.x, l.start.z - scene.start.z); if (d > 200 && d < 1300) cand.push(l); });
     cand.sort(function (a, b) { return (a.id < b.id) ? -1 : 1; });
     for (var i = 0; i < cand.length; i++) {
       var l = cand[i], r = TGN.planRoute(l, scene); if (!r) continue;
@@ -125,6 +125,7 @@
     if (TGN.fsd && TGN.fsd.theme) TGN.fsd.theme(false);
     var scn = pickScene(); if (!scn) return;
     var st = findStart(scn); if (!st) return;
+    TGN.player().y = 0;
     var scene = TGN.scene(), n = scn.lanes, lane = n - 1, T = {};
     S = { scene: scene, L: scn, n: n, lane: lane, sb: Math.min(scn.len - 140, 300), phase: 'dispatch', t: 0, pi: 0, paused: false, camMode: 0, objs: [], cones: [], flares: [], station: 0, queue: [], timeK0: TGN.timeK || 1, saved: null, route: st.r };
     S.half = scn.half; S.W = H.LANE_W;
