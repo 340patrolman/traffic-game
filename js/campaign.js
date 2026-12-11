@@ -8,7 +8,7 @@ TG.Campaign = function (game) {
   var CH = [
     { id: 'm03', act: 1, month: '1장', title: '첫 스쿨존', mode: 'patrol',
       hook: '학교 앞은 시속 30. 우리부터 지킨다.',
-      rule: '신호·속도 위반을 찾아 세운다',
+      rule: '신호 위반을 찾아 세운다',
       goals: [
         { t: '위반 차량 한 대 세워 고지', ok: function (s) { return (s.stops || 0) >= 1; } },
         { t: '사고 없이', ok: function (s, p) { return !p.crash && !p.pedestrian; } }

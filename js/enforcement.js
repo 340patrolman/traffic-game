@@ -92,6 +92,9 @@ TG.Enforcement = function (game) {
     out.push({ id: 'none', name: '위반 없음' });
     return out;
   }
+  // 📡 속도위반은 눈으로 보고 단속하지 않는다 — 속도측정 장비를 단 순찰차를 타고 있을 때만(걸어 다닐 때는 아니다)
+  function hasRadar() { var m = me(); return !!(m && m.spec && m.spec.speedRadar); }
+  this.hasRadar = hasRadar;
   // 👁 지금 눈에 보이는 위반(v0.10.46) — 소유자 「위반 차량이 앞에 보여도 단속도 안 될 때가 있다」.
   //  정답은 **기록된 위반**(car.violation)만 봤다. 기록은 조건이 까다롭다(안전띠 18m·선팅 22m 안에서 1.75초, 휴대전화 8초, 45초 지나면 지움).
   //  그래서 손에 폰을 든 차·비틀거리는 차를 보고 골라도 「정답은 위반 없음」이 나왔다. 이제 **지금 보이는 습관**도 정답으로 받는다.
@@ -108,7 +111,7 @@ TG.Enforcement = function (game) {
     if (t === 'door' && mv) ev.push('passenger');
     if (t === 'tailgate' && car.tgClose) ev.push('distance');
     var f = null;
-    if (t === 'speeder') { f = city.frameAt(car.pos.x, car.pos.z, car.heading); var kmh = Math.round(car.v * 3.6); if (f.kind !== 'off' && f.limit < 900 && kmh > f.limit + 20) { ev.push('speeding'); car._evSpd = { kmh: kmh, limit: f.limit, school: !!f.school }; } }
+    if (t === 'speeder' && hasRadar()) { f = city.frameAt(car.pos.x, car.pos.z, car.heading); var kmh = Math.round(car.v * 3.6); if (f.kind !== 'off' && f.limit < 900 && kmh > f.limit + 20) { ev.push('speeding'); car._evSpd = { kmh: kmh, limit: f.limit, school: !!f.school }; } }
     if (car.edgeRider && car.mode === 'drive') ev.push(car.isMoto ? 'motorcycle' : car.isBike ? 'bicycle' : car.isPM ? 'pm' : 'sidewalk');
     if (car.isPM) { if (car.pmTwo) ev.push('pmTwo'); if (car.pmHelmet === false) ev.push('pmHelmet'); }
     if (car.mode === 'parked' && car.illegalPark && !car.parkDone) ev.push('parking');                        // ⑳ 불법 주정차(서 있는 동안 늘 보인다)
@@ -172,6 +175,7 @@ TG.Enforcement = function (game) {
         if (game.crew) game.crew.say('wrong', 3.5, 60);
         if (game.praise) game.praise.miss();   // 콤보만 끊는다 — 틀렸다고 벌하지 않는다(오답 노트가 따로 맡는다)
       }
+      if (sel.kind === 'car' && !hasRadar() && answer !== 'speeding' && (choice === 'speeding' || e.trait === 'speeder')) { var spL = lawById('speeding'); if (spL && spL.deviceNote) lines.push(spL.deviceNote); }
       game.stats.stops++; if (sel.kind === 'ped') game.stats.warned++;
       // 오답 노트: 틀린 것은 사라지지 않고 모인다. 두 번 더 맞혀야 목록에서 빠진다.
       if (game.career) game.career.noteAnswer(answer, choice === answer);

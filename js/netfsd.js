@@ -9,6 +9,7 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function sm(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
   function dutyOn() { return !!(TGN.duty && TGN.duty.active); }
+  function copOn() { return !!(TGN.cop && TGN.cop.active); }   // 단속 근무 — 큰길로만 다니고, 인식 화면 대신 보통 화면
   function links() { return TGN.links(); }
   function at(L, s, lat) { var a = L.at(s); return { x: a.x - a.tz * lat, z: a.z + a.tx * lat, tx: a.tx, tz: a.tz }; }
 
@@ -115,9 +116,10 @@
     } else { if (!TGN.auto()) TGN.setAuto(true); var r = TGN.patrol(); if (r) r.route = null; }
   };
   function newRoute(pc) {
-    var wantAlley = F.goal === 'alley' || (F.goal === 'mix' && nextIsAlley), cand = [];
+    var wantAlley = !copOn() && (F.goal === 'alley' || (F.goal === 'mix' && nextIsAlley)), cand = [];
     links().forEach(function (L) {
       if (L === pc.link || L.internal) return;
+      var end = TGN.nodes()[L.t]; if (!end || !end.out.length) return;   // 지도 끝에서 끝나는 길은 목적지로 삼지 않는다
       if (wantAlley ? !(L.alley && L.through && L.len > 35) : !(!L.alley && L.lanes >= 2 && L.len > 60)) return;
       var a = L.at(L.len / 2), d = Math.hypot(a.x - pc.x, a.z - pc.z);
       if (d > 110 && d < (wantAlley ? 340 : 650)) cand.push(L);
@@ -148,7 +150,7 @@
   F.step = function (dt) {
     if (!ready) return;
     var P = TGN.player(), pc = TGN.patrol(), auto = TGN.auto();
-    if (auto && pc && !dutyOn()) {
+    if (auto && pc && !dutyOn() && !(copOn() && TGN.cop.following())) {
       if (pc.ph === 'link' && (!pc.route || pc.ri >= pc.route.length - 2)) newRoute(pc);
       stuckT = pc.v < 0.15 && !pc.next && pc.ph === 'link' ? stuckT + dt : 0;
       if (stuckT > 12) { stuckT = 0; TGN.setAuto(false); TGN.placePlayer(); TGN.setAuto(true); }
@@ -308,11 +310,11 @@
   F.draw = function (dt) {
     if (!ready) return;
     var auto = TGN.auto(), duty = dutyOn(), pc = TGN.patrol();
-    var show = auto && !!pc && !duty;
+    var show = auto && !!pc && !duty && !copOn();
     F.theme(show && F.pref);
     document.body.classList.toggle('onfsd', show);
     ui.style.display = show ? 'block' : 'none';
-    var path = auto && !!pc && (!duty || (TGN.duty.state() || {}).phase === 'dispatch');
+    var path = auto && !!pc && !copOn() && (!duty || (TGN.duty.state() || {}).phase === 'dispatch');
     if (path) drawPath(pc); else { ribbon.visible = false; stopBar.visible = false; }
     if (show) { drawBoxes(pc); drawUi(pc, dt); }
     else {
@@ -323,13 +325,14 @@
 
   // ---------------------------------------------------------------- 카메라 — 뒤 위에서 부드럽게 따라간다
   F.cam = function (dt, camera) {
-    if (!ready || !TGN.auto() || dutyOn() || TGN.state().view !== 'chase') { camH = null; return false; }
+    if (!ready || !TGN.auto() || dutyOn() || copOn() || TGN.state().view !== 'chase') { camH = null; return false; }
     var P = TGN.player(), pc = TGN.patrol(), tall = camera.aspect < 0.8, alley = pc && pc.link.alley;
     if (camH === null) { camH = P.h; camPos = null; }
     var dh = P.h - camH; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
     camH += dh * Math.min(1, dt * 2.6);
     var back = (tall ? 17 : 13.5) + P.v * 0.18 - (alley ? 1.5 : 0), up = (tall ? 14 : 8.6) + P.v * 0.12 + (alley ? 1.2 : 0), ahead = tall ? 3.5 : 6;
-    var fx = Math.sin(camH), fz = Math.cos(camH), t = new THREE.Vector3(P.x - fx * back, up, P.z - fz * back), l = new THREE.Vector3(P.x + fx * ahead, 0.4, P.z + fz * ahead);
+    var py = P.y || 0;   // 다리 위에서는 카메라도 그만큼 올라간다
+    var fx = Math.sin(camH), fz = Math.cos(camH), t = new THREE.Vector3(P.x - fx * back, py + up, P.z - fz * back), l = new THREE.Vector3(P.x + fx * ahead, py + 0.4, P.z + fz * ahead);
     if (!camPos) { camPos = t.clone(); camLook = l.clone(); }
     var k = Math.min(1, dt * 6); camPos.lerp(t, k); camLook.lerp(l, k);
     camera.up.set(0, 1, 0); camera.position.copy(camPos); camera.lookAt(camLook); return true;

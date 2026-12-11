@@ -1042,7 +1042,8 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       var tHab = car.trait, HAB = { speeder: 'speeding', tailgate: 'distance', nobelt: 'seatbelt', tint: 'tint', nolight: 'nolight' };
       if (HAB[tHab] && car.mode === 'drive' && !(car.violation && car.violation.seen)) {
         var seenH = self.witness(car), plH = self.player, dPl = plH ? Math.hypot(car.pos.x - plH.pos.x, car.pos.z - plH.pos.z) : 1e9, okH = false, spd = null;
-        if (tHab === 'speeder' && seenH) {
+        var spP = self.player && self.player.spec;   // 📡 과속은 속도측정 장비 순찰차에서만 기록(시뮬레이션 통계는 그대로 센다)
+        if (tHab === 'speeder' && seenH && ((spP && spP.speedRadar) || (TG.mode && TG.mode.sim))) {
           var fS = city.frameAt(car.pos.x, car.pos.z, car.heading);
           if (fS.kind !== 'off' && fS.limit < 900 && Math.round(car.v * 3.6) > fS.limit + 20) { okH = true; spd = { kmh: Math.round(car.v * 3.6), limit: fS.limit, school: !!fS.school }; }
         } else if (tHab === 'tailgate') okH = seenH && !!car.tgClose;

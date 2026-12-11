@@ -17,6 +17,14 @@ TG.UNITS = (function () {
       ]
     },
     {
+      // 📡 속도측정 장비 순찰차 — 속도위반은 눈으로 보고 단속하지 않는다(T-Book). speedRadar 인 차를 타고 있을 때만 위반으로 잡힌다
+      id: 'radar', name: '📡 속도측정 순찰차(쏘나타)', powertrain: 'ice', speedRadar: true, desc: '달리면서 앞 차의 속도를 재는 장비를 달았다 · 속도위반은 이 차로만 단속', unlock: 0, real: true,
+      phys: { w: 1.85, l: 4.7, maxSpeed: 36, sportMax: 42, accel: 7.0, brake: 8.5, latMax: 10.5, steerMax: 0.62, wheelbase: 2.75, grip: 12, revMax: 4.5 },
+      spec: [
+        { k: '속도측정 장비', v: '탑재', source: '단속 기준(장비로 잰 값)은 T-Book · 어느 차에 달지는 게임 설계', verified: false }
+      ]
+    },
+    {
       id: 'hsuv', name: '넥쏘 순찰차(수소 SUV)', powertrain: 'ev', desc: '수소 연료전지 · 조용하고 꾸준한 힘 · 무게가 있어 제동거리가 길다', unlock: 1, real: true,
       // 수소 연료전지는 전기 구동이라 물리는 ev 곡선을 쓴다. 배터리 전기차보다 순간 가속이 덜하고 무게가 있다(게임 설계값).
       phys: { w: 1.87, l: 4.67, maxSpeed: 41, sportMax: 47, evKnee: 11, accel: 7.2, brake: 7.9, latMax: 9.2, steerMax: 0.58, wheelbase: 2.79, grip: 11, revMax: 4.5 },
@@ -62,7 +70,7 @@ TG.UNITS = (function () {
   function cars() {
     var out = {};
     UNITS.forEach(function (u) {
-      var c = { id: u.id, name: u.name, powertrain: u.powertrain, desc: u.desc };
+      var c = { id: u.id, name: u.name, powertrain: u.powertrain, desc: u.desc, speedRadar: !!u.speedRadar };
       Object.keys(u.phys).forEach(function (k) { c[k] = u.phys[k]; });
       out[u.id] = c;
     });
