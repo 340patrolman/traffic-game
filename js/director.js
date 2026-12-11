@@ -87,6 +87,7 @@ TG.Director = function (game) {
     }
     var pool = (self.bias && BIAS[self.bias]) || POOL, pick = pool[nth % pool.length];
     if (!self.bias && nth % 3 !== 2) { var lp = localPick(); if (lp && !(lp.lane0 && myLane === 0) && !(lp.lead && Math.abs(P.vF || 0) < 5)) pick = lp; }   // 셋 중 둘은 그 교차로의 실제 사고 경위대로, 하나는 섞는다
+    if (pick.trait === 'speeder' && !(P.spec && P.spec.speedRadar)) pick = POOL[0];   // 📡 속도측정 장비가 없으면 과속 차는 놓지 않는다(단속할 수 없다)
     // 과속 차는 **뒤에서 달려와 옆 차로로 지나간다**(v0.10.39) — 앞에 느리게 놓으면 빨라지는 동안 시야 밖으로 멀어져 목격이 안 됐다(트윈 검증)
     var SPD = pick.trait === 'speeder', spots = SPD ? [-26, -33, -40] : [34, 40, 46];   // 목격 거리 55m 안쪽 — 52m 에 놓으면 내가 서자마자 벗어났다(v0.10.42 실측)
     // 앞에 놓는 차는 **내 속도보다 조금 빠르게만** 간다(v0.10.42) — 보통 순항 속도로 달려 나가면 목격(55m · 2초) 전에 멀어져
