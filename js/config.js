@@ -31,6 +31,7 @@ TG.CONFIG = {
   SUB_LIMIT_KMH: 60, HW_LIMIT_KMH: 100,
   AI_CRUISE_SUB: 15, AI_CRUISE_HW: 26, AI_CRUISE_BUS: 22,
   BUSLANE_VIOLATOR_RATE: 0.14, // 고속도로 승용차 중 버스전용차로로 달리는 비율
+  BRT_VIOLATOR_RATE: 0,        // 중앙버스전용차로(시내)에 들어가는 버스 아닌 차의 비율. 소유자 2026-12-10 「노선버스만」 — 단속 연습용으로 되살리려면 0.05
   BUSLANE_WITNESS_SEC: 1.5,
   LANE_VIOLATOR_RATE: 0.18,    // 버스전용차로 없는 고속도로에서 화물·대형승합이 왼쪽 차로(1·2차로)로 달리는 비율
   TWOW_SIGNAL_RATE: 0.22,

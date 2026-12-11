@@ -54,19 +54,29 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
 
   // ---------- 격자 경로 ----------
   // 🏍 이륜차·자전거·PM 은 맨 오른쪽(하위) 차로 안에서도 오른쪽 가장자리 쪽으로 붙는다(v0.10.114 · 소유자 「이륜차가 1·2차로로 너무 다닌다 — 원칙은 좌회전·유턴 때만 1차로 · 늘 하위 차로」 · 시행규칙 별표9 · 차로 가운데에서 0.9m — 차로 안)
-  function gridLane(car, node, d) { var rd = city.roadOf(node, d), la = city.laneOff(rd.axis, rd.idx, car.laneIdx); if (car.rightLane && !car.edgeRider && car.laneIdx >= city.lanesOf(rd.axis, rd.idx) - 1) la += 0.9; return la; }
+  function gridLane(car, node, d, li) { if (li === undefined) li = car.laneIdx; var rd = city.roadOf(node, d), la = city.laneOff(rd.axis, rd.idx, li); if (car.rightLane && !car.edgeRider && li >= city.lanesOf(rd.axis, rd.idx) - 1) la += 0.9; return la; }
+  // 🚌 중앙버스전용차로 구간에서 버스가 아닌 차가 쓸 차로 번호 — 1차로(0번)를 주지 않는다. 구간이 아니면 undefined(지금 차로 그대로).
+  //  dist = 교차로 중심에서 진행 방향으로 잰 거리(음수 = 들어오기 전). 경로를 만들 때부터 정해야 교차로를 돌아 나와 전용차로에 잠깐 들어갔다 빠지는 일이 없다.
+  function brtOpenLane(car, node, d, dist) {
+    if (!city.brtAt || car.isBus || car.brtViol) return undefined;
+    var rd = city.roadOf(node, d), f = TG.DIR_VEC[d], s = rd.axis === 'v' ? node.z + f[1] * dist : node.x + f[0] * dist;
+    if (!city.brtAt(rd.axis, rd.idx, s) || city.lanesOf(rd.axis, rd.idx) < 2) return undefined;
+    return Math.max(1, car.laneIdx || 0);
+  }
   function approachPoint(car, node, d) {
-    var f = TG.DIR_VEC[d], r = [-f[1], f[0]], sd = city.stopDist(node, d), la = gridLane(car, node, d);
-    return { x: node.x - f[0] * sd + r[0] * la, z: node.z - f[1] * sd + r[1] * la, y: 0, node: node, d: d, stop: true, lane: la };
+    var f = TG.DIR_VEC[d], r = [-f[1], f[0]], sd = city.stopDist(node, d), li = brtOpenLane(car, node, d, -sd), la = gridLane(car, node, d, li);
+    return { x: node.x - f[0] * sd + r[0] * la, z: node.z - f[1] * sd + r[1] * la, y: 0, node: node, d: d, stop: true, lane: la, brtLi: li };
   }
   function appendManeuver(car, N, d, m) {
-    var f = TG.DIR_VEC[d], r = [-f[1], f[0]], C = N, pts = [], nd, R, cx, cz, k, th, la = gridLane(car, N, d), lb;
-    for (var q = car.path.length - 1; q >= 0; q--) if (car.path[q].stop && car.path[q].node === N) { car.path[q].maneuver = m; break; }
+    var f = TG.DIR_VEC[d], r = [-f[1], f[0]], C = N, pts = [], nd, R, cx, cz, k, th, la, lb, liIn;
+    for (var q = car.path.length - 1; q >= 0; q--) if (car.path[q].stop && car.path[q].node === N) { car.path[q].maneuver = m; liIn = car.path[q].brtLi; break; }
+    la = gridLane(car, N, d, liIn);
+    function outLane(nd0) { return gridLane(car, N, nd0, brtOpenLane(car, N, nd0, city.crossHalf(N, d) + 3)); }
     if (m === 'S' || m === 'X') {
-      nd = d; lb = m === 'X' ? la : gridLane(car, N, nd);
+      nd = d; lb = m === 'X' ? la : outLane(nd);
       pts.push({ x: C.x + f[0] * (city.crossHalf(N, d) + 3) + r[0] * lb, z: C.z + f[1] * (city.crossHalf(N, d) + 3) + r[1] * lb, y: 0 });
     } else if (m === 'R') {
-      nd = (d + 3) % 4; lb = gridLane(car, N, nd); R = 5 + Math.max(0, city.crossHalf(N, d) - 6) * 0.3;   // 넓은 교차로는 우회전 반경도 크게
+      nd = (d + 3) % 4; lb = outLane(nd); R = 5 + Math.max(0, city.crossHalf(N, d) - 6) * 0.3;   // 넓은 교차로는 우회전 반경도 크게
       cx = C.x + (la + R) * r[0] - (lb + R) * f[0]; cz = C.z + (la + R) * r[1] - (lb + R) * f[1];
       for (k = 1; k <= 5; k++) { th = k / 5 * Math.PI / 2; pts.push({ x: cx - r[0] * R * Math.cos(th) + f[0] * R * Math.sin(th), z: cz - r[1] * R * Math.cos(th) + f[1] * R * Math.sin(th), y: 0, vmax: cfg.AI_TURN_SPEED }); }
     } else if (m === 'U') {
@@ -79,7 +89,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       pts.push({ x: C.x - f[0] * (city.crossHalf(N, nd) + 3) - r[0] * lb, z: C.z - f[1] * (city.crossHalf(N, nd) + 3) - r[1] * lb, y: 0 });
       car.uLane = laneU; car.uDone = true;
     } else {
-      nd = (d + 1) % 4; lb = gridLane(car, N, nd); R = 8 + Math.max(0, city.crossHalf(N, d) - 6);
+      nd = (d + 1) % 4; lb = outLane(nd); R = 8 + Math.max(0, city.crossHalf(N, d) - 6);
       cx = C.x + (la - R) * r[0] + (lb - R) * f[0]; cz = C.z + (la - R) * r[1] + (lb - R) * f[1];
       pts.push({ x: C.x + r[0] * la + f[0] * (lb - R), z: C.z + r[1] * la + f[1] * (lb - R), y: 0, vmax: cfg.AI_TURN_SPEED });
       for (k = 1; k <= 6; k++) { th = k / 6 * Math.PI / 2; pts.push({ x: cx + r[0] * R * Math.cos(th) + f[0] * R * Math.sin(th), z: cz + r[1] * R * Math.cos(th) + f[1] * R * Math.sin(th), y: 0, vmax: cfg.AI_TURN_SPEED }); }
@@ -254,7 +264,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     if (type !== 'bus' && type !== 'truck') car.busLaneViolator = opts.busLaneViolator !== undefined ? opts.busLaneViolator : TG.chance(rng, cfg.BUSLANE_VIOLATOR_RATE);
     if (type === 'bus') { car.cruise = cfg.AI_CRUISE_BUS * 0.5; car.laneIdx = opts.laneIdx !== undefined ? opts.laneIdx : 1; }   // 중앙버스전용차로 버스는 1차로로 넣는다(v0.10.68)
     // 🚌 중앙버스전용차로 위반 성향(v0.10.68) — 청색 실선 안쪽 1차로를 달린다(§15③). 버스·화물·이륜차·자전거·PM 은 없음 · 교실에는 없음
-    car.brtViol = opts.brtViol !== undefined ? !!opts.brtViol : (!self.quiet && ['bus', 'truck', 'moto', 'bike', 'pm'].indexOf(type) < 0 && rng() < (cfg.BRT_VIOLATOR_RATE || 0.05));
+    car.brtViol = opts.brtViol !== undefined ? !!opts.brtViol : (!self.quiet && ['bus', 'truck', 'moto', 'bike', 'pm'].indexOf(type) < 0 && rng() < (cfg.BRT_VIOLATOR_RATE || 0));
     // 교실(영아·어린이·청소년 — quiet)에는 과속·중앙선 앞지르기·바짝 붙기 차를 내지 않는다 — 아이 앞에서 급제동으로도 못 서는 차가 생긴다(v0.10.36 검증에서 잡힘)
     if (self.quiet && (car.trait === 'speeder' || car.trait === 'clpass' || car.trait === 'tailgate' || car.trait === 'uturn')) car.trait = null;
     if (car.trait === 'speeder') { car.cruise = 20.5 + rng() * 2.5; car.speedK *= 1.25; }   // ⑬ 과속 습관: 시내 약 74~83km/h(게임 설계값 — 제한 50 + 20 을 확실히 넘어야 목격으로 잡힌다)
@@ -426,6 +436,11 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       }
       if (!(opts.at && opts.pack) && tooClose(gx, gz)) continue;   // pack = 보여주기에서 나란히 선 차(v0.10.169)
       var ctype = opts.type || TG.pick(rng, CITY_TYPES);
+      // 🚌 버스가 아닌 차는 전용차로(1차로)에 새로 만들지 않는다 — 옆 차로로 놓는다
+      if (!opts.at && opts.laneIdx === undefined && laneIdx === 0 && ctype !== 'bus' && !opts.brtViol && city.brtAt && city.lanesOf(rdS.axis, rdS.idx) >= 2 && city.brtAt(rdS.axis, rdS.idx, rdS.axis === 'v' ? gz : gx)) {
+        var dl1 = city.laneOff(rdS.axis, rdS.idx, 1) - la; gx += r[0] * dl1; gz += r[1] * dl1; laneIdx = 1;
+        if (tooClose(gx, gz)) continue;
+      }
       car = makeCar(ctype, gx, gz, TG.DIR_HEADING[d], { violator: opts.violator, pedViolator: opts.pedViolator, straight: opts.straight, cruise: opts.cruise, wantsExit: opts.wantsExit, laneIdx: laneIdx, trait: opts.trait, noLicense: opts.noLicense, color: opts.color, mount: opts.mount, pmHelmet: opts.pmHelmet, pmTwo: opts.pmTwo });
       if (opts.at && opts.laneIdx === undefined) { var lf = city.laneFrame(gx, gz, TG.DIR_HEADING[d]); car.laneIdx = lf.lateral > 4 ? 1 : 0; }
       if (opts.turn) car.forceTurn = opts.turn;
@@ -758,7 +773,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     car.lcCd -= dt; car.signalT -= dt;
     if (ap && (ap.maneuver === 'L' || ap.maneuver === 'R' || ap.maneuver === 'U') && distStop > -2 && distStop < 40) car.signal = ap.maneuver === 'U' ? 'L' : ap.maneuver;   // 교차로 회전 예고(유턴은 왼쪽)
     else if (car.signalT <= 0 && !(ap && (ap.maneuver === 'L' || ap.maneuver === 'R' || ap.maneuver === 'U') && distStop < 40)) car.signal = null;
-    if (car.prevApRef && car.prevApRef !== ap) car.lcShift = 0;   // 교차로를 지나면 새 경로가 새 차로에 있다
+    if (car.prevApRef && car.prevApRef !== ap) { car.lcShift = 0; if (ap && ap.brtLi !== undefined && car.mode === 'drive' && !car.edgeRider) car.laneIdx = ap.brtLi; }   // 교차로를 지나면 새 경로가 새 차로에 있다
     car.prevApRef = ap;
     // 이륜차·자전거·개인형 이동장치: **이 도로의 맨 오른쪽 차로**로 붙는다(도로마다 차로 수가 다르므로 도로에 들어갈 때 잡는다).
     // 보도로 올라가 달리는 차(edgeRider)는 그 계산이 edgeOff 로 따로 있으니 건드리지 않는다.
