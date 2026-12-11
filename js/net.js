@@ -471,10 +471,23 @@
   // ---------------------------------------------------------------- 차량
   var TYPES = ['sedan', 'sedan', 'sedan', 'hatch', 'hatch', 'suv', 'suv', 'van', 'pickup', 'truck', 'bus'];
   var COLORS = [0xd9dce0, 0x23262b, 0x8b9099, 0x1d3f7a, 0x9c2626, 0xe8e2d0, 0x2b4a3a, 0x4a4f57, 0xc9a24a, 0xf4f4f4, 0x6d7b8c];
+  var bodyMat = null, glassMat = null;
   function carMesh(type, color, police) {
-    var geo = TG.vehmesh.build(type, color, false, null);
-    var m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.2 }));
-    m.castShadow = true; var g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(m); g.userData.T = TG.vehmesh.TYPES[type]; return g;
+    // 본 게임 교통 차량(traffic.js)과 같은 값 — 도장은 빛이 비쳐야 도장으로 보이고, 유리는 반투명이라야 유리다(v0.10.33 실측값)
+    if (!bodyMat) {
+      bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.33, metalness: 0.22, envMapIntensity: 0.45 });
+      glassMat = new THREE.MeshStandardMaterial({ color: 0x0d141b, transparent: true, opacity: 0.84, depthWrite: false, roughness: 0.05, metalness: 0.0, envMapIntensity: 0.55 });   // 멀리서 보는 차는 실내 상자가 비치면 오히려 거칠어 보인다 — 짙은 유리(위반 장면은 vpic 그림 카드가 맡는다)
+    }
+    var m = new THREE.Mesh(TG.vehmesh.build(type, color, false, { noGlass: true }), bodyMat);
+    m.castShadow = true; var g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(m);
+    var gl = new THREE.Mesh(TG.vehmesh.glass(type), glassMat); gl.userData.glass = true; g.add(gl);
+    if (type === 'police' && TG.tex && TG.tex.liverySide) {   // 순찰차 도색(본 게임과 같은 그림): 옆면 청색 띠 + 「경찰 POLICE」 · 후드 쐐기 · 트렁크 112
+      var T0 = TG.vehmesh.TYPES.police, dop = { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
+      g.add(new THREE.Mesh(TG.vehmesh.sideDecal(T0, 1), new THREE.MeshLambertMaterial(Object.assign({ map: TG.tex.liverySide(true) }, dop))));
+      g.add(new THREE.Mesh(TG.vehmesh.sideDecal(T0, -1), new THREE.MeshLambertMaterial(Object.assign({ map: TG.tex.liverySide(false) }, dop))));
+      g.add(new THREE.Mesh(TG.vehmesh.hoodDecal(T0), new THREE.MeshLambertMaterial(Object.assign({ map: TG.tex.liveryHood() }, dop))));
+    }
+    g.userData.T = TG.vehmesh.TYPES[type]; return g;
   }
   function stopOf(L) { return (L.stopS !== null && L.stopS !== undefined ? L.stopS : L.len - 6.2) - 2.7; }   // 차 중심이 서는 자리 = 정지선 − 앞 범퍼까지(약 2.4m) − 여유
   function laneOff(L, lane, s) { if (L.laneC && L.laneC[lane] !== undefined) return L.laneC[lane] + (s === undefined ? 0 : L.drift(s)); return (lane - (L.lanes - 1) / 2) * (L.laneW || LANE_W) + (L.shift || 0); }
@@ -890,6 +903,7 @@
     scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c7e6); scene.fog = new THREE.Fog(0xb8cfe6, 220, 900);
     camera = new THREE.PerspectiveCamera(62, 1, 0.5, 1800);
     scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x6c6f62, 0.8));
+    if (TG.EnvMap && TG.EnvMap.init(renderer)) { var envT = TG.EnvMap.get('net', 0x6fa3e0, 0xdfeaf6, 0x7f866f); if (envT) scene.environment = envT; }   // 하늘이 차체·유리에 비친다(파일 0)
     sunLight = new THREE.DirectionalLight(0xfff2dc, 0.7); sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(2048, 2048); var sc = sunLight.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 10; sc.far = 320; sunLight.shadow.bias = -0.0006;
     scene.add(sunLight); scene.add(sunLight.target);

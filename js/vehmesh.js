@@ -233,8 +233,8 @@ TG.vehmesh = (function () {
     var env = pr.env, ws = null, rw = null;
     for (var e = 0; e < env.length - 1; e++) { if (env[e + 1].glass && env[e].z > 0 && !ws) ws = [env[e], env[e + 1]]; if (env[e + 1].glass && env[e].z < 0) rw = [env[e], env[e + 1]]; }
     function pillar(pa, pb, tint) {
-      // 유리가 비치는 차(noGlass)는 상자 5개로 쌓은 계단이 그대로 드러난다 — 매끈한 빔 하나로 긋는다
-      if (opts.noGlass) {
+      // 상자 5개로 쌓으면 계단이 그대로 드러난다(2026-12-12 소유자 「차량이 깍두기」) — 유리를 따로 그리든 안 그리든 매끈한 빔 하나로 긋는다
+      if (true) {
         var sa = section(T, pa.z, pr.top(pa.z), true, color).P, sbp = section(T, pb.z, pr.top(pb.z), true, color).P;
         var xa = Math.max(sa[8][0], sa[10][0]) + 0.005, xb = Math.max(sbp[8][0], sbp[10][0]) + 0.005;
         slantBeam(gb, xa, pa.y, pa.z, xb, pb.y, pb.z, 0.07, 0.10, tint); slantBeam(gb, -xa, pa.y, pa.z, -xb, pb.y, pb.z, 0.07, 0.10, tint);
