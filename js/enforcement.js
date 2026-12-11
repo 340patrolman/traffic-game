@@ -189,6 +189,7 @@ TG.Enforcement = function (game) {
     }
     ticket.onChoice = choose;
     game.hud.showTicket(opts, cfg.TICKET_SECONDS, choose, sel.kind === 'car' ? '이 차량의 위반은?' : '이 보행자의 위반은?');
+    if (game.hud.ticketPic && TG.vpic) game.hud.ticketPic(TG.vpic.forSel(sel, answer));   // 🖼 위반 장면 그림(위반 없음이면 평범한 모습)
     if (sel.kind === 'car' && game.inspectShot) game.inspectShot(sel);   // 📸 뒤 화면 = 그 위반이 보이는 장면(안전띠면 운전석 창 · v0.10.51)
     game.hud.setTarget(null);
     return true;

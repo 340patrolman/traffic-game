@@ -43,20 +43,7 @@ TG.Inspect = function (game) {
     return sh[1];
   }
   this.evidence = function (e) { var ty = e && typeOf(e); return ty ? { type: ty, shot: (SHOTS[ty] || [null])[0], line: lineOf(e, ty) } : null; };
-  var silent = false, hidGlass = null;
-  function restoreGlass() { if (hidGlass && hidGlass.glassMesh) hidGlass.glassMesh.visible = true; hidGlass = null; xrayOff(); }
-  // 🩻 증거 확대(v0.10.51): 그 차 하나의 차체만 반투명(운전자·휴대전화·동물·바퀴는 그대로) — 재질은 그 메시에만 복제해 끼우고 끝나면 돌려놓는다
-  var xray = null, xrayKeep = [];
-  function xrayOn(e) {
-    xrayOff(); if (!e || !e.mesh) return; xray = e;
-    var keep = [e.driverMesh, e.phoneMesh, e.mountMesh, e.animalMesh, e.marker, e.shadowMesh];
-    e.mesh.children.forEach(function (m) {
-      if (!m.isMesh || !m.material || keep.indexOf(m) >= 0 || m === e.glassMesh) return;
-      var c = m.material.clone(); c.transparent = true; c.opacity = 0.2; c.depthWrite = false;
-      xrayKeep.push([m, m.material]); m.material = c;
-    });
-  }
-  function xrayOff() { xrayKeep.forEach(function (p) { if (p[0].material && p[0].material.dispose) p[0].material.dispose(); p[0].material = p[1]; }); xrayKeep = []; xray = null; }
+  var silent = false;
   // 객관식이 떠 있는 동안 뒤 화면을 **그 위반 장면**으로(멈춘 그림) — 카드는 띄우지 않는다(enforcement.quiz 에서)
   this.show = function (s) {
     if (!s || quiet() || s.kind !== 'car') return false;
@@ -79,6 +66,8 @@ TG.Inspect = function (game) {
     else if (s.kind === 'ped' && (e.jayLive || e.jayDone)) vname = e.jayKind === 'red' ? '신호위반 보행 의심' : '무단횡단 의심';
     if (vi) { vi.textContent = vname ? '⚠ ' + vname : '표시된 위반 없음 — 더 보고 판단한다'; vi.className = 'ip-vio' + (vname ? ' bad' : ''); }
     if (hi) hi.textContent = vname ? '눈으로 확인하고 단속한다 — 보기에서 위반을 고르면 고지가 시작된다' : '위반이 안 보이면 보내 주는 것도 판단이다';
+    var pic = EL('inspectPic');   // 🖼 지금 대상의 모습
+    if (pic) pic.innerHTML = TG.vpic ? TG.vpic.forSel(s, ev ? ev.type : (s.kind === 'ped' && (e.jayLive || e.jayDone) ? (e.jayKind === 'red' ? 'jaywalk-red' : 'jaywalk') : 'none')) : '';
     card.className = 'on';
     document.body.classList.add('inspecting');
     G.slowmo = Math.max(G.slowmo || 0, 0.35);   // 판단할 틈 — 멈추지는 않는다
@@ -86,7 +75,7 @@ TG.Inspect = function (game) {
     return true;
   };
   this.close = function () {
-    sel = null; t = 0; silent = false; restoreGlass(); document.body.classList.remove('quizshot');
+    sel = null; t = 0; silent = false; document.body.classList.remove('quizshot');
     var card = EL('inspectCard'); if (card) card.className = '';
     document.body.classList.remove('inspecting');
   };
@@ -111,13 +100,8 @@ TG.Inspect = function (game) {
     var ev = sel.kind === 'car' ? self.evidence(e) : null;
     if (ev && ev.shot) {
       var h = e.heading || 0, fx = Math.sin(h), fz = Math.cos(h), rx = -fz, rz = fx, lx = fz, lz = -fx, y0 = e.y || 0, cp, lk, fv = 40;
-      if (ev.shot === 'window') {
-        var LO = (TG.vehmesh && TG.vehmesh.layout && TG.vehmesh.TYPES[e.type]) ? TG.vehmesh.layout(TG.vehmesh.TYPES[e.type]).eye : { x: 0.37, y: 1.2, z: 0.2 };
-        var ex = e.pos.x + lx * LO.x + fx * LO.z, ez = e.pos.z + lz * LO.x + fz * LO.z, ey = y0 + LO.y;
-        // 머리·가슴이 화면 위쪽 반에 오게 조금 아래를 본다(아래쪽은 객관식 판이 쓴다) · 창 유리는 잠깐 걷는다(짙은 유리 너머로 띠가 안 보였다 — 선팅은 그 짙음이 곧 증거라 둔다)
-        cp = [ex + lx * 1.6 + fx * 0.9, y0 + 1.5, ez + lz * 1.6 + fz * 0.9]; lk = [ex, ey - 0.32, ez]; fv = 40;   // 창 앞쪽 옆 눈높이에서 가슴 앞을 비스듬히 — 띠는 가슴 앞면에 있다
-        if (ev.type !== 'tint' && e.glassMesh && e.glassMesh.visible) { e.glassMesh.visible = false; hidGlass = e; }
-        if (ev.type !== 'tint' && xray !== e) xrayOn(e);   // 🩻 차체를 잠깐 비치게 — 문턱·지붕·기둥이 가슴(띠)·손(휴대전화)을 가렸다(실측 세 자리 모두)
+      if (ev.shot === 'window') {   // 자세한 모습은 그림(js/vpic.js)이 보여 준다 — 뒤 화면은 그 차를 운전석 쪽에서
+        cp = [e.pos.x + lx * 6.5 + fx * 2.5, y0 + 2.0, e.pos.z + lz * 6.5 + fz * 2.5]; lk = [e.pos.x, y0 + 0.9, e.pos.z]; fv = 44;
       } else if (ev.shot === 'front') { cp = [e.pos.x + fx * 13 + rx * 2.2, y0 + 1.5, e.pos.z + fz * 13 + rz * 2.2]; lk = [e.pos.x, y0 + 0.8, e.pos.z]; fv = 38; }
       else if (ev.shot === 'side') { cp = [e.pos.x + rx * 6.5 - fx * 1.5, y0 + 1.9, e.pos.z + rz * 6.5 - fz * 1.5]; lk = [e.pos.x, y0 + 0.9, e.pos.z]; fv = 44; }
       else if (ev.shot === 'sideFar') { cp = [e.pos.x + rx * 11 + fx * 4, y0 + 3.4, e.pos.z + rz * 11 + fz * 4]; lk = [e.pos.x + fx * 4.5, y0 + 0.9, e.pos.z + fz * 4.5]; fv = 50; }
