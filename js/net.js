@@ -10,7 +10,7 @@
   var NODES = {}, LINKS = [], LBYID = {}, TURN = {}, CLUSTERS = [], BLD = [];
   var OBST = [], PC = null, AUTO = false, MK = false, scene, camera, renderer, player, cars = [], hash = {}, bhash = {};
   var sunLight, view = 'chase', simT = 0, inputs = { thr: 0, brk: 0, st: 0 }, keys = {};
-  var P = { x: 0, z: 0, h: 0, v: 0, steer: 0, x0: 0, z0: 0 };
+  var P = { y: 0, x: 0, z: 0, h: 0, v: 0, steer: 0, x0: 0, z0: 0 };
   var hud = {}, rngState = 12345;
   function rnd() { rngState = (rngState * 1664525 + 1013904223) >>> 0; return rngState / 4294967296; }
   function log(m) { TGN.log.push(m); if (window.console) console.log('[NET] ' + m); }
@@ -39,7 +39,7 @@
       if (NODES[L.t]) { NODES[L.t].inn.push(L); NODES[L.t].deg++; }
       return L;
     }
-    var cuts = {};
+    var cuts = {}, ELEV = d.elev || {};
     if (AL) {
       Object.keys(AL.nodes).forEach(function (id) { if (!NODES[id]) { var v = AL.nodes[id]; NODES[id] = { id: id, x: v[0], z: v[1], name: '', sig: null, out: [], inn: [], deg: 0, minor: id.charAt(0) === 'J' }; } });
       AL.joins.forEach(function (j) { (cuts[j[0]] = cuts[j[0]] || []).push({ s: j[1], node: j[2] }); });
@@ -47,11 +47,16 @@
     d.links.forEach(function (r) {
       var fl = r[10], raw = [];
       for (var i = 0; i < fl.length; i += 2) raw.push({ x: fl[i], z: fl[i + 1] });
-      var base = { limit: r[4] || 50, lanes: Math.max(1, r[6]), name: r[7] || '', rtype: r[9] };
+      var base = { limit: r[4] || 50, lanes: Math.max(1, r[6]), name: r[7] || '', rtype: r[9] }, el = ELEV[r[0]] || null;
       var cs = (cuts[r[0]] || []).slice().sort(function (p, q) { return p.s - q.s; }), parts = [], rest = raw, done = 0, from = r[1];
       cs.forEach(function (c) { var two = splitRaw(rest, c.s - done); parts.push({ raw: two[0], f: from, t: c.node }); rest = two[1]; done = c.s; from = c.node; });
       parts.push({ raw: rest, f: from, t: r[2] });
-      parts.forEach(function (q, k) { addLink({ id: k === parts.length - 1 ? r[0] : r[0] + '~' + k, orig: r[0], f: q.f, t: q.t, limit: base.limit, lanes: base.lanes, name: base.name, rtype: base.rtype, raw: q.raw }); });
+      var total = lineLen(raw) || 1, run = 0;
+      parts.forEach(function (q, k) {
+        var pl = lineLen(q.raw), L = addLink({ id: k === parts.length - 1 ? r[0] : r[0] + '~' + k, orig: r[0], f: q.f, t: q.t, limit: base.limit, lanes: base.lanes, name: base.name, rtype: base.rtype, raw: q.raw });
+        if (el) setElev(L, el, run / total, Math.min(1, (run + pl) / total));
+        run += pl;
+      });
     });
     if (AL) AL.links.forEach(function (r) {
       var fl = r[5], raw = [];
@@ -95,6 +100,16 @@
       if (L.partner) { var mm = L.partner.at(L.partner.len / 2), dot = (mm.x - m.x) * (-m.tz) + (mm.z - m.z) * m.tx; L.partnerSide = dot > 0 ? 1 : -1; }
     });
   }
+  function lineLen(raw) { var n = 0; for (var i = 1; i < raw.length; i++) n += Math.hypot(raw[i].x - raw[i - 1].x, raw[i].z - raw[i - 1].z); return n; }
+  // 입체 교차 — el 은 원래 링크를 같은 간격으로 나눈 높이(m). f0..f1 은 이 조각이 원래 링크에서 차지하는 몫
+  function setElev(L, el, f0, f1) {
+    L.elev = true; L.deckLo = -L.half - 1.2; L.deckHi = L.half + 1.2;
+    L.yAt = function (s) {
+      var u = clamp(f0 + (f1 - f0) * s / L.len, 0, 1) * (el.length - 1), i = Math.min(el.length - 2, Math.floor(u));
+      return el[i] + (el[i + 1] - el[i]) * (u - i);
+    };
+  }
+  function flat() { return 0; }
   function resample(L) {
     var raw = L.raw, cum = [0];
     for (var i = 1; i < raw.length; i++) cum.push(cum[i - 1] + Math.hypot(raw[i].x - raw[i - 1].x, raw[i].z - raw[i - 1].z));
@@ -112,7 +127,7 @@
       var p0 = pts[Math.max(0, a - 1)], p1 = pts[Math.min(pts.length - 1, a + 1)], tx = p1.x - p0.x, tz = p1.z - p0.z, tl = Math.hypot(tx, tz) || 1;
       pts[a].tx = tx / tl; pts[a].tz = tz / tl;
     }
-    L.pts = pts; L.len = len; L.step = len / n; L.N = n;
+    L.pts = pts; L.len = len; L.step = len / n; L.N = n; L.yAt = flat;
     L.at = function (s) {
       s = clamp(s, 0, L.len); var u = s / L.step, i0 = Math.min(L.N - 1, Math.floor(u)), f = u - i0, A = L.pts[i0], B = L.pts[i0 + 1];
       var tx = A.tx + (B.tx - A.tx) * f, tz = A.tz + (B.tz - A.tz) * f, tl = Math.hypot(tx, tz) || 1;
@@ -181,24 +196,47 @@
       for (var i = 0; i <= L.N; i++) { var p = L.pts[i], k = Math.floor(p.x / CELL) + ',' + Math.floor(p.z / CELL); (hash[k] = hash[k] || []).push({ L: L, i: i, p: p }); }
     });
   }
-  function roadAt(x, z) {
+  // y 를 주면 그 높이에 있는 길만 본다(다리 위와 아래를 가른다)
+  function roadAt(x, z, y) {
     var cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), best = null, bs = 1e9;
     for (var ox = -1; ox <= 1; ox++) for (var oz = -1; oz <= 1; oz++) {
       var list = hash[(cx + ox) + ',' + (cz + oz)]; if (!list) continue;
       for (var m = 0; m < list.length; m++) {
         var e = list[m], p = e.p, dx = x - p.x, dz = z - p.z, al = dx * p.tx + dz * p.tz, lat = dx * (-p.tz) + dz * p.tx;
-        if (Math.abs(al) > e.L.step * 0.75 + 0.5 || Math.abs(lat) > e.L.half) continue;
+        if (Math.abs(al) > e.L.step * 0.75 + 0.5) continue;
+        var lo = -e.L.half, hi = e.L.half;       // 차로를 칠해진 자리로 옮긴 길은 그 차로까지가 길이다
+        if (e.L.laneC) { lo = Math.min(lo, e.L.laneC[0] - 1.8); hi = Math.max(hi, e.L.laneC[e.L.lanes - 1] + 1.8); }
+        else if (e.L.shift) { lo = Math.min(lo, lo + e.L.shift); hi = Math.max(hi, hi + e.L.shift); }
+        if (lat < lo || lat > hi) continue;
+        if (y !== undefined && Math.abs(e.L.yAt(e.i * e.L.step) - y) > 2.2) continue;
         var sc = Math.abs(lat) / e.L.half + Math.abs(al) * 0.02;
         if (sc < bs) { bs = sc; best = { L: e.L, lat: lat, s: e.i * e.L.step }; }
       }
     }
     if (best) return best;
+    if (y > 2.2) return null;
     for (var c = 0; c < CLUSTERS.length; c++) {
       var C = CLUSTERS[c]; if (x < C.bb.x0 || x > C.bb.x1 || z < C.bb.z0 || z > C.bb.z1) continue;
       if (inPoly(C.poly, x, z)) return { L: null, lat: 0, s: 0, inter: true, name: C.nodes[0].name };
     }
     if (MK && TGN.Marks.hasArea && TGN.Marks.onRoad(x, z)) return { L: null, lat: 0, s: 0, area: true, name: '도로' };   // 진입로·넓어진 차로처럼 중심선에서 먼 실제 도로
     return null;
+  }
+
+  function floorAt(x, z, y) {
+    var cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), best = null, bd = 1e9;
+    for (var ox = -1; ox <= 1; ox++) for (var oz = -1; oz <= 1; oz++) {
+      var list = hash[(cx + ox) + ',' + (cz + oz)]; if (!list) continue;
+      for (var m = 0; m < list.length; m++) {
+        var e = list[m]; if (!e.L.elev) continue;
+        var p = e.p, dx = x - p.x, dz = z - p.z, al = dx * p.tx + dz * p.tz, lat = dx * (-p.tz) + dz * p.tx;
+        if (Math.abs(al) > e.L.step * 0.75 + 0.5 || lat < (e.L.deckLo || -e.L.half - 1.2) || lat > (e.L.deckHi || e.L.half + 1.2)) continue;
+        var h = e.L.yAt(e.i * e.L.step + al), d = Math.abs(h - y);
+        if (d < bd) { bd = d; best = h; }
+      }
+    }
+    if (best !== null && bd < 1.3) return best;
+    return y < 1.3 ? 0 : null;
   }
 
   // ---------------------------------------------------------------- 지오메트리 모음
@@ -241,10 +279,66 @@
   }
   var ALLEY = hex(0x57595c), ASPH = hex(0x4a4d52), WHITE = hex(0xe9e9e4), YELLOW = hex(0xe2b81e), WALK = hex(0xb9b6ad), CURB = hex(0x9a978f);
 
+  // 다리·고가 — 상판(아스팔트) + 바깥쪽 난간 + 낮은 곳은 흙쌓기 옆면, 높은 곳은 거더(밑은 비워 아랫길이 보인다)
+  var DECK = hex(0x4a4d52), RAIL = hex(0xc4c2bb), SOIL = hex(0x8d897d), GIRD = hex(0x8f9296);
+  function coveredByDeck(L, x, z, y) {   // 이 점이 같은 높이의 다른 상판 위인가(합류부·상하행 사이에는 난간을 안 세운다)
+    var cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (var ox = -1; ox <= 1; ox++) for (var oz = -1; oz <= 1; oz++) {
+      var list = hash[(cx + ox) + ',' + (cz + oz)]; if (!list) continue;
+      for (var m = 0; m < list.length; m++) {
+        var e = list[m]; if (e.L === L || !e.L.elev) continue;
+        var p = e.p, dx = x - p.x, dz = z - p.z, al = dx * p.tx + dz * p.tz, lat = dx * (-p.tz) + dz * p.tx;
+        if (Math.abs(al) <= e.L.step * 0.75 + 0.5 && lat > e.L.deckLo + 0.4 && lat < e.L.deckHi - 0.4 && Math.abs(e.L.yAt(e.i * e.L.step) - y) < 1.2) return true;
+      }
+    }
+    return false;
+  }
+  function lowRoadUnder(x, z) {
+    var cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (var ox = -1; ox <= 1; ox++) for (var oz = -1; oz <= 1; oz++) {
+      var list = hash[(cx + ox) + ',' + (cz + oz)]; if (!list) continue;
+      for (var m = 0; m < list.length; m++) {
+        var e = list[m]; if (e.L.elev) continue;
+        if (Math.hypot(e.p.x - x, e.p.z - z) < e.L.half + 5) return true;
+      }
+    }
+    return false;
+  }
+  var BOX = 1e9;   // 노면 표시 자료가 있는 상자(가운데에서 m) — 그 밖의 상판에는 임시 차선(설계값)
+  function deck(asph, side, L, paint) {
+    var lo = L.deckLo, hi = L.deckHi, prev = null;
+    for (var i = 0; i <= L.N; i++) {
+      var p = L.pts[i], h = L.yAt(i * L.step), rx = -p.tz, rz = p.tx;
+      var a = { x: p.x + rx * lo, z: p.z + rz * lo }, b = { x: p.x + rx * hi, z: p.z + rz * hi }, cur = { a: a, b: b, h: h };
+      if (prev) {
+        if (Math.abs(p.x) > BOX + 8 || Math.abs(p.z) > BOX + 8) {
+          var q0 = L.pts[i - 1];
+          for (var k = 0; k <= L.lanes; k++) {
+            var edge = k === 0 || k === L.lanes; if (!edge && i % 3 === 0) continue;
+            var o = laneOff(L, 0) + (k - 0.5) * (L.lanes > 1 ? (laneOff(L, L.lanes - 1) - laneOff(L, 0)) / (L.lanes - 1) : LANE_W);
+            quad3(paint, [q0.x - q0.tz * (o - 0.07), prev.h + 0.056, q0.z + q0.tx * (o - 0.07)], [q0.x - q0.tz * (o + 0.07), prev.h + 0.056, q0.z + q0.tx * (o + 0.07)],
+              [p.x + rx * (o + 0.07), h + 0.056, p.z + rz * (o + 0.07)], [p.x + rx * (o - 0.07), h + 0.056, p.z + rz * (o - 0.07)], k === 0 ? YELLOW : WHITE);
+          }
+        }
+        quad3(asph, [prev.a.x, prev.h + 0.032, prev.a.z], [prev.b.x, prev.h + 0.032, prev.b.z], [b.x, h + 0.032, b.z], [a.x, h + 0.032, a.z], DECK);
+        [[prev.a, a, -1, lo], [prev.b, b, 1, hi]].forEach(function (E) {
+          var A = E[0], B = E[1], mx = (A.x + B.x) / 2, mz = (A.z + B.z) / 2, mh = (h + prev.h) / 2;
+          if (mh < 0.35) return;
+          var inner = coveredByDeck(L, mx + rx * E[2] * 0.3, mz + rz * E[2] * 0.3, mh);
+          if (!inner) quad3(side, [A.x, prev.h, A.z], [B.x, h, B.z], [B.x, h + 0.85, B.z], [A.x, prev.h + 0.85, A.z], RAIL);
+          if (mh < 3.2 && !lowRoadUnder(mx, mz)) { if (!inner) quad3(side, [A.x, 0, A.z], [B.x, 0, B.z], [B.x, h, B.z], [A.x, prev.h, A.z], SOIL); }
+          else quad3(side, [A.x, Math.max(0, prev.h - 0.8), A.z], [B.x, Math.max(0, h - 0.8), B.z], [B.x, h - 0.02, B.z], [A.x, prev.h - 0.02, A.z], GIRD);
+        });
+      }
+      prev = cur;
+    }
+  }
+  function quad3(g, a, b, c, d, col) { var v0 = vtx(g, a[0], a[1], a[2], col), v1 = vtx(g, b[0], b[1], b[2], col), v2 = vtx(g, c[0], c[1], c[2], col), v3 = vtx(g, d[0], d[1], d[2], col); tri(g, v0, v1, v2); tri(g, v0, v2, v3); }
   function buildRoads() {
     var asph = GB(), mark = GB(), walk = GB(), stats = { dashes: 0, zebra: 0, stop: 0 };
     var area = !!(MK && TGN.Marks.hasArea);   // 실제 도로 면이 있으면 포장·보도는 그 면이 맡고, 띠는 면이 없는 길(고가·지하·자료 밖)만 깐다
     LINKS.forEach(function (L) {
+      if (L.elev) { deck(asph, walk, L, mark); return; }
       if (area) {
         var on = 0; [0.1, 0.3, 0.5, 0.7, 0.9].forEach(function (f) { var q = L.at(L.len * f); if (TGN.Marks.onRoad(q.x, q.z)) on++; });
         L.onArea = on >= 4; if (L.onArea) return;
@@ -382,7 +476,7 @@
     m.castShadow = true; var g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(m); g.userData.T = TG.vehmesh.TYPES[type]; return g;
   }
   function stopOf(L) { return (L.stopS !== null && L.stopS !== undefined ? L.stopS : L.len - 6.2) - 2.7; }   // 차 중심이 서는 자리 = 정지선 − 앞 범퍼까지(약 2.4m) − 여유
-  function laneOff(L, lane) { return (lane - (L.lanes - 1) / 2) * (L.laneW || LANE_W) + (L.shift || 0); }
+  function laneOff(L, lane, s) { if (L.laneC && L.laneC[lane] !== undefined) return L.laneC[lane] + (s === undefined ? 0 : L.drift(s)); return (lane - (L.lanes - 1) / 2) * (L.laneW || LANE_W) + (L.shift || 0); }
   function chooseNext(L, lane, want) {
     var node = NODES[L.t]; if (!node) return null;
     var cands = [], tw = 0, allow = L.laneDirs && L.laneDirs[lane] ? L.laneDirs[lane] : null;
@@ -409,7 +503,7 @@
     return cands[i];
   }
   function makeConn(L, oa, B, bl) {
-    var a = L.end, b = B.start, ob = laneOff(B, bl);
+    var a = L.end, b = B.start, ob = laneOff(B, bl, 0);
     var p0 = { x: a.x - a.tz * oa, z: a.z + a.tx * oa }, p3 = { x: b.x - b.tz * ob, z: b.z + b.tx * ob };
     var dd = Math.hypot(p3.x - p0.x, p3.z - p0.z), k = Math.max(2.5, dd * 0.38);
     var p1 = { x: p0.x + a.tx * k, z: p0.z + a.tz * k }, p2 = { x: p3.x - b.tx * k, z: p3.z - b.tz * k };
@@ -443,14 +537,15 @@
     for (var tries = 0; tries < 40; tries++) {
       var L = LINKS[Math.floor(rnd() * LINKS.length)]; if (L.len < 24) continue;
       if (L.alley && (!L.through || rnd() < 0.85)) continue;
-      var s = 8 + rnd() * (L.len - 16), a = L.at(s), lane = Math.floor(rnd() * L.lanes), o = laneOff(L, lane);
+      var s = 8 + rnd() * (L.len - 16), a = L.at(s), lane = Math.floor(rnd() * L.lanes), o = laneOff(L, lane, s);
       var x = a.x - a.tz * o, z = a.z + a.tx * o, dp = Math.hypot(x - P.x, z - P.z);
       if (dp < 40 || dp > 520) continue;
       var clash = false; for (var i = 0; i < cars.length; i++) if (Math.hypot(cars[i].x - x, cars[i].z - z) < 14) { clash = true; break; }
       if (clash) continue;
       var type = TYPES[Math.floor(rnd() * TYPES.length)], mesh = carMesh(type, COLORS[Math.floor(rnd() * COLORS.length)]);
       scene.add(mesh);
-      var car = { mesh: mesh, T: mesh.userData.T, link: L, s: s, lane: lane, v: Math.min(L.limit / 3.6 * 0.6, 10), x: x, z: z, h: Math.atan2(a.tx, a.tz), conn: null, next: null, nextLane: 0, cs: 0, ph: 'link', cr: 0, loff: o, lcT: 0 };
+      mesh.position.set(x, 0.02 + L.yAt(s), z);
+      var car = { y: L.yAt(s), mesh: mesh, T: mesh.userData.T, link: L, s: s, lane: lane, v: Math.min(L.limit / 3.6 * 0.6, 10), x: x, z: z, h: Math.atan2(a.tx, a.tz), conn: null, next: null, nextLane: 0, cs: 0, ph: 'link', cr: 0, loff: o, lcT: 0 };
       car.id = CARID++; cars.push(car); return car;
     }
     return null;
@@ -514,7 +609,8 @@
     // 앞차(기하학적 — 같은 방향 · 좁은 폭 · 앞쪽 40m)
     var fx = Math.sin(c.h), fz = Math.cos(c.h), best = 1e9;
     c.lead = null; c.block = null;
-    function consider(ox, oz, ov, oh) {
+    function consider(ox, oz, ov, oh, oy) {
+      if (Math.abs((oy || 0) - (c.y || 0)) > 2.5) return;   // 다리 위·아래는 서로 안 보인다
       if (oh !== undefined && Math.cos(oh - c.h) < 0.6) return;   // 같은 방향으로 달리는 차만 앞차로 본다(엇갈림은 신호·양보로 푼다)
       var dx = ox - c.x, dz = oz - c.z, al = dx * fx + dz * fz;
       if (al < 0.5 || al > 45) return;
@@ -524,8 +620,8 @@
       if (vmax < best) { best = vmax; hitGap = gap; hitCar = true; }
     }
     var hitGap = 99, hitCar = false;
-    for (var i = 0; i < cars.length; i++) { var o = cars[i]; if (o === c) continue; hitCar = false; consider(o.x, o.z, o.v, o.h); if (hitCar) c.lead = { car: o, gap: hitGap }; }
-    if (!TGN.ghost && !c.isPatrol) consider(P.x, P.z, Math.max(0, P.v));
+    for (var i = 0; i < cars.length; i++) { var o = cars[i]; if (o === c) continue; hitCar = false; consider(o.x, o.z, o.v, o.h, o.y); if (hitCar) c.lead = { car: o, gap: hitGap }; }
+    if (!TGN.ghost && !c.isPatrol) consider(P.x, P.z, Math.max(0, P.v), undefined, P.y);
     // 길 위 장애물(고장차·라바콘·순찰차 방패) — 멈춰 있는 앞차처럼 보고, 옆 차로가 비면 차로를 바꿔 비킨다
     var blocked = false;
     for (var q3 = 0; q3 < OBST.length; q3++) {
@@ -576,17 +672,21 @@
       if (c.s >= L.len) { c.ph = 'conn'; c.cs = c.s - L.len; c.s = L.len; }
     } else { c.cs += dist; }
     if (c.ph === 'link') {
-      var a = L.at(c.s), tlo = laneOff(L, c.lane) + (c.nudge || 0), dlo = clamp(tlo - c.loff, -1.7 * dt, 1.7 * dt); c.loff += dlo;
+      var a = L.at(c.s), tlo = laneOff(L, c.lane, c.s) + (c.nudge || 0), dlo = clamp(tlo - c.loff, -1.7 * dt, 1.7 * dt); c.loff += dlo;
       c.x = a.x - a.tz * c.loff; c.z = a.z + a.tx * c.loff; c.h = Math.atan2(a.tx, a.tz) - (dt > 0 ? Math.atan2(dlo / dt, Math.max(c.v, 2.5)) : 0);
     } else {
       if (c.cs >= c.conn.len) {
         var rest = c.cs - c.conn.len; c.link = c.next; c.lane = c.nextLane; c.s = rest; if (c.route) c.ri = c.route.indexOf(c.link) >= 0 ? c.route.indexOf(c.link) : c.ri; c.next = null; c.conn = null; c.ph = 'link'; c.cr = 0; c.wait = 0;
-        var a2 = c.link.at(c.s), o3 = laneOff(c.link, c.lane); c.loff = o3; c.x = a2.x - a2.tz * o3; c.z = a2.z + a2.tx * o3; c.h = Math.atan2(a2.tx, a2.tz);
+        var a2 = c.link.at(c.s), o3 = laneOff(c.link, c.lane, c.s); c.loff = o3; c.x = a2.x - a2.tz * o3; c.z = a2.z + a2.tx * o3; c.h = Math.atan2(a2.tx, a2.tz);
       } else {
         var q = connAt(c.conn, c.cs); c.x = q.x; c.z = q.z; c.h = q.h;
       }
     }
-    var g = c.mesh; g.position.set(c.x, 0.02, c.z); g.rotation.y = c.h;
+    var y = 0, slope = 0;
+    if (c.ph === 'link') { y = c.link.yAt(c.s); slope = (c.link.yAt(c.s + 2) - c.link.yAt(c.s - 2)) / 4; }
+    else if (c.conn) { var y0 = c.link.yAt(c.link.len), y1 = c.next.yAt(0); y = y0 + (y1 - y0) * clamp(c.cs / c.conn.len, 0, 1); }
+    c.y = y;
+    var g = c.mesh; g.position.set(c.x, 0.02 + y, c.z); g.rotation.y = c.h; g.rotation.x = -Math.atan(slope);
   }
 
   // 옆 차로로 옮겨도 되는가 — 목표 차로 줄에서 앞 38m · 뒤 11m 안에 차·장애물이 없어야 한다
@@ -596,7 +696,7 @@
       var dx = ox - c.x, dz = oz - c.z, al = dx * fx + dz * fz, lt = dx * (-fz) + dz * fx;
       return al > -11 && al < 38 && Math.abs(lt - latT) < 1.5 + r;
     }
-    for (var i = 0; i < cars.length; i++) if (cars[i] !== c && bad(cars[i].x, cars[i].z, 0.9)) return false;
+    for (var i = 0; i < cars.length; i++) if (cars[i] !== c && Math.abs((cars[i].y || 0) - (c.y || 0)) < 2.5 && bad(cars[i].x, cars[i].z, 0.9)) return false;
     for (var j = 0; j < OBST.length; j++) if (bad(OBST[j].x, OBST[j].z, OBST[j].r)) return false;
     if (!TGN.ghost && !c.isPatrol && bad(P.x, P.z, 0.9)) return false;
     if (PC && c !== PC && bad(PC.x, PC.z, 0.9)) return false;
@@ -635,19 +735,19 @@
   }
   // ---- 자율 주행(순찰차) — AI 차와 같은 규칙(신호·앞차·정지선·양보)으로 달린다. 핸들·페달을 잡으면 풀린다
   function makePatrol(L, s, lane) {
-    var a = L.at(s), o = laneOff(L, lane);
-    PC = { mesh: player, T: player.userData.T, link: L, s: s, lane: lane, v: 0, x: a.x - a.tz * o, z: a.z + a.tx * o, h: Math.atan2(a.tx, a.tz), conn: null, next: null, nextLane: 0, cs: 0, ph: 'link', cr: 0, loff: o, lcT: 0, isPatrol: true, id: -1, route: null, ri: 0 };
+    var a = L.at(s), o = laneOff(L, lane, s);
+    PC = { y: L.yAt(s), mesh: player, T: player.userData.T, link: L, s: s, lane: lane, v: 0, x: a.x - a.tz * o, z: a.z + a.tx * o, h: Math.atan2(a.tx, a.tz), conn: null, next: null, nextLane: 0, cs: 0, ph: 'link', cr: 0, loff: o, lcT: 0, isPatrol: true, id: -1, route: null, ri: 0 };
     return PC;
   }
   function setAuto(on, keep) {
     if (on === AUTO) return AUTO;
     if (on) {
-      var info = roadAt(P.x, P.z);
-      if (!info || !info.L) { placePlayer(); info = roadAt(P.x, P.z); }
+      var info = roadAt(P.x, P.z, P.y);
+      if (!info || !info.L) { placePlayer(); info = roadAt(P.x, P.z, P.y); }
       var L = info.L || LINKS[0], lane = clamp(Math.floor((info.lat + L.half) / LANE_W), 0, L.lanes - 1);
-      makePatrol(L, clamp(info.s, 0, L.len - 1), lane); PC.v = Math.max(0, P.v); PC.loff = info.lat; PC.h = P.h; PC.x = P.x; PC.z = P.z;
+      makePatrol(L, clamp(info.s, 0, L.len - 1), lane); PC.v = Math.max(0, P.v); PC.loff = info.lat; PC.h = P.h; PC.x = P.x; PC.z = P.z; PC.y = P.y;
       PC.keepRoute = !!keep; AUTO = true;
-    } else { AUTO = false; if (PC) { P.x = PC.x; P.z = PC.z; P.h = PC.h; P.v = PC.v; P.steer = 0; } if (!keep) PC = null; }
+    } else { AUTO = false; if (PC) { P.y = PC.y || 0; P.x = PC.x; P.z = PC.z; P.h = PC.h; P.v = PC.v; P.steer = 0; } if (!keep) PC = null; }
     var b = document.getElementById('bA'); if (b) b.classList.toggle('on', AUTO);
     var t = document.getElementById('h_auto'); if (t) t.style.display = AUTO ? 'block' : 'none';
     return AUTO;
@@ -656,22 +756,25 @@
     if (!PC) return;
     stepCar(PC, dt);
     var dh = PC.h - P.h; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
-    P.x = PC.x; P.z = PC.z; P.h += dh * Math.min(1, dt * 11); P.v = PC.v; P.steer = 0; P.info = roadAt(P.x, P.z);
-    player.position.set(P.x, 0.02, P.z); player.rotation.y = P.h;
+    P.x = PC.x; P.z = PC.z; P.y = PC.y || 0; P.h += dh * Math.min(1, dt * 11); P.v = PC.v; P.steer = 0; P.info = roadAt(P.x, P.z, P.y);
+    player.position.set(P.x, 0.02 + P.y, P.z); player.rotation.y = P.h;
   }
   function wantsControl() { return keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight || keys.w || keys.s || keys.a || keys.d || keys[' '] || inputs.thr || inputs.brk || inputs.st; }
 
   // ---------------------------------------------------------------- 플레이어
   function placePlayer() {
     var best = null, bd = 1e9;
-    LINKS.forEach(function (L) { if (L.lanes < 3 || L.len < 60) return; for (var i = 2; i < L.N - 2; i += 2) { var p = L.pts[i], d = Math.hypot(p.x, p.z + 40); if (d < bd) { bd = d; best = { L: L, s: i * L.step }; } } });
-    var a = best.L.at(best.s), o = laneOff(best.L, Math.min(1, best.L.lanes - 1));
-    P.x = a.x - a.tz * o; P.z = a.z + a.tx * o; P.h = Math.atan2(a.tx, a.tz); P.v = 0; P.steer = 0;
+    // 입체 교차가 있는 구역은 다리로 올라가는 고속도로에서 시작한다(인터체인지가 바로 보이게)
+    LINKS.forEach(function (L) { if (!L.elev || L.lanes < 3 || !L.laneC) return; for (var i = 2; i < L.N - 2; i += 2) { var s = i * L.step, h = L.yAt(s); if (h < 0.4 || h > 1.6 || L.yAt(s + 15) <= h + 0.2) continue; var p = L.pts[i], d = Math.hypot(p.x, p.z); if (d < bd && d < BOX) { bd = d; best = { L: L, s: s }; } } });
+    if (!best) LINKS.forEach(function (L) { if (L.lanes < 3 || L.len < 60 || L.elev) return; for (var i = 2; i < L.N - 2; i += 2) { var p = L.pts[i], d = Math.hypot(p.x, p.z + 40); if (d < bd) { bd = d; best = { L: L, s: i * L.step }; } } });
+    var a = best.L.at(best.s), o = laneOff(best.L, Math.min(best.L.elev ? 2 : 1, best.L.lanes - 1), best.s);
+    P.x = a.x - a.tz * o; P.z = a.z + a.tx * o; P.h = Math.atan2(a.tx, a.tz); P.v = 0; P.steer = 0; P.y = best.L.yAt(best.s);
+    if (player) { player.position.set(P.x, 0.02 + P.y, P.z); player.rotation.set(0, P.h, 0); }
   }
   function stepPlayer(dt) {
     var thr = clamp(inputs.thr + (keys.ArrowUp || keys.w ? 1 : 0), 0, 1), brk = clamp(inputs.brk + (keys.ArrowDown || keys.s ? 1 : 0), 0, 1), hb = keys[' '] ? 1 : 0;
     var stI = clamp(inputs.st + (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0), -1, 1);
-    var info = roadAt(P.x, P.z), on = !!info, vmax = on ? 40 : 9;
+    var info = roadAt(P.x, P.z, P.y), on = !!info || P.y > 1.3, vmax = on ? 40 : 9;
     var acc = 0;
     if (thr) acc += 5.6 * (1 - Math.max(0, P.v) / 46) * thr;
     if (brk) { if (P.v > 0.6) acc -= 10; else acc -= 3.2; }
@@ -693,9 +796,12 @@
     if (inBuilding(P.x, P.z) || inBuilding(P.x + fx * 2.3, P.z + fz * 2.3) || inBuilding(P.x - fx * 2.3, P.z - fz * 2.3)) { P.x = x0; P.z = z0; P.h = h0; P.v *= -0.25; TGN.hit = (TGN.hit || 0) + 1; }
     for (var i = 0; i < cars.length; i++) {
       var c = cars[i], dx = c.x - P.x, dz = c.z - P.z, d = Math.hypot(dx, dz);
-      if (d < 2.4) { var nx = dx / (d || 1), nz = dz / (d || 1); P.x -= nx * (2.4 - d); P.z -= nz * (2.4 - d); P.v *= 0.5; TGN.hit = (TGN.hit || 0) + 1; }
+      if (d < 2.4 && Math.abs((c.y || 0) - P.y) < 2) { var nx = dx / (d || 1), nz = dz / (d || 1); P.x -= nx * (2.4 - d); P.z -= nz * (2.4 - d); P.v *= 0.5; TGN.hit = (TGN.hit || 0) + 1; }
     }
-    player.position.set(P.x, 0.02, P.z); player.rotation.y = P.h;
+    var fl = floorAt(P.x, P.z, P.y);
+    if (fl === null) { P.x = x0; P.z = z0; P.h = h0; P.v *= 0.6; fl = P.y; TGN.rail = (TGN.rail || 0) + 1; }   // 다리 난간
+    var slope = (fl - P.y) / Math.max(0.2, Math.abs(P.v) * dt); P.y = fl;
+    player.position.set(P.x, 0.02 + P.y, P.z); player.rotation.y = P.h; player.rotation.x = -Math.atan(clamp(slope, -0.1, 0.1));
     P.info = info;
   }
 
@@ -704,12 +810,13 @@
     var fx = Math.sin(P.h), fz = Math.cos(P.h);
     if (TGN.camHook && TGN.camHook(dt, camera)) return;
     if (TGN.fsd && TGN.fsd.cam(dt, camera)) return;
-    if (view === 'top') { camera.position.set(P.x, 260, P.z + 0.01); camera.up.set(0, 0, -1); camera.lookAt(P.x, 0, P.z); return; }
+    var py = P.y || 0;
+    if (view === 'top') { camera.position.set(P.x, 260 + py, P.z + 0.01); camera.up.set(0, 0, -1); camera.lookAt(P.x, py, P.z); return; }
     camera.up.set(0, 1, 0);
-    var k = Math.min(1, dt * 5), tx = P.x - fx * 9.5, tz = P.z - fz * 9.5, ty = 4.4 + Math.abs(P.v) * 0.04;
+    var k = Math.min(1, dt * 5), tx = P.x - fx * 9.5, tz = P.z - fz * 9.5, ty = py + 4.4 + Math.abs(P.v) * 0.04;
     if (!camera.userData.init) { camera.position.set(tx, ty, tz); camera.userData.init = true; }
     camera.position.x += (tx - camera.position.x) * k; camera.position.y += (ty - camera.position.y) * k; camera.position.z += (tz - camera.position.z) * k;
-    camera.lookAt(P.x + fx * 6, 1.4, P.z + fz * 6);
+    camera.lookAt(P.x + fx * 6, py + 1.4, P.z + fz * 6);
   }
   function updateHud() {
     if (!hud.speed) return;
@@ -755,7 +862,7 @@
   TGN.step = function (sec) { var n = Math.ceil(sec / 0.05); for (var i = 0; i < n; i++) step(sec / n); };
   TGN.state = function () { return { P: P, cars: cars, links: LINKS.length, nodes: Object.keys(NODES).length, clusters: CLUSTERS.length, view: view, simT: simT }; };
   TGN.roadAt = roadAt; TGN.player = function () { return P; }; TGN.setView = function (v) { view = v; camera.userData.init = false; };
-  TGN.setPlayer = function (x, z, h) { P.x = x; P.z = z; P.h = h || 0; P.v = 0; };
+  TGN.setPlayer = function (x, z, h, y) { P.x = x; P.z = z; P.h = h || 0; P.v = 0; P.y = y || 0; };
   TGN.render = function () { updateCamera(0.2); if (TGN.fsd) TGN.fsd.draw(0.2); renderer.render(scene, camera); updateHud(); };
   TGN.links = function () { return LINKS; }; TGN.nodes = function () { return NODES; }; TGN.clusters = function () { return CLUSTERS; };
   TGN.carTarget = 48;
@@ -779,6 +886,7 @@
     scene.add(sunLight); scene.add(sunLight.target);
     var ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: 0x7f866f }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground); TGN.ground = ground;
+    BOX = netD.box || 1e9;
     prep(netD, alD); buildClusters(); buildHash();
     if (mkD && TGN.Marks) { TGN.Marks.load(mkD, TGN._h); TGN.Marks.prepare(); MK = true; }
     buildRoads(); buildBuildings(bldD);
@@ -801,10 +909,15 @@
     var ld = document.getElementById('loading'); if (ld) ld.style.display = 'none';
   }
   TGN.boot = function () {
-    Promise.all([fetch('data/maps/seocho-net.json').then(function (r) { return r.json(); }), fetch('data/maps/seocho-net-buildings.json').then(function (r) { return r.json(); }),
-      fetch('data/maps/seocho-net-marks.json').then(function (r) { return r.json(); }).catch(function () { return null; }),
-      fetch('data/maps/seocho-net-alleys.json').then(function (r) { return r.json(); }).catch(function () { return null; })])
-      .then(function (a) { init(a[0], a[1], a[2], a[3]); if (TGN.fsd) TGN.fsd.init(); if (TGN.duty) { TGN.duty.load(); var db = document.getElementById('bD'); if (db) db.addEventListener('click', function () { if (TGN.duty.active) TGN.duty.stop(); else TGN.duty.start(); }); if (/[?&]duty=1/.test(location.search)) setTimeout(function () { TGN.duty.start(); }, 400); } })
+    var AREAS = { 'seocho': 'seocho-net', 'seocho-ic': 'net-seocho-ic', 'banpo-ic': 'net-banpo-ic' };
+    var q = /[?&]area=([\w-]+)/.exec(location.search), area = q && AREAS[q[1]] ? q[1] : 'seocho', base = 'data/maps/' + AREAS[area];
+    TGN.area = area;
+    var sel = document.getElementById('area');
+    if (sel) { sel.value = area; sel.addEventListener('change', function () { location.search = '?area=' + sel.value; }); }
+    Promise.all([fetch(base + '.json').then(function (r) { return r.json(); }), fetch(base + '-buildings.json').then(function (r) { return r.json(); }),
+      fetch(base + '-marks.json').then(function (r) { return r.json(); }).catch(function () { return null; }),
+      fetch(base + '-alleys.json').then(function (r) { return r.json(); }).catch(function () { return null; })])
+      .then(function (a) { init(a[0], a[1], a[2], a[3]); if (TGN.fsd) TGN.fsd.init(); if (area !== 'seocho') { var dbx = document.getElementById('bD'); if (dbx) dbx.style.display = 'none'; } if (TGN.duty) { TGN.duty.load(); var db = document.getElementById('bD'); if (db) db.addEventListener('click', function () { if (TGN.duty.active) TGN.duty.stop(); else TGN.duty.start(); }); if (/[?&]duty=1/.test(location.search)) setTimeout(function () { TGN.duty.start(); }, 400); } })
       .catch(function (e) { log('실패: ' + e.message); var ld = document.getElementById('loading'); if (ld) ld.textContent = '불러오지 못했습니다 — ' + e.message; });
   };
 })();

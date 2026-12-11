@@ -17,7 +17,8 @@
   .top button.on { background: rgba(32,140,70,.85); }
   .over { position: fixed; right: 12px; top: 74px; background: #d7262b; border-radius: 8px; padding: 3px 9px; font-size: 13px; font-weight: 700; display: none; }
   .top { position: fixed; right: 12px; top: 106px; display: flex; flex-direction: column; gap: 6px; }
-  .top button { background: rgba(10,16,28,.66); color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+  .top button, .top select { background: rgba(10,16,28,.66); color: #fff; border: 0; border-radius: 10px; padding: 8px 12px; font-size: 13px; font-family: inherit; }
+  .top select option { color: #111; }
   .pad { position: fixed; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 10px; }
   .pad.l { left: 14px; } .pad.r { right: 14px; }
   .pad div { width: 74px; height: 74px; border-radius: 50%; background: rgba(10,16,28,.55); border: 2px solid rgba(255,255,255,.35); display: flex; align-items: center; justify-content: center; font-size: 28px; }
@@ -32,14 +33,14 @@
 <body>
 <canvas id="c"></canvas>
 <div id="loading">실제 도로망을 불러오는 중…</div>
-<div class="tag">베타 · 데이터지도와 같은 도로·차선 · 서초역 일대 · 신호 20곳 실제 현시</div>
+<div class="tag">베타 · 데이터지도와 같은 도로·차선</div>
 <div class="hud"><div class="big"><span id="h_speed">0</span><small>km/h</small></div><div class="road" id="h_road">–</div><div class="sub" id="h_sub"></div></div>
 <div class="auto" id="h_auto" style="display:none">🤖 자율주행 중 — 핸들·페달을 잡으면 풀립니다</div>
 <div class="lim"><span id="h_limit">–</span></div><div class="over" id="h_over">제한속도 초과</div>
-<div class="top"><button id="bV">시점 V</button><button id="bA">🤖 자율주행 G</button><button id="bD">🚨 근무 시연</button><button id="bRe">처음 자리 R</button><button onclick="location.href='index.html'">← 게임</button></div>
+<div class="top"><select id="area" aria-label="구역 고르기"><option value="seocho">📍 서초역</option><option value="seocho-ic">🛣 서초IC</option><option value="banpo-ic">🛣 반포IC</option></select><button id="bV">시점 V</button><button id="bA">🤖 자율주행 G</button><button id="bD">🚨 근무 시연</button><button id="bRe">처음 자리 R</button><button onclick="location.href='index.html'">← 게임</button></div>
 <div class="pad l"><div id="bL">◀</div><div id="bR">▶</div></div>
 <div class="pad r"><div id="bB">■</div><div id="bG">▲</div></div>
-<div class="cr">도로망: 국가교통정보센터(ITS) 표준노드링크 2026-09 · 골목·건물: © OpenStreetMap contributors (ODbL) · 도로 면·노면·신호: 서울특별시(교통안전시설물관리시스템·열린데이터)</div>
+<div class="cr">도로망: 국가교통정보센터(ITS) 표준노드링크 2026-09 · 골목·건물: © OpenStreetMap contributors (ODbL) · 도로 면·노면·신호: 서울특별시(교통안전시설물관리시스템·열린데이터) · 실제 선이 없는 곳의 차선과 다리 높이는 근사</div>
 <script src="lib/three.min.js"></script>
 <script src="data/units.js"></script>
 <script src="js/config.js"></script>

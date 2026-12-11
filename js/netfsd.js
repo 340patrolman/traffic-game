@@ -196,15 +196,16 @@
 
   // ---------------------------------------------------------------- 갈 길(파란 띠)
   function pathAhead(pc, total) {
-    var pts = [], acc = 0, last = { x: pc.x, z: pc.z };
-    function push(x, z) { acc += Math.hypot(x - last.x, z - last.z); last = { x: x, z: z }; if (acc > 2.4 && acc <= total) pts.push({ x: x, z: z, d: acc }); return acc <= total; }
+    var pts = [], acc = 0, last = { x: pc.x, z: pc.z }, lastY = pc.y || 0;
+    function push(x, z, y) { if (y !== undefined) lastY = y; acc += Math.hypot(x - last.x, z - last.z); last = { x: x, z: z }; if (acc > 2.4 && acc <= total) pts.push({ x: x, z: z, y: lastY, d: acc }); return acc <= total; }
     function along(L, s0, lat0, latT, blend) {
       var park = TGN.parkedBy[L.id];
       for (var s = s0 + 1.2; s <= L.len; s += 1.2) {
         var lt = latT;
         if (park) for (var i = 0; i < park.length; i++) { var u = Math.min(sm((s - (park[i] - 17)) / 7), sm((park[i] + 8 - s) / 7)); if (u > 0) lt = latT - 1.05 * u; }
+        if (L.drift) lt += L.drift(s);
         var lat = blend ? lat0 + (lt - lat0) * sm((s - s0) / 11) : lt, p = at(L, s, lat);
-        if (!push(p.x, p.z)) return false;
+        if (!push(p.x, p.z, L.yAt(s))) return false;
       }
       return true;
     }
@@ -216,7 +217,7 @@
       var n = pc.next, lat = TGN.laneOff(n, pc.nextLane);
       ok = along(n, 0, lat, lat, false);
       var after = pc.route && pc.route[pc.route.indexOf(n) + 1];
-      if (ok && after && pc.route.indexOf(n) >= 0) { var a = n.end, b = after.start; if (push((a.x + b.x) / 2, (a.z + b.z) / 2)) along(after, 0, TGN.laneOff(after, 0), TGN.laneOff(after, 0), false); }
+      if (ok && after && pc.route.indexOf(n) >= 0) { var a = n.end, b = after.start; if (push((a.x + b.x) / 2, (a.z + b.z) / 2, n.yAt(n.len))) along(after, 0, TGN.laneOff(after, 0), TGN.laneOff(after, 0), false); }
     }
     return pts;
   }
@@ -233,7 +234,7 @@
       var fade = 1 - 0.8 * sm((p.d - total * 0.45) / (total * 0.55 || 1)), pulse = 0.86 + 0.14 * Math.sin((p.d / 7 - flow) * Math.PI * 2);
       for (var k = 0; k < 4; k++) {
         var v = (i * 4 + k);
-        pos[v * 3] = p.x - tz * W[k]; pos[v * 3 + 1] = 0.13; pos[v * 3 + 2] = p.z + tx * W[k];
+        pos[v * 3] = p.x - tz * W[k]; pos[v * 3 + 1] = p.y + 0.13; pos[v * 3 + 2] = p.z + tx * W[k];
         col[v * 4] = 0.16; col[v * 4 + 1] = 0.55; col[v * 4 + 2] = 1.0; col[v * 4 + 3] = A[k] * fade * pulse;
       }
     }
@@ -242,23 +243,23 @@
     ribbon.visible = n > 1;
     if (stopAt !== null && n > 1 && stopAt <= total + 0.5) {
       var e = pts[n - 1], f = pts[n - 2];
-      stopBar.visible = true; stopBar.position.set(e.x, 0.17, e.z); stopBar.rotation.y = Math.atan2(e.x - f.x, e.z - f.z);
+      stopBar.visible = true; stopBar.position.set(e.x, e.y + 0.17, e.z); stopBar.rotation.y = Math.atan2(e.x - f.x, e.z - f.z);
     } else stopBar.visible = false;
   }
 
   // ---------------------------------------------------------------- 인식 상자 · 글
   function drawBoxes(pc) {
     var P = TGN.player(), fx = Math.sin(P.h), fz = Math.cos(P.h), list = [];
-    function add(x, z, h, w, hh, l, color, label, pri) {
+    function add(x, z, h, w, hh, l, color, label, pri, y) {
       var dx = x - P.x, dz = z - P.z, d = Math.hypot(dx, dz);
       if (d > 55 || dx * fx + dz * fz < -9) return;
-      list.push({ x: x, z: z, h: h, w: w, hh: hh, l: l, c: color, label: label, d: d, pri: pri });
+      list.push({ y: y || 0, x: x, z: z, h: h, w: w, hh: hh, l: l, c: color, label: label, d: d, pri: pri });
     }
     var lead = pc && pc.lead && pc.lead.gap < 40 ? pc.lead.car : null;
     TGN.cars().forEach(function (c) {
       var T = c.T, isLead = c === lead;
       if (themed) setCar(c.mesh, isLead ? leadMat : greyMat);
-      add(c.x, c.z, c.h, (T.w || 1.9) + 0.25, (T.h || 1.5) + 0.25, (T.l || 4.6) + 0.25, isLead ? 0xffb347 : 0x6fb1ff, isLead ? '앞차 ' + Math.max(0, Math.round(pc.lead.gap)) + 'm' : null, isLead ? 0 : 3);
+      add(c.x, c.z, c.h, (T.w || 1.9) + 0.25, (T.h || 1.5) + 0.25, (T.l || 4.6) + 0.25, isLead ? 0xffb347 : 0x6fb1ff, isLead ? '앞차 ' + Math.max(0, Math.round(pc.lead.gap)) + 'm' : null, isLead ? 0 : 3, c.y);
     });
     parked.forEach(function (p) { if (themed) setCar(p.mesh, parkMat); add(p.x, p.z, p.h, 2.1, 1.7, 4.8, 0x8d9ab0, null, 4); });
     peds.forEach(function (d) { if (d.on) add(d.mesh.position.x, d.mesh.position.z, d.mesh.rotation.y, 0.75, 1.9, 0.75, d.cross === 1 ? 0xff6a4d : 0xffd24c, d.cross === 1 ? '보행자 횡단' : '보행자', d.cross === 1 ? 1 : 2); });
@@ -267,9 +268,9 @@
     for (var i = 0; i < boxes.length; i++) {
       var b = boxes[i], o = list[i];
       if (!o) { b.visible = false; continue; }
-      b.visible = true; b.position.set(o.x, o.hh / 2 + 0.02, o.z); b.rotation.y = o.h; b.scale.set(o.w, o.hh, o.l); b.material.color.setHex(o.c); b.material.opacity = o.pri >= 3 ? 0.55 : 1;
+      b.visible = true; b.position.set(o.x, o.y + o.hh / 2 + 0.02, o.z); b.rotation.y = o.h; b.scale.set(o.w, o.hh, o.l); b.material.color.setHex(o.c); b.material.opacity = o.pri >= 3 ? 0.55 : 1;
       if (o.label && li < labels.length && o.d < 40) {
-        v.set(o.x, o.hh + 0.5, o.z).project(cam);
+        v.set(o.x, o.y + o.hh + 0.5, o.z).project(cam);
         if (v.z < 1 && Math.abs(v.x) < 0.95 && v.y < 0.9 && v.y > -0.6) {
           var el = labels[li++]; el.style.display = 'block'; el.textContent = o.label; el.style.borderColor = '#' + ('000000' + o.c.toString(16)).slice(-6);
           el.style.left = ((v.x + 1) / 2 * window.innerWidth) + 'px'; el.style.top = ((1 - v.y) / 2 * window.innerHeight) + 'px';

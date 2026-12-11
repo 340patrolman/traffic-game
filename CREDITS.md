@@ -73,3 +73,5 @@ SEOUL PATROL 의 건물·차량·표지·소리는 전부 코드로 만든다. �
 - 도로 중심선: 국가교통정보센터(ITS) 표준노드링크
 - 도로 면·교통섬·방지턱·노면 표시·신호: 서울특별시(교통안전시설물관리시스템 · 서울 열린데이터광장) — 데이터 압축지도 `data/tgis-lane`·`fac-signal` 에서 뽑음
 - 골목·건물: © OpenStreetMap contributors (ODbL)
+- 서초IC·반포IC 다리 위치: ITS 표준노드링크 도로 유형 + © OpenStreetMap contributors (ODbL) 다리 선. 다리 높이·경사는 게임 설계값
+- 실제 선이 없는 곳의 차선: 데이터 압축지도 `data/lane-approx`(ITS 표준노드링크 차로 수로 그은 근사)
