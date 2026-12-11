@@ -592,14 +592,15 @@
       // 신호
       var st = sigState(L, c.cr), stopAt = stopOf(L), d = stopAt - c.s;
       if (L.endInter && !L.internal && !L.alley && NODES[L.t].sig && d > -1 && d < 90) { c.dec.sig = st; c.dec.sigD = d; if (st !== 'g') c.dec.stopD = Math.max(0, d); }
-      if (st !== 'g' && L.endInter && !L.internal && d > -0.6) {
+      if (c.runRed) { if (st === 'r' && L.endInter && !L.internal && NODES[L.t].sig && d < 0.25 && d > -1.5) c.ranRed = true; }   // 신호를 어기는 차(단속 근무가 정한다)
+      else if (st !== 'g' && L.endInter && !L.internal && d > -0.6) {
         var canStop = d > c.v * c.v / (2 * 4.2);
         if (st === 'r' || canStop) tgt = Math.min(tgt, d <= 0.4 ? 0 : Math.sqrt(2 * 3.0 * Math.max(0, d - 0.3)));
       }
       if (c.stopS !== undefined && c.stopS !== null) { var ds = c.stopS - c.s; tgt = Math.min(tgt, ds <= 0.15 ? 0 : Math.sqrt(2 * 2.6 * Math.max(0, ds - 0.1))); }
       if (c.vcap) tgt = Math.min(tgt, c.vcap);
       // 양보 — 이미 교차로 안(연결 곡선)에 들어간 차의 남은 경로와 내 경로가 겹치면 정지선에서 기다린다
-      if (rem < 14 + c.v * 1.5 && c.conn && (c.wait || 0) < 20 && connBusy(c)) {
+      if (rem < 14 + c.v * 1.5 && c.conn && !c.runRed && (c.wait || 0) < 20 && connBusy(c)) {
         var dy = stopOf(L) - c.s; tgt = Math.min(tgt, dy <= 0.4 ? 0 : Math.sqrt(2 * 3.0 * Math.max(0, dy - 0.3)));
         if (rem < 8.4 && c.v < 0.3) c.wait = (c.wait || 0) + dt;
       } else c.wait = 0;
@@ -851,8 +852,10 @@
     simT += dt;
     if (AUTO && wantsControl() && !TGN.dutyLock) setAuto(false);
     if (TGN.duty && TGN.duty.paused && TGN.duty.paused()) return;
+    if (TGN.cop && TGN.cop.paused && TGN.cop.paused()) return;
     if (TGN.scripted) { /* 근무 시연이 순찰차를 직접 움직인다 */ } else if (AUTO) stepPatrol(dt); else stepPlayer(dt);
     if (TGN.duty && TGN.duty.active) TGN.duty.update(dt);
+    if (TGN.cop && TGN.cop.active) TGN.cop.update(dt);
     if (TGN.fsd) TGN.fsd.step(dt);
     for (var i = cars.length - 1; i >= 0; i--) { stepCar(cars[i], dt); if (cars[i].dead || Math.hypot(cars[i].x - P.x, cars[i].z - P.z) > 700) removeCar(cars[i]); }
     if (cars.length < TGN.carTarget && rnd() < 0.5) spawnCar();
