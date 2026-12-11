@@ -920,7 +920,7 @@
     Promise.all([fetch(base + '.json').then(function (r) { return r.json(); }), fetch(base + '-buildings.json').then(function (r) { return r.json(); }),
       fetch(base + '-marks.json').then(function (r) { return r.json(); }).catch(function () { return null; }),
       fetch(base + '-alleys.json').then(function (r) { return r.json(); }).catch(function () { return null; })])
-      .then(function (a) { init(a[0], a[1], a[2], a[3]); if (TGN.fsd) TGN.fsd.init(); if (area !== 'seocho') { var dbx = document.getElementById('bD'); if (dbx) dbx.style.display = 'none'; } if (TGN.duty) { TGN.duty.load(); var db = document.getElementById('bD'); if (db) db.addEventListener('click', function () { if (TGN.duty.active) TGN.duty.stop(); else TGN.duty.start(); }); if (/[?&]duty=1/.test(location.search)) setTimeout(function () { TGN.duty.start(); }, 400); } })
+      .then(function (a) { init(a[0], a[1], a[2], a[3]); if (TGN.fsd) TGN.fsd.init(); if (TGN.cop) TGN.cop.load(); if (area !== 'seocho') { var dbx = document.getElementById('bD'); if (dbx) dbx.style.display = 'none'; } if (TGN.duty) { TGN.duty.load(); var db = document.getElementById('bD'); if (db) db.addEventListener('click', function () { if (TGN.duty.active) TGN.duty.stop(); else TGN.duty.start(); }); if (/[?&]duty=1/.test(location.search)) setTimeout(function () { TGN.duty.start(); }, 400); } })
       .catch(function (e) { log('실패: ' + e.message); var ld = document.getElementById('loading'); if (ld) ld.textContent = '불러오지 못했습니다 — ' + e.message; });
   };
 })();
