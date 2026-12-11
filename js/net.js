@@ -570,7 +570,7 @@
         c.nextLane = bl; c.conn = makeConn(L, c.loff, c.next, bl);
       }
       if (c.next && L.len - c.s < 45) c.conn = makeConn(L, c.loff, c.next, c.nextLane);
-      tgt = L.limit / 3.6 * 0.82;
+      tgt = L.limit / 3.6 * (c.boost || 0.82);   // boost: 긴급출동 시범의 순찰차
       var rem = L.len - c.s;
       c.dec = { sig: null, sigD: 99, stopD: null, nudge: false, look: null };
       if (L.alley) {
@@ -673,7 +673,9 @@
       if (c.s >= L.len) { c.ph = 'conn'; c.cs = c.s - L.len; c.s = L.len; }
     } else { c.cs += dist; }
     if (c.ph === 'link') {
-      var a = L.at(c.s), tlo = laneOff(L, c.lane, c.s) + (c.nudge || 0), dlo = clamp(tlo - c.loff, -1.7 * dt, 1.7 * dt); c.loff += dlo;
+      var a = L.at(c.s), tlo = laneOff(L, c.lane, c.s) + (c.nudge || 0);
+      if (c.isPatrol && TGN.blink && TGN.blink.hold(c, tlo, dt)) tlo = c.loff;   // 방향지시등을 먼저 켜고 옮긴다
+      var dlo = clamp(tlo - c.loff, -1.7 * dt, 1.7 * dt); c.loff += dlo;
       c.x = a.x - a.tz * c.loff; c.z = a.z + a.tx * c.loff; c.h = Math.atan2(a.tx, a.tz) - (dt > 0 ? Math.atan2(dlo / dt, Math.max(c.v, 2.5)) : 0);
     } else {
       if (c.cs >= c.conn.len) {
@@ -859,6 +861,7 @@
     if (TGN.fsd) TGN.fsd.step(dt);
     for (var i = cars.length - 1; i >= 0; i--) { stepCar(cars[i], dt); if (cars[i].dead || Math.hypot(cars[i].x - P.x, cars[i].z - P.z) > 700) removeCar(cars[i]); }
     if (cars.length < TGN.carTarget && rnd() < 0.5) spawnCar();
+    if (TGN.blink) TGN.blink.update(dt);
     if (MK) TGN.Marks.update();
     if (sunLight) { sunLight.position.set(P.x + 60, 110, P.z + 40); sunLight.target.position.set(P.x, 0, P.z); sunLight.target.updateMatrixWorld(); }
   }

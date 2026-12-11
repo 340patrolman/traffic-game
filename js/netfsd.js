@@ -283,6 +283,7 @@
   }
   F.decide = function (pc) {
     var d = pc.dec || {}, v = pc.v, turn = Math.abs(pc.cr || 0) > 0.35 ? (pc.cr > 0 ? '우회전' : '좌회전') : '';
+    var sig = TGN.blink ? TGN.blink.of(pc) : null, side = sig === 'L' ? '왼쪽' : sig === 'R' ? '오른쪽' : '';
     if (pc.block && pc.block.ob.tag === 'ped' && pc.block.gap < 22) return v < 0.5 ? '보행자 양보 — 정지' : '보행자 발견 — 감속';
     if (pc.ph === 'link' && d.look) return v < 0.5 ? (d.look === 'main' ? '큰길 앞 일시정지 — 오는 차 확인' : '골목 교차로 일시정지 — 좌우 확인') : (d.look === 'main' ? '큰길이 앞에 — 세울 준비' : '골목 교차로 — 서행');
     if (pc.ph === 'link' && d.sig === 'r' && d.sigD < 70) return v < 0.5 ? '적색 신호 — 정지선에서 대기' : '적색 신호 — 정지선에 맞춰 감속';
@@ -290,8 +291,10 @@
     if (pc.lead && pc.lead.gap < 20 && v < 9) return pc.lead.car.v < 0.5 ? '앞차 정지 — 간격 두고 대기' : '앞차 따라가는 중';
     if (pc.block && pc.block.gap < 18) return '앞에 장애물 — 감속';
     if (d.nudge) return '길가 주차 차량 — 왼쪽으로 비켜 가기';
-    if (pc.ph === 'conn' && turn) return turn + ' 중';
-    if (pc.ph === 'link' && turn && pc.link.len - pc.s < 70) return Math.max(5, Math.round((pc.link.len - pc.s) / 5) * 5) + 'm 앞 ' + turn;
+    if (pc.ph === 'conn' && turn) return turn + ' 중' + (side ? ' — ' + side + ' 방향지시등' : '');
+    if (pc.ph === 'link' && pc.holdLane && side) return side + ' 방향지시등 켜고 — 차로 바꾸기 전 확인';
+    if (pc.ph === 'link' && turn && pc.link.len - pc.s < 70) return Math.max(5, Math.round((pc.link.len - pc.s) / 5) * 5) + 'm 앞 ' + turn + (side ? ' — ' + side + ' 방향지시등' : '');
+    if (pc.ph === 'link' && side) return side + ' 방향지시등 켜고 차로 바꾸는 중';
     if (pc.ph === 'link' && d.sig === 'g' && d.sigD < 45) return '녹색 신호 — 통과';
     return pc.link.alley ? '골목 서행 — 사람·차 살피기' : '차로 유지 주행';
   };
