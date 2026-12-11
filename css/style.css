@@ -1628,6 +1628,26 @@ body.cine::before{top:0}body.cine::after{bottom:0}
 body.inspecting::after{content:'';position:fixed;inset:0;z-index:9;pointer-events:none;
   background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 38%,rgba(0,0,0,.42) 100%)}
 @media (orientation:portrait){#inspectCard{bottom:calc(74px + var(--sa-b));max-width:min(94vw,380px)}}
+/* 🖼 위반 장면 그림 — 카드는 위로 올려 아래 조작 단추에 글이 덮이지 않게 */
+.vpic{display:block;width:100%;height:auto;border-radius:10px}
+.vpic .vp-ring{animation:vpPulse .9s ease-in-out infinite alternate}
+@keyframes vpPulse{from{opacity:1}to{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.vpic .vp-ring{animation:none}}
+#inspectPic{margin-bottom:7px}
+#ticketPic{margin:0 auto 10px;max-width:360px}
+#ticketPic:empty{display:none}
+@media (orientation:portrait){#inspectCard{top:calc(86px + var(--sa-t, 0px));bottom:auto;width:min(86vw,340px);max-height:calc(100vh - 340px);overflow:hidden}
+  #inspectPic .vpic{max-height:calc(100vh - 560px);min-height:130px}}
+@media (orientation:landscape) and (max-height:560px){
+  #inspectCard{top:8px;bottom:auto;width:min(66vw,500px);max-width:none}
+  #inspectCard.on{display:grid;grid-template-columns:200px 1fr;column-gap:11px;align-content:center}
+  #inspectPic{grid-column:1;grid-row:1 / span 4;align-self:center;margin:0}
+  #ticket .card.haspic{display:grid;grid-template-columns:minmax(0,42%) 1fr;column-gap:12px;align-content:center;width:94vw;max-width:780px}
+  #ticket .card.haspic .tbar{grid-column:1 / -1}
+  #ticket .card.haspic #ticketPic{grid-column:1;grid-row:2 / span 3;align-self:center;margin:0}
+  #ticket .card.haspic .q,#ticket .card.haspic .opts{grid-column:2}
+  #ticket .card.haspic .opts .opt{padding:10px 6px;font-size:14px}
+}
 
 /* 📋 발생보고(v0.10.29) — 이륜차 등이 정차 불응으로 달아났을 때. 채증이 된 대상이 있을 때만 나온다. */
 .tbtn.kics{width:60px;height:60px;background:rgba(255,200,120,.16);border-color:rgba(255,200,120,.78);margin-bottom:8px;display:none}

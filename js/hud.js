@@ -147,6 +147,7 @@ TG.hud = (function () {
   function hideEnd() { show('end', false); }
   function showTicket(options, seconds, onChoice, question) {
     el.ticketOptions.innerHTML = ''; el.ticketResult.innerHTML = ''; el.ticketResult.style.display = 'none';
+    ticketPic('');
     el.btnTicketClose.style.display = 'none'; el.ticketQuestion.style.display = ''; el.ticketTimer.style.width = '100%';
     el.ticketQuestion.textContent = question || '위반 내용을 고르세요';
     options.forEach(function (o) {
@@ -156,8 +157,10 @@ TG.hud = (function () {
     });
     show('ticket', true);
   }
+  function ticketPic(html) { var p = document.getElementById('ticketPic'); if (!p) return; p.innerHTML = html || ''; p.parentNode.classList.toggle('haspic', !!html); }
   function ticketTimer(frac) { el.ticketTimer.style.width = Math.max(0, frac * 100) + '%'; }
   function ticketResult(lines, kind, onClose) {
+    ticketPic('');
     el.ticketOptions.innerHTML = ''; el.ticketQuestion.style.display = 'none'; el.ticketResult.style.display = 'block';
     el.ticketResult.className = 'result ' + kind;
     if (TG.game && TG.game.auto && TG.game.auto.on()) lines = lines.map(function (l) { return String(l).replace(/ ?\([+\-−]\d+\)/g, ''); });   // 🤖 오토 중에는 점수에 넣지 않는다
@@ -184,6 +187,6 @@ TG.hud = (function () {
   function clearHint() { hintGap = 0; hintT = 0; el.hint.textContent = ''; el.hint.style.opacity = 0; noticeT = 0; el.notice.style.opacity = 0; }
   return { init: init, setTimerText: setTimerText, setSectionText: setSectionText, pop: pop, flash: flash, burst: burst, hintNow: hintNow, setSpeed: setSpeed, setGap: setGap, setScore: setScore, setTimer: setTimer, setStops: setStops, setSiren: setSiren, setSection: setSection, setGear: setGear,
            setTarget: setTarget, notice: notice, hint: hint, clearHint: clearHint, vignette: vignette, showTitle: showTitle, hideTitle: hideTitle, showIntro: showIntro, introLines: introLines, showPause: showPause,
-           showEnd: showEnd, hideEnd: hideEnd, noticeLeft: function () { return noticeT; }, showTicket: showTicket, ticketTimer: ticketTimer, ticketResult: ticketResult, hideTicket: hideTicket,
+           showEnd: showEnd, hideEnd: hideEnd, noticeLeft: function () { return noticeT; }, showTicket: showTicket, ticketPic: ticketPic, ticketTimer: ticketTimer, ticketResult: ticketResult, hideTicket: hideTicket,
            closeTicketNow: closeTicketNow, setHints: setHints, setStopbar: setStopbar, showTouch: showTouch, showHud: showHud, tick: tick };
 })();

@@ -85,7 +85,7 @@
   <!-- 📍 이 자리(v0.10.32) — 지도가 품은 자료를 그 자리 기준으로 모아 보인다(사고·인구·신호·학사·국가유산) -->
   <div id="hereCard"></div>
   <!-- 🔍 확대 보기(v0.10.20) — 위반자를 터치하면 화면이 당겨지고 판단할 틈이 생긴다 -->
-<div id="inspectCard"><b class="ip-name"></b><span class="ip-vio"></span><span class="ip-hint"></span>
+<div id="inspectCard"><div id="inspectPic"></div><b class="ip-name"></b><span class="ip-vio"></span><span class="ip-hint"></span>
     <div class="ip-btns"><button id="btnInspectGo" class="ip-go">🚨 단속</button><button id="btnInspectX" class="ip-x">닫기</button></div></div>
   <div id="lockOn"><span class="lk-br tl"></span><span class="lk-br tr"></span><span class="lk-br bl"></span><span class="lk-br br"></span><b></b></div>
   <!-- 🎖 칭찬·콤보·등업·임무 피드(v0.9.89) — 자리를 늘 차지하지 않는다. 얻을 때만 떠서 스스로 사라진다 -->
@@ -415,6 +415,7 @@
 <div id="ticket" class="overlay light">
   <div class="card">
     <div class="tbar"><div id="ticketTimer"></div></div>
+    <div id="ticketPic"></div>
     <div id="ticketQuestion" class="q">위반 내용을 고르세요</div>
     <div id="ticketOptions" class="opts"></div>
     <div id="ticketResult" class="result"></div>
@@ -501,6 +502,7 @@ window.addEventListener('load', function () {
 <script src="js/praise.js?v=0.10.177"></script>
 <script src="js/classlv.js?v=0.10.177"></script>
 <script src="js/cinema.js?v=0.10.177"></script>
+<script src="js/vpic.js?v=0.10.177"></script>
 <script src="js/inspect.js?v=0.10.177"></script>
 <script src="js/crazy.js?v=0.10.177"></script>
 <script src="js/heritage.js?v=0.10.177"></script>
