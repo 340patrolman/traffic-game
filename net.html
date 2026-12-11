@@ -27,6 +27,7 @@
   .cr { position: fixed; left: 12px; bottom: 6px; font-size: 10px; opacity: .75; text-shadow: 0 0 3px #000; pointer-events: none; }
   .tag { position: fixed; left: 50%; top: 8px; transform: translateX(-50%); background: rgba(10,16,28,.66); border-radius: 10px; padding: 4px 12px; font-size: 12px; pointer-events: none; }
   @media (hover: hover) and (pointer: fine) { .pad { display: none; } }
+  @media (max-height: 520px) { .top { top: 78px; gap: 3px; } .top button, .top select { padding: 4px 10px; font-size: 12px; } }
   @media (max-width: 600px) { .tag { top: auto; bottom: calc(126px + env(safe-area-inset-bottom)); white-space: nowrap; font-size: 11px; } .cr { bottom: calc(92px + env(safe-area-inset-bottom)); left: 0; right: 0; text-align: center; font-size: 9px; } }
 </style>
 </head>
@@ -37,7 +38,7 @@
 <div class="hud"><div class="big"><span id="h_speed">0</span><small>km/h</small></div><div class="road" id="h_road">–</div><div class="sub" id="h_sub"></div></div>
 <div class="auto" id="h_auto" style="display:none">🤖 자율주행 중 — 핸들·페달을 잡으면 풀립니다</div>
 <div class="lim"><span id="h_limit">–</span></div><div class="over" id="h_over">제한속도 초과</div>
-<div class="top"><select id="area" aria-label="구역 고르기"><option value="seocho">📍 서초역</option><option value="seocho-ic">🛣 서초IC</option><option value="banpo-ic">🛣 반포IC</option></select><button id="bV">시점 V</button><button id="bA">🤖 자율주행 G</button><button id="bC">👮 단속 근무</button><button id="bD">🚨 근무 시연</button><button id="bRe">처음 자리 R</button><button onclick="location.href='index.html'">← 게임</button></div>
+<div class="top"><select id="area" aria-label="구역 고르기"><option value="seocho">📍 서초역</option><option value="seocho-ic">🛣 서초IC</option><option value="banpo-ic">🛣 반포IC</option></select><button id="bV">시점 V</button><button id="bA">🤖 자율주행 G</button><button id="bS">👀 보여주기</button><button id="bC">👮 단속 근무</button><button id="bD">🚨 근무 시연</button><button id="bRe">처음 자리 R</button><button onclick="location.href='index.html'">← 게임</button></div>
 <div class="pad l"><div id="bL">◀</div><div id="bR">▶</div></div>
 <div class="pad r"><div id="bB">■</div><div id="bG">▲</div></div>
 <div class="cr">도로망: 국가교통정보센터(ITS) 표준노드링크 2026-09 · 골목·건물: © OpenStreetMap contributors (ODbL) · 도로 면·노면·신호: 서울특별시(교통안전시설물관리시스템·열린데이터) · 실제 선이 없는 곳의 차선과 다리 높이는 근사</div>
@@ -58,6 +59,7 @@
 <script src="js/praise.js"></script>
 <script src="js/career.js"></script>
 <script src="js/netcop.js"></script>
+<script src="js/netshow.js"></script>
 <script>TGN.boot();</script>
 </body>
 </html>

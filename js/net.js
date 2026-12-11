@@ -458,6 +458,7 @@
   }
   function sigState(L, cr) {
     var n = NODES[L.t]; if (!n || !n.sig || L.internal || L.alley) return 'g';
+    if (TGN.sigForce) { var f = TGN.sigForce(L); if (f) return f; }   // 보여주기가 장면에 맞춰 신호를 정한다
     var rg = SIGD[n.sig]; if (rg) { var rs = realState(rg, L, cr || 0); if (rs) return rs; }
     var g = SIGG[n.sig];
     if (!g) { g = SIGG[n.sig] = { ref: { x: L.end.tx, z: L.end.tz }, off: (parseInt(n.sig, 10) * 37) % 90 }; }
@@ -855,9 +856,11 @@
     if (AUTO && wantsControl() && !TGN.dutyLock) setAuto(false);
     if (TGN.duty && TGN.duty.paused && TGN.duty.paused()) return;
     if (TGN.cop && TGN.cop.paused && TGN.cop.paused()) return;
+    if (TGN.show && TGN.show.active && TGN.show.frozen()) { TGN.show.update(dt); return; }
     if (TGN.scripted) { /* 근무 시연이 순찰차를 직접 움직인다 */ } else if (AUTO) stepPatrol(dt); else stepPlayer(dt);
     if (TGN.duty && TGN.duty.active) TGN.duty.update(dt);
     if (TGN.cop && TGN.cop.active) TGN.cop.update(dt);
+    if (TGN.show && TGN.show.active) TGN.show.update(dt);
     if (TGN.fsd) TGN.fsd.step(dt);
     for (var i = cars.length - 1; i >= 0; i--) { stepCar(cars[i], dt); if (cars[i].dead || Math.hypot(cars[i].x - P.x, cars[i].z - P.z) > 700) removeCar(cars[i]); }
     if (cars.length < TGN.carTarget && rnd() < 0.5) spawnCar();
@@ -923,7 +926,7 @@
     Promise.all([fetch(base + '.json').then(function (r) { return r.json(); }), fetch(base + '-buildings.json').then(function (r) { return r.json(); }),
       fetch(base + '-marks.json').then(function (r) { return r.json(); }).catch(function () { return null; }),
       fetch(base + '-alleys.json').then(function (r) { return r.json(); }).catch(function () { return null; })])
-      .then(function (a) { init(a[0], a[1], a[2], a[3]); if (TGN.fsd) TGN.fsd.init(); if (TGN.cop) TGN.cop.load(); if (area !== 'seocho') { var dbx = document.getElementById('bD'); if (dbx) dbx.style.display = 'none'; } if (TGN.duty) { TGN.duty.load(); var db = document.getElementById('bD'); if (db) db.addEventListener('click', function () { if (TGN.duty.active) TGN.duty.stop(); else TGN.duty.start(); }); if (/[?&]duty=1/.test(location.search)) setTimeout(function () { TGN.duty.start(); }, 400); } })
+      .then(function (a) { init(a[0], a[1], a[2], a[3]); if (TGN.fsd) TGN.fsd.init(); if (TGN.cop) TGN.cop.load(); if (TGN.show) TGN.show.load(); if (area !== 'seocho') { var dbx = document.getElementById('bD'); if (dbx) dbx.style.display = 'none'; } if (TGN.duty) { TGN.duty.load(); var db = document.getElementById('bD'); if (db) db.addEventListener('click', function () { if (TGN.duty.active) TGN.duty.stop(); else TGN.duty.start(); }); if (/[?&]duty=1/.test(location.search)) setTimeout(function () { TGN.duty.start(); }, 400); } })
       .catch(function (e) { log('실패: ' + e.message); var ld = document.getElementById('loading'); if (ld) ld.textContent = '불러오지 못했습니다 — ' + e.message; });
   };
 })();

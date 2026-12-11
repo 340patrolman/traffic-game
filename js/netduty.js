@@ -60,6 +60,8 @@
     return { red: r, blue: b, hz: hz };
   }
 
+  D.officerMesh = officerMesh; D.walkAnim = walkAnim; D.lightbar = lightbar;   // 보여주기(netshow.js)도 같은 경찰관·경광등을 쓴다
+
   // ---------------------------------------------------------------- 화면 안내(card)
   function build() {
     if (ui) return;

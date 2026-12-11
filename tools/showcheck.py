@@ -69,4 +69,32 @@ if talk:
     for m in miss:
         print('   %s %s | %s' % m)
     bad += len(miss)
+# 👀 실제 도로 보여주기(netdemo) — tbook·warn·say(g 표시 없는 말)가 잠금 칸 밖의 화면 글에 그대로 있는지. h·scene·note·g 는 게임이 지은 말
+nd = json.load(open(os.path.join(here, '..', 'data', 'laws.json'), encoding='utf-8')).get('netdemo')
+if nd:
+    page = tb
+    for lock in ('spicy_content', 'psych_content', 'staff_content'):
+        a0, depth, a1 = page.find('<div id="%s"' % lock), 0, 0
+        for m in re.finditer(r'<(/?)div\b[^>]*>', page[a0:] if a0 >= 0 else ''):
+            depth += -1 if m.group(1) else 1
+            if depth == 0:
+                a1 = a0 + m.end()
+                break
+        if a0 < 0 or not a1:
+            print('netdemo: 잠금 칸(%s)을 못 찾았다' % lock); bad += 1
+        else:
+            page = page[:a0] + ' ' + page[a1:]
+    shown = norm(html.unescape(re.sub(r'<[^>]+>', '', re.sub(r'<script[\s\S]*?</script>|<!--[\s\S]*?-->', ' ', page))))
+    total, miss = 0, []
+    for key in ('enforce', 'defend', 'emergency'):
+        for st in nd[key]['steps']:
+            lines = list(st.get('tbook', [])) + ([st['warn']] if st.get('warn') else []) + [x['t'] for x in st.get('say', []) if not x.get('g')]
+            for t in lines:
+                total += 1
+                if norm(t) not in shown:
+                    miss.append((key, st['id'], t))
+    print('netdemo: 문장 %d · T-Book 화면 글에 없는 것 %d' % (total, len(miss)))
+    for m in miss:
+        print('   %s %s | %s' % m)
+    bad += len(miss)
 sys.exit(1 if bad else 0)

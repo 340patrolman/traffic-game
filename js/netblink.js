@@ -29,7 +29,7 @@
     if (d < 0.45) { c.holdLane = null; return false; }
     if (!c.holdLane) { if (d < 1.4) return false; c.holdLane = { m: 0, t: 0 }; }
     var h = c.holdLane; h.m += c.v * dt; h.t += dt;
-    var quick = !!c.sceneLane;   // 현장에 세울 때는 짧게
+    var quick = !!c.sceneLane && !c.fullSignal;   // 현장에 세울 때는 짧게
     return !(h.m >= (quick ? 8 : 30) || h.t >= (quick ? 1.2 : 4) || c.link.len - c.s < 35);
   };
 
