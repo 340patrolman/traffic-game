@@ -52,10 +52,16 @@
     var eg = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
     for (var i = 0; i < 18; i++) { var l = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: 0x6fb1ff, transparent: true, opacity: 0.9, fog: false })); l.visible = false; l.renderOrder = 8; scene.add(l); boxes.push(l); }
   }
+  var PSHIRT = [0xf2c14e, 0xe8765c, 0x7cc4a8, 0xc9a0e8, 0xe8e4da, 0x3b6fd1, 0xd94f4f], PPANTS = [0x39455c, 0x2b3140, 0x5a5048, 0x4a5a6a], PSKIN = [0xf1c9a5, 0xd9a06e, 0xb5794f], PHAIR = [0x1a1a1a, 0x3a2a1a, 0x5a3a2a, 0x8a8f98];
   function pedMesh() {
-    var g = new THREE.Group(), cols = [0xf2c14e, 0xe8765c, 0x7cc4a8, 0xc9a0e8, 0xe8e4da];
-    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.8, 10), new THREE.MeshLambertMaterial({ color: cols[peds.length % cols.length], emissive: 0x221a08 })); body.position.y = 1.02; g.add(body);
-    var head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshLambertMaterial({ color: 0xf0cba8, emissive: 0x221510 })); head.position.y = 1.6; g.add(head);
+    var i = peds.length, g;
+    if (TG.Character && TG.Character.build) {   // 본 게임 행인 — 얼굴·머리·신발·가방, 무릎·팔꿈치가 굽는 관절 리그
+      var rig = TG.Character.build('civilian', { shirt: PSHIRT[i % PSHIRT.length], pants: PPANTS[(i * 3) % PPANTS.length], skin: PSKIN[i % PSKIN.length], hair: PHAIR[(i * 5) % PHAIR.length], hairStyle: i % 4, bag: i % 4 === 2 });
+      g = new THREE.Group(); g.add(rig.group); g.userData.rig = rig; g.userData.legs = [{ rotation: {} }, { rotation: {} }]; return g;
+    }
+    g = new THREE.Group();
+    var body = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.8, 10), new THREE.MeshLambertMaterial({ color: PSHIRT[i % PSHIRT.length] })); body.position.y = 1.02; g.add(body);
+    var head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshLambertMaterial({ color: 0xf0cba8 })); head.position.y = 1.6; g.add(head);
     var legs = [];
     [-0.1, 0.1].forEach(function (x) { var p = new THREE.Group(); p.position.set(x, 0.64, 0); var m = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.64, 0.15), new THREE.MeshLambertMaterial({ color: 0x39455c })); m.position.y = -0.32; p.add(m); g.add(p); legs.push(p); });
     g.userData.legs = legs; return g;
@@ -168,7 +174,7 @@
       q = at(L, d.s, d.lat); d.ob.x = q.x; d.ob.z = q.z;
       var onRoad = d.cross === 1 && d.lat < L.half;
       var k2 = TGN.obst.indexOf(d.ob); if (onRoad && k2 < 0) TGN.obst.push(d.ob); else if (!onRoad && k2 >= 0) TGN.obst.splice(k2, 1);
-      d.phase += dt * d.sp * 5; var w = Math.sin(d.phase) * 0.55; d.mesh.userData.legs[0].rotation.x = w; d.mesh.userData.legs[1].rotation.x = -w;
+      d.phase += dt * d.sp * 5; var w = Math.sin(d.phase) * 0.55; d.mesh.userData.legs[0].rotation.x = w; d.mesh.userData.legs[1].rotation.x = -w; if (d.mesh.userData.rig) TG.Character.animate(d.mesh.userData.rig, { speed: d.sp, moving: true }, dt);
       d.mesh.position.set(q.x, 0.02, q.z); d.mesh.rotation.y = d.cross === 1 ? Math.atan2(q.tz, -q.tx) : Math.atan2(q.tx * d.dir, q.tz * d.dir);
       d.mesh.visible = true;
       if (dist > 130) { d.on = false; d.mesh.visible = false; }
@@ -176,7 +182,7 @@
   };
 
   // ---------------------------------------------------------------- 화면 모양
-  function setCar(mesh, mat) { var m = mesh.children[0]; if (!m.userData.orig) m.userData.orig = m.material; var want = mat || m.userData.orig; if (m.material !== want) m.material = want; }
+  function setCar(mesh, mat) { var m = mesh.children[0]; if (!m.userData.orig) m.userData.orig = m.material; var want = mat || m.userData.orig; if (m.material !== want) m.material = want; if (mesh.children[1] && mesh.children[1].userData.glass) mesh.children[1].visible = !mat; }
   F.theme = function (on) {
     if (!ready || on === themed) return;
     var L = TGN.layers, g = TGN.ground;

@@ -79,7 +79,7 @@
     return pc;
   }
   function walkTo(dt) {   // 경찰관 걷기 — 다 가면 true
-    var o = S.officer, w = S.walk;
+    var o = S.officer, w = S.walk; S.walked = true;
     if (!w || !w.length) { TGN.duty.walkAnim(o, false, dt, 1.7); return true; }
     var p = w[0], dx = p.x - o.position.x, dz = p.z - o.position.z, d = Math.hypot(dx, dz), st = Math.min(d, 1.9 * dt);
     if (d < 0.1) { w.shift(); return !w.length; }
@@ -488,6 +488,8 @@
     var pc = TGN.patrol(); if (pc) pc.still = 0;
     if (S.tgt && S.marker.visible) S.marker.position.set(S.tgt.x, S.tgt.y + 3.1 + Math.sin(S.clock * 5) * 0.18, S.tgt.z);
     if (S.tilt && pc) TGN.playerMesh().rotation.y = TGN.player().h - S.tilt;
+    if (S.officer && S.officer.visible && !S.walked) TGN.duty.walkAnim(S.officer, false, dt, 1.7);   // 서서 인사·서류를 든 자세도 매 프레임 리그에 옮긴다
+    S.walked = false;
     if (S.ended) return;
     S.t += dt;
     if (S.skip) { advance(); return; }

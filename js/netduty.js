@@ -34,7 +34,15 @@
     var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.y = 0.42; sp.scale.set(2.6, 2.6, 1); g.add(sp); g.userData.glow = sp;
     return g;
   }
+  // 본 게임 교통경찰 모델(관절 리그 · 정모 · 조끼 · 얼굴) — 팔은 예전 방식(userData.armL/armR 의 rotation)으로도 조종된다
+  function ArmProxy() { return { rotation: { x: 0, y: 0, z: 0 } }; }
+  function officerRig() {
+    var rig = TG.Character.build('officer'), g = new THREE.Group(); g.add(rig.group);
+    g.userData.rig = rig; g.userData.armL = ArmProxy(); g.userData.armR = ArmProxy(); g.userData.legL = ArmProxy(); g.userData.legR = ArmProxy(); g.userData.phase = 0;
+    return g;
+  }
   function officerMesh() {
+    if (TG.Character && TG.Character.build) return officerRig();
     var g = new THREE.Group();
     function limb(x, y, w, h, d, c) { var p = new THREE.Group(); p.position.set(x, y, 0); var m = boxMesh(w, h, d, c); m.position.y = -h / 2; p.add(m); g.add(p); return p; }
     g.userData.legL = limb(-0.11, 0.9, 0.17, 0.9, 0.2, 0x1a2238); g.userData.legR = limb(0.11, 0.9, 0.17, 0.9, 0.2, 0x1a2238);
@@ -48,15 +56,26 @@
     g.userData.phase = 0; return g;
   }
   function walkAnim(g, moving, dt, sp) {
-    var u = g.userData; if (moving) u.phase += dt * sp * 3.2; var a = moving ? Math.sin(u.phase) * 0.7 : 0;
+    var u = g.userData;
+    if (u.rig) {   // 관절 리그: 걷기는 리그가, 손을 든다·서류를 든다 같은 장면 자세는 armL(경찰관의 오른팔)·armR(왼팔) 값으로 덮어쓴다
+      var R = u.rig, J = R.joints;
+      TG.Character.animate(R, { speed: moving ? sp : 0, moving: moving }, dt);
+      var aR = u.armL.rotation, aL = u.armR.rotation;
+      if (aR.x !== 0 || aR.z !== 0) { J.shR.rotation.x = aR.x; J.shR.rotation.z = -aR.z * 0.5; J.elR.rotation.x = aR.x < -2 ? -1.5 : -0.55; }
+      if (aL.x !== 0 || aL.z !== 0) { J.shL.rotation.x = aL.x; J.shL.rotation.z = aL.z * 0.5; J.elL.rotation.x = -0.55; }
+      if (R.glb) TG.Humans.sync(R);
+      return;
+    }
+    if (moving) u.phase += dt * sp * 3.2; var a = moving ? Math.sin(u.phase) * 0.7 : 0;
     u.legL.rotation.x = a; u.legR.rotation.x = -a; u.armL.rotation.x = -a * 0.8; u.armR.rotation.x = a * 0.8;
   }
   function lightbar(parent, T) {
-    var r = boxMesh(0.55, 0.12, 0.28, 0xff2a1a, { emissive: 0xff1100 }), b = boxMesh(0.55, 0.12, 0.28, 0x2a4fff, { emissive: 0x1030ff });
-    var y = 1.46; r.position.set(-0.3, y, -0.1); b.position.set(0.3, y, -0.1); r.material = new THREE.MeshBasicMaterial({ color: 0xff2a1a }); b.material = new THREE.MeshBasicMaterial({ color: 0x2a6bff });
+    function dome(c) { var m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: c })); m.scale.set(1, 0.42, 0.62); return m; }
+    var r = dome(0xff2a1a), b = dome(0x2a6bff), y = 1.46;
+    r.position.set(-0.3, y, -0.1); b.position.set(0.3, y, -0.1);
     parent.add(r); parent.add(b);
     var hz = [], hm = function () { return new THREE.MeshBasicMaterial({ color: 0xffa31a }); };
-    [[-0.8, -T.l / 2 - 0.02], [0.8, -T.l / 2 - 0.02], [-0.8, T.l / 2 + 0.02], [0.8, T.l / 2 + 0.02]].forEach(function (p) { var m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.05), hm()); m.position.set(p[0], 0.8, p[1]); parent.add(m); hz.push(m); });
+    [[-0.8, -T.l / 2 - 0.02], [0.8, -T.l / 2 - 0.02], [-0.8, T.l / 2 + 0.02], [0.8, T.l / 2 + 0.02]].forEach(function (p) { var m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), hm()); m.scale.set(1.2, 0.8, 0.35); m.position.set(p[0], 0.8, p[1]); parent.add(m); hz.push(m); });
     return { red: r, blue: b, hz: hz };
   }
 
