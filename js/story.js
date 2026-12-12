@@ -224,6 +224,7 @@ TG.Story = function (game) {
       if (G.hud && G.hud.hintNow) G.hud.hintNow(s.k === 'video' ? '📹 블랙박스로 장면을 남긴다(추격하지 않는다)' : '🚨 단속으로 세워 고지한다');
     } else if (s.k === 'jam') {
       st.car = jamScene(st.node || pickNode(null));
+      if (G.auto && G.auto.on()) releaseJam();   // (v0.10.184) 오토가 달리는 중에는 줄 선 차를 얼려 두지 않는다 — 오토는 그 뒤에서 풀릴 때까지(최대 90초) 「앞차 대기」로 서 있었다
       if (G.hud && G.hud.hintNow) G.hud.hintNow('🚦 녹색이어도 앞이 막히면 들어가지 않는다(§25⑤) — 교차로 안에 선 차를 🚨 단속');
     } else if (s.k === 'hw') {
       st.place = hwSpot(st.spec && st.spec.spot);
@@ -362,6 +363,7 @@ TG.Story = function (game) {
         G.traffic.stats.witnessed++; G.traffic.onEvent('witness', bc);
       }
       if (E && E.target === bc) releaseJam();                         // 세우기 시작하면 줄을 풀어 빠져나갈 길을 연다
+      if (G.auto && G.auto.on() && st.held && st.held.length) releaseJam();   // (v0.10.184) 오토를 켠 뒤에도 같다
       if (G.traffic.cars.indexOf(bc) < 0 && st.t > 3) { releaseJam(); stepDone(0); return; }   // 사라졌으면(멀어짐) 넘어간다
       if (st.t > 90) releaseJam();
     }
