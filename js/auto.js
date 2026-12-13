@@ -46,7 +46,7 @@
     this.pilot = function () { return st ? st.pilot : null; };   // 검사용(읽기만)
     this.kind = function () { return st ? st.kind : null; };
     this.practice = function () { return !!st && st.kind === 'practice'; };
-    this.state = function () { return st ? { kind: st.kind, phase: st.phase, car: st.car ? st.car.id : null, want: st.want ? st.want.id : null, cases: st.cases, scenes: st.scenes, right: st.right, total: st.total, deck: st.deck, t: +st.t.toFixed(1), status: st.status } : null; };
+    this.state = function () { return st ? { kind: st.kind, phase: st.phase, car: st.car ? st.car.id : null, want: st.want ? st.want.id : null, cases: st.cases, scenes: st.scenes, right: st.right, total: st.total, deck: st.deck, t: +st.t.toFixed(1), status: st.status, idle: +(st.idle || 0).toFixed(1), head: st.head || null } : null; };
 
     // ---------- 켜고 끄기 ----------
     this.start = function (kind) {
@@ -132,7 +132,11 @@
       var sp = stopPoint(c);
       // 신호 줄에 서 있는 시간(앞 70m 안 정지선의 신호가 녹색이 아님)은 「막힘」으로 세지 않는다 — 지우지도 않아, 정말 막힌 것은 녹색마다 쌓인다
       if (c.v >= 0.3) st.stall = 0; else if (!(sp && sp.color !== 'green' && sp.m !== 'R') && !redQueue(c)) st.stall += dt;
-      st.status = statusOf(c, sp);
+      // (v0.10.184) 까닭 없이 서 있는 앞차(소유자 「앞차가 이유없이 길 중간에 서있어서 멈춰지는 경우가 많아」): 줄의 맨 앞 차가 정지선·교차로·횡단보도·정류장도 아닌 길 한가운데 서 있으면 8초 만에 그 차를 치운다
+      var qh = c.v < 0.3 && !(sp && sp.color !== 'green' && sp.m !== 'R' && sp.d < 30) ? queueHead(c) : null;
+      if (qh && !headExplained(qh) && !pedAhead(c)) st.idle = (st.idle || 0) + dt; else st.idle = 0;
+      st.status = statusOf(c, sp); st.head = qh ? { id: qh.id, why: explainWhy(qh) } : null;
+      if (st.idle > 8) { st.idle = 0; if (qh && qh !== G.enforcement.target && !qh.incident) { G.traffic.remove(qh); st.stall = Math.min(st.stall, 20); } }
       if (st.stall > 25 || st.hold > 10) unjam(c);
       if (st.stall > 45 || st.hold > 15) self.off('길이 막혀 있습니다 — 직접 빠져나가 주세요');
     }
@@ -155,6 +159,36 @@
       }
       return false;
     }
+    // (v0.10.184) 앞에 서 있는 줄의 맨 앞 차 — 그 차가 왜 서 있는지(headExplained)로 「정말 막힌 것」과 「이유 없이 선 것」을 가른다
+    function stoppedAhead(from, h, maxAlong, maxLat, skip) {
+      var cars = G.traffic.cars, best = null, bd = 1e9;
+      for (var i = 0; i < cars.length; i++) {
+        var o = cars[i]; if (o === skip || o.v >= 0.3) continue;
+        var r = rel(o.pos, from, h); if (r.along <= 0.5 || r.along > maxAlong || Math.abs(r.lat) > maxLat || dot(o, h) < 0.85) continue;
+        if (r.along < bd) { bd = r.along; best = o; }
+      }
+      return best;
+    }
+    function queueHead(c) {
+      var cur = stoppedAhead(c.pos, c.heading, 30, 2, c), n = 0;
+      while (cur && n++ < 14) { var nx = stoppedAhead(cur.pos, cur.heading, 15, 2.5, cur); if (!nx) break; cur = nx; }
+      return cur;
+    }
+    function explainWhy(o) {   // 서 있는 까닭 — 없으면 ''
+      if (o.mode !== 'drive') return 'mode';
+      if (o.incident) return 'incident';
+      if (o.jamBox) return 'jamBox';
+      if (o.dwellKey) return 'dwell';
+      if (o.xwWait) return 'xwWait';
+      if (o.railPrev !== undefined && o.railPrev > 0) return 'rail';   // 단속·사고·정류장 정차·정류장 횡단보도·철길
+      if (city.nearIntersectionZone(o.pos.x, o.pos.z)) return 'zone';
+      var s2 = o.path ? stopPoint(o) : null; if (s2 && s2.d < 18) return 'stopline';   // 정지선 바로 앞(신호·좌회전 양보·횡단보도 보행자 어느 쪽이든 까닭이 있다)
+      var fx = Math.sin(o.heading), fz = Math.cos(o.heading);
+      if (G.peds.nearestAhead(o.pos.x, o.pos.z, fx, fz, 20, 3.5) !== null) return 'ped';
+      if (G.peds.crossEntryAhead && G.peds.crossEntryAhead(o.pos.x, o.pos.z, fx, fz, 26, 6.5, o.len / 2) !== null) return 'cross';
+      return '';
+    }
+    function headExplained(o) { return explainWhy(o) !== ''; }
     // 교차로 안에 서 버린 차처럼 길잡이가 비켜 갈 수 없는 것: 오래 막히면 바로 앞의 선 차 한 대를 치운다(사고·단속 대상은 두고)
     function unjam(c) {
       var cars = G.traffic.cars;
