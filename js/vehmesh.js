@@ -128,11 +128,22 @@ TG.vehmesh = (function () {
       else env.push(q);
     });
     function seg(z) { for (var i = 0; i < env.length - 1; i++) if (z <= env[i].z + 1e-9 && z >= env[i + 1].z - 1e-9) return i; return z > env[0].z ? 0 : env.length - 2; }
-    function top(z) { var i = seg(z), a = env[i], b = env[i + 1], t = (a.z - b.z) < 1e-9 ? 0 : (a.z - z) / (a.z - b.z); return a.y + (b.y - a.y) * t; }
+    function topRaw(z) { var i = seg(z), a = env[i], b = env[i + 1], t = (a.z - b.z) < 1e-9 ? 0 : (a.z - z) / (a.z - b.z); return a.y + (b.y - a.y) * t; }
+    // (v0.10.185) 윗선을 **부드럽게** — 꼭짓점 9개를 직선으로만 이으면 후드·앞유리·지붕·트렁크 사이가 칼같이 꺾여 깍두기로 보인다(소유자 「너무 네모로만 표현」).
+    //  삼각 가중 평균(반경 R m)으로 꺾이는 곳만 둥글게 한다. 앞뒤 끝은 값을 그대로 늘려(가장자리 복제) 범퍼 높이가 안 변한다.
+    //  화물 상자(truck·fire)는 칼 모서리가 맞다 — T.smooth=0. 유리 구간 판정(glassAt)은 원래 직선 구간 그대로 쓴다.
+    var SR = T.smooth !== undefined ? T.smooth : ((T.bus || T.van || T.amb) ? 0.30 : T.cargo ? 0 : 0.42);
+    var zTop = env[0].z, zBot = env[env.length - 1].z;
+    function top(z) {
+      if (!SR) return topRaw(z);
+      var sum = 0, wt = 0, N = 8;
+      for (var k = -N; k <= N; k++) { var zz = Math.min(zTop, Math.max(zBot, z + SR * k / N)), w = 1 - Math.abs(k) / (N + 1); sum += topRaw(zz) * w; wt += w; }
+      return sum / wt;
+    }
     function glassAt(z) { var i = seg(z); return env[i + 1].glass && (env[i].y > T.belt || env[i + 1].y > T.belt); }
     var zs = [];
     for (var i = 0; i < env.length - 1; i++) {
-      var a = env[i].z, b = env[i + 1].z, n = Math.max(1, Math.ceil((a - b) / 0.22));
+      var a = env[i].z, b = env[i + 1].z, n = Math.max(1, Math.ceil((a - b) / (SR ? 0.15 : 0.22)));
       for (var k = 0; k < n; k++) zs.push(a + (b - a) * k / n);
     }
     zs.push(env[env.length - 1].z);
@@ -161,12 +172,12 @@ TG.vehmesh = (function () {
   function section(T, z, top, glassSeg, color) {
     var w = T.w, l = T.l, belt = T.belt, bottom = 0.30, taper = T.taper || 0, rs = (T.roofScale || 0.86) / 0.86, glassTop = T.glassTop || 99;
     var u = Math.abs(z) / (l / 2), hw = w / 2 * (1 - taper * u * u * u);
-    var endR = Math.max(0, (Math.abs(z) - (l / 2 - 0.45)) / 0.45); hw *= 1 - 0.32 * endR * endR;   // 앞뒤 모서리 둥글림
-    var gh = top > belt + 0.06, P = [];
+    var eRad = (T.bus || T.cargo) ? 0.45 : 0.75, endR = Math.max(0, (Math.abs(z) - (l / 2 - eRad)) / eRad); hw *= 1 - ((T.bus || T.cargo) ? 0.32 : 0.42) * endR * endR;   // 앞뒤 모서리 둥글림(v0.10.185: 승용은 더 크게 — 코가 뭉툭한 상자로 보이던 것)
+    var gh = top > belt + 0.16, P = [];   // (v0.10.185) 0.06 → 0.16: 윗선을 다듬자 트렁크(벨트+0.06 바로 위)가 단면 모양을 오가며 점 순서가 뒤집혀 뒤에 가시 조각이 돋았다
     function A(x, y) { P.push([x, y]); }
     A(0, bottom); A(hw * 0.82, bottom); A(hw * 0.96, bottom + 0.09);
     A(hw, Math.min(belt - 0.52, top - 0.03)); A(hw, Math.min(belt - 0.30, top - 0.02)); A(hw, Math.min(belt - 0.27, top - 0.015)); A(hw * 0.995, Math.min(belt - 0.02, top - 0.01));
-    if (gh) { A(hw * 0.97, belt + 0.02); A(hw * 0.90 * rs, belt + 0.07); A(hw * 0.87 * rs, Math.min(glassTop, top - 0.07)); A(hw * 0.83 * rs, top - 0.06); A(hw * 0.60 * rs, top - 0.012); A(0, top); }
+    if (gh) { var g3 = Math.max(belt + 0.08, Math.min(glassTop, top - 0.07)), g4 = Math.max(g3 + 0.005, top - 0.06), g5 = Math.max(g4 + 0.004, top - 0.012); A(hw * 0.97, belt + 0.02); A(hw * 0.90 * rs, belt + 0.07); A(hw * 0.87 * rs, g3); A(hw * 0.83 * rs, g4); A(hw * 0.60 * rs, g5); A(0, Math.max(g5 + 0.002, top)); }
     else { A(hw * 0.99, top - 0.045); A(hw * 0.97, top - 0.03); A(hw * 0.92, top - 0.02); A(hw * 0.80, top - 0.008); A(hw * 0.45, top + 0.010); A(0, top + 0.016); }
     // 🛞 휠하우스(v0.10.35) — 종전에는 차체 아랫단이 바퀴 위를 **일자로 덮어** 바퀴가 옆판에 붙인 스티커처럼 보였다.
     //  바퀴 자리에서 아랫단 점(바닥~옆판 아래, 0~5번)을 아치 곡선까지 들어 올린다. 덧붙이는 판이 아니라 **차체 자체가 파인다.**
@@ -248,8 +259,8 @@ TG.vehmesh = (function () {
         gb.box(x, y, z, 0.07, hgt, Math.abs(pb.z - pa.z) / n + 0.02, tint, {}); gb.box(-x, y, z, 0.07, hgt, Math.abs(pb.z - pa.z) / n + 0.02, tint, {});
       }
     }
-    if (ws && !T.bus && !T.cargo) pillar({ z: ws[0].z, y: belt + 0.05 }, { z: ws[1].z, y: ws[1].y - 0.06 }, DARK);
-    if (rw && !T.bus && !T.cargo && !T.van) pillar({ z: rw[0].z, y: rw[0].y - 0.06 }, { z: rw[1].z, y: belt + 0.05 }, DARK);
+    if (ws && !T.bus && !T.cargo) pillar({ z: ws[0].z, y: belt + 0.05 }, { z: ws[1].z, y: pr.top(ws[1].z) - 0.06 }, DARK);
+    if (rw && !T.bus && !T.cargo && !T.van) pillar({ z: rw[0].z, y: pr.top(rw[0].z) - 0.06 }, { z: rw[1].z, y: belt + 0.05 }, DARK);
     if (!T.bus && !T.cargo && ws) {   // B 필러
       var zb = -l * 0.03, tb = pr.top(zb), sb = section(T, zb, tb, false, color).P, xb = sb[8][0] + 0.004;
       gb.box(xb, (belt + tb) / 2, zb, 0.05, tb - belt - 0.10, 0.10, DARK, {}); gb.box(-xb, (belt + tb) / 2, zb, 0.05, tb - belt - 0.10, 0.10, DARK, {});
@@ -272,11 +283,31 @@ TG.vehmesh = (function () {
       var cz1 = ws ? ws[0].z - 0.15 : zf - 0.15, cz0 = rw ? rw[1].z + 0.04 : zr + 0.15;   // 뒷유리가 없는 차(승합·구급)는 뒤끝까지 — 그 차들은 뒤가 높아 뚫고 나오지 않는다
       if (cz1 > cz0) gb.box(0, (0.34 + belt - 0.02) / 2, (cz1 + cz0) / 2, w * 0.86, belt - 0.36, cz1 - cz0, 0x24272d, {});
       gb.box(0, belt + 0.05, cab.wsBase - 0.30, w * 0.84, 0.10, 0.45, 0x1c1e22, {});
-      for (var sb2 = -1; sb2 <= 1; sb2 += 2) gb.box(sb2 * 0.38, belt + 0.24, cab.eye.z - 0.34, 0.50, 0.52, 0.10, 0x2c3038, {});
+      // (v0.10.185) 속이 뚫려 보이던 것을 메운다(소유자 「자동차 이미지도 완성이 안된 것 같아 속이 뚫려 보이고 엉성」)
+      //  ① 지붕 안쪽 천장 ② 뒷좌석 ③ 뒷유리 밑 선반 ④ 앞좌석을 둥글게(머리받침 포함) — 창 너머로 반대편 길이 비치거나 상자 좌석이 보이지 않게
+      var rzTop = ws ? ws[1].z : zf * 0.2, rzBot = rw ? rw[0].z : zr * 0.3;
+      if (rzTop - rzBot > 0.2) gb.box(0, pr.top((rzTop + rzBot) / 2) - 0.09, (rzTop + rzBot) / 2, w * 0.80, 0.035, rzTop - rzBot, 0x3a3e44, {});
+      function seatTopAt(zz, want) { return Math.min(want, pr.top(zz) - 0.13); }   // 지붕 아래에 머물게 — 머리받침이 지붕을 뚫고 나왔다
+      if (rw && !T.van && !T.amb) {
+        var rzb = rw[0].z + 0.10, rtp = seatTopAt(rzb, belt + 0.64), rcy = (belt + 0.12 + rtp) / 2;
+        gb.ellip(0, belt + 0.10, rzb + 0.24, w * 0.36, 0.14, 0.26, 14, 8, 0x2a2d33, 0.08);                  // 뒷좌석 앉는 면
+        gb.ellip(0, rcy, rzb, w * 0.36, Math.max(0.12, (rtp - belt - 0.12) / 2), 0.085, 14, 8, 0x2c3037, 0);     // 뒷좌석 등받이
+        gb.box(0, belt + 0.02, (rw[1].z + zr) / 2 + 0.05, w * 0.80, 0.04, Math.max(0.1, rw[1].z - zr - 0.1), 0x1a1c20, {});   // 뒷유리 밑 선반
+      }
+      for (var sb2 = -1; sb2 <= 1; sb2 += 2) {
+        var fz = cab.eye.z - 0.36, ftp = seatTopAt(fz, belt + 0.66);
+        gb.ellip(sb2 * 0.38, belt + 0.14, cab.eye.z - 0.18, 0.24, 0.12, 0.30, 12, 8, 0x2a2d33, 0.08);     // 앉는 면
+        gb.ellip(sb2 * 0.38, (belt + 0.10 + ftp - 0.10) / 2, fz, 0.24, Math.max(0.12, (ftp - 0.10 - belt - 0.10) / 2), 0.075, 12, 8, 0x2c3038, 0);       // 등받이
+        gb.ellip(sb2 * 0.38, ftp - 0.05, fz, 0.085, 0.07, 0.06, 10, 6, 0x34383f, 0);                       // 머리받침
+      }
     }
     // 화물칸(트럭)
     if (T.cargo) {
-      gb.box(0, 0.45 + 1.3, (0.13 * l + (-0.5 * l)) / 2, w, 2.6, 0.63 * l, lighten(color, 0.9), {});
+      var cgz = (0.13 * l + (-0.5 * l)) / 2, cgd = 0.63 * l, cgc = lighten(color, 0.9);
+      gb.rbox(0, 0.45, 3.05, cgz, w, cgd, 0.20, cgc);                                          // 둥근 모서리 화물 상자
+      for (var rb = 0; rb < 7; rb++) { var rz = cgz - cgd / 2 + 0.35 + rb * (cgd - 0.7) / 6; for (var rs2 = -1; rs2 <= 1; rs2 += 2) gb.box(rs2 * (w / 2 + 0.004), 1.75, rz, 0.012, 2.1, 0.07, lighten(color, 0.72), {}); }   // 옆판 보강 줄
+      gb.box(0, 0.50, cgz - cgd / 2 - 0.02, w * 0.96, 0.14, 0.10, 0x2a2d32, {});                // 뒤 범퍼
+      for (var tl = -1; tl <= 1; tl += 2) { gb.box(tl * (w / 2 - 0.20), 0.82, cgz - cgd / 2 - 0.012, 0.16, 0.22, 0.02, TAIL, { sidesOnly: true }); gb.box(tl * (w / 2 - 0.20), 1.12, cgz - cgd / 2 - 0.012, 0.16, 0.06, 0.02, 0xe0a020, { sidesOnly: true }); }   // 뒷등
       gb.box(0, 0.42, 0.13 * l + 0.4, w * 0.9, 0.16, 0.6, DARK, {});
     }
     // 전조등·그릴·범퍼(앞)
@@ -387,12 +418,18 @@ TG.vehmesh = (function () {
     // 개인형 이동장치(전동킥보드): 발판·T자 핸들 + 서서 타는 사람. 헬멧 미착용·2인 탑승은 위반 소재
     if (T.two === 'pm') {
       var pl = T.l, pr = T.wheelR, SK = 0xe0b596, JN = 0x2b3a55, TP = color || 0x3b6fd1, HM = 0xf2f2f2;
-      gb.wheel(0, pr, pl * 0.40, pr, 0.06, 12, DARK); gb.wheel(0, pr, -pl * 0.40, pr, 0.06, 12, DARK);
-      gb.box(0, pr + 0.06, 0, 0.22, 0.05, pl * 0.82, 0x2a2e33, {});                    // 발판(데크)
-      gb.box(0, pr + 0.06, -pl * 0.40, 0.10, 0.10, 0.12, 0x15171a, {});                // 뒤 펜더·브레이크
-      gb.box(0, pr + 0.52, pl * 0.38, 0.05, 0.95, 0.05, 0x8e9aa6, {});                 // 스템(기둥)
-      gb.box(0, pr + 1.00, pl * 0.38, 0.50, 0.04, 0.04, 0x2a2e33, {});                 // T자 핸들
-      gb.box(0, pr + 0.92, pl * 0.42, 0.10, 0.07, 0.05, LIGHT, { sidesOnly: true });    // 전조등
+      var STEEL = 0x8e9aa6, BLK = 0x2a2e33;
+      for (var pz = -1; pz <= 1; pz += 2) {                                              // 바퀴 — 속 빈 타이어 + 허브(v0.10.185: 납작한 원판이 아니다)
+        gb.tyre(0, pr, pz * pl * 0.40, pr, pr * 0.62, 0.06, 16, DARK, 0x1e2126); gb.wheel(0, pr, pz * pl * 0.40, pr * 0.62, 0.05, 12, 0x9aa0a8);
+      }
+      gb.ellip(0, pr + 0.07, -0.02, 0.11, 0.035, pl * 0.43, 12, 6, BLK, 0);               // 발판(데크) — 끝이 둥글다
+      gb.ellip(0, pr + 0.13, -pl * 0.40, 0.065, 0.03, 0.15, 10, 6, 0x15171a, -0.25);       // 뒤 펜더
+      gb.ellip(0, pr + 0.17, pl * 0.42, 0.065, 0.03, 0.13, 10, 6, 0x15171a, 0.25);         // 앞 펜더
+      gb.tube([0, pr + 0.07, pl * 0.36], [0, pr + 1.04, pl * 0.38], 0.022, 0.017, 8, STEEL);   // 스템(기둥)
+      gb.tube([-0.25, pr + 1.05, pl * 0.38], [0.25, pr + 1.05, pl * 0.38], 0.013, 0.013, 8, BLK);   // T자 핸들
+      for (var gs = -1; gs <= 1; gs += 2) gb.tube([gs * 0.21, pr + 1.05, pl * 0.38], [gs * 0.27, pr + 1.05, pl * 0.38], 0.019, 0.019, 8, 0x15171a);   // 손잡이
+      gb.ellip(0, pr + 0.90, pl * 0.42, 0.05, 0.035, 0.03, 10, 6, LIGHT, 0);               // 전조등
+      gb.ellip(0, pr + 0.14, -pl * 0.47, 0.03, 0.018, 0.015, 8, 5, TAIL, 0);               // 후미등
       if (opts.noRider) return;
       var riders = opts.two ? 2 : 1;
       for (var ri = 0; ri < riders; ri++) {
@@ -407,24 +444,47 @@ TG.vehmesh = (function () {
       return;
     }
     var moto = T.two === 'moto', l = T.l, r = T.wheelR, FR = moto ? color : 0x2f8f5a, SKIN = 0xe0b596, JEANS = 0x2b3a55, TOP = moto ? 0x1f2429 : (color || 0xc94d43), HELMET = moto ? 0xf2f2f2 : 0xf3c418;
-    gb.wheel(0, r, l * 0.36, r, moto ? 0.14 : 0.05, 14, DARK); gb.wheel(0, r, -l * 0.36, r, moto ? 0.16 : 0.05, 14, DARK);
-    gb.wheel(0, r, l * 0.36, r * 0.55, moto ? 0.10 : 0.03, 8, RIM); gb.wheel(0, r, -l * 0.36, r * 0.55, moto ? 0.12 : 0.03, 8, RIM);
+    var zF = l * 0.36, zR = -l * 0.36, METAL = 0x8e949b, DK = 0x2b2e33, BLKC = 0x15171a;
     if (moto) {
-      gb.box(0, r + 0.25, 0.05, 0.42, 0.34, 1.0, FR, {});                       // 탱크·엔진부
-      gb.box(0, r + 0.42, -0.35, 0.36, 0.10, 0.62, 0x15171a, {});               // 시트
-      gb.box(0, r + 0.32, l * 0.30, 0.34, 0.30, 0.34, FR, {});                  // 앞 카울
-      gb.box(0, r + 0.44, l * 0.36, 0.14, 0.10, 0.06, LIGHT, { sidesOnly: true });   // 전조등
-      gb.box(0, r + 0.30, -l * 0.40, 0.14, 0.06, 0.05, TAIL, { sidesOnly: true });   // 후미등
-      gb.box(0, r + 0.55, l * 0.22, 0.66, 0.03, 0.03, 0x2a2e33, {});            // 핸들바
-      gb.box(0, r + 0.02, -l * 0.44, 0.30, 0.10, 0.04, PLATE, { sidesOnly: true }); // 번호판
-      for (var s = -1; s <= 1; s += 2) gb.box(s * 0.18, r + 0.05, l * 0.02, 0.06, 0.18, 0.5, 0x2a2e33, {});   // 머플러·프레임
+      // 바퀴: 속 빈 타이어 + 림 + 허브(원판 아님) — v0.10.185
+      gb.tyre(0, r, zF, r, r * 0.64, 0.12, 20, DARK, 0x1e2126); gb.wheel(0, r, zF, r * 0.64, 0.10, 16, 0xa4aab2); gb.wheel(0, r, zF, r * 0.30, 0.13, 10, 0x5a5f66);
+      gb.tyre(0, r, zR, r, r * 0.64, 0.15, 20, DARK, 0x1e2126); gb.wheel(0, r, zR, r * 0.64, 0.12, 16, 0xa4aab2); gb.wheel(0, r, zR, r * 0.30, 0.15, 10, 0x5a5f66);
+      // 포크·헤드·핸들
+      for (var fk = -1; fk <= 1; fk += 2) gb.tube([fk * 0.085, r + 0.60, 0.56], [fk * 0.065, r, zF], 0.024, 0.019, 8, METAL);
+      gb.tube([0, r + 0.58, 0.57], [0, r + 0.70, 0.52], 0.03, 0.026, 8, DK);
+      gb.tube([-0.34, r + 0.72, 0.47], [0.34, r + 0.72, 0.47], 0.014, 0.014, 8, DK);
+      for (var hg = -1; hg <= 1; hg += 2) { gb.tube([hg * 0.27, r + 0.72, 0.47], [hg * 0.36, r + 0.72, 0.47], 0.021, 0.021, 8, BLKC); gb.ellip(hg * 0.30, r + 0.84, 0.44, 0.045, 0.03, 0.02, 8, 5, DK, 0.0); }   // 손잡이 · 거울
+      gb.ellip(0, r + 0.63, 0.61, 0.115, 0.105, 0.085, 12, 8, DK, 0); gb.ellip(0, r + 0.63, 0.67, 0.088, 0.085, 0.05, 12, 8, LIGHT, 0);   // 전조등(하우징 + 렌즈)
+      gb.ellip(0, r + 0.36, 0.74, 0.07, 0.03, 0.22, 10, 6, color, 0.12);            // 앞 펜더
+      // 엔진·프레임·탱크·시트·꼬리
+      gb.ellip(0, r + 0.20, -0.02, 0.125, 0.17, 0.27, 14, 9, 0x34383e, 0); gb.ellip(0, r + 0.31, 0.20, 0.10, 0.10, 0.12, 12, 8, 0x5a5f66, 0.2);
+      gb.ellip(0, r + 0.47, 0.20, 0.155, 0.125, 0.31, 16, 10, color, -0.10);        // 연료 탱크
+      gb.ellip(0, r + 0.405, -0.40, 0.165, 0.065, 0.40, 14, 8, BLKC, 0);            // 시트
+      gb.ellip(0, r + 0.47, -0.82, 0.115, 0.08, 0.22, 12, 8, color, 0.18);          // 테일 카울
+      gb.ellip(0, r + 0.33, -0.98, 0.075, 0.03, 0.17, 10, 6, BLKC, 0.2);            // 뒤 펜더
+      gb.ellip(0, r + 0.40, -1.00, 0.05, 0.025, 0.03, 8, 5, TAIL, 0);               // 후미등
+      gb.box(0, r + 0.27, -1.06, 0.20, 0.11, 0.012, PLATE, { sidesOnly: true });    // 번호판
+      for (var sw = -1; sw <= 1; sw += 2) {
+        gb.tube([sw * 0.075, r + 0.14, -0.18], [sw * 0.075, r + 0.02, zR], 0.026, 0.02, 8, METAL);   // 스윙암
+        gb.tube([sw * 0.20, r + 0.04, -0.10], [sw * 0.28, r + 0.04, -0.10], 0.016, 0.016, 6, METAL);   // 발판
+      }
+      gb.tube([0.14, r + 0.09, 0.10], [0.16, r + 0.17, -0.98], 0.042, 0.055, 10, 0xc3c8ce); gb.ellip(0.16, r + 0.17, -1.00, 0.056, 0.056, 0.02, 10, 6, 0x2a2d31, 0);   // 배기관·끝
     } else {
-      gb.box(0, r + 0.18, 0.0, 0.05, 0.05, l * 0.62, FR, {});                     // 아래 프레임
-      gb.box(0, r + 0.55, -0.02, 0.05, 0.05, l * 0.46, FR, {});                   // 위 프레임
-      gb.box(0, r + 0.36, -l * 0.32, 0.05, 0.36, 0.05, FR, {}); gb.box(0, r + 0.36, l * 0.28, 0.05, 0.36, 0.05, FR, {});   // 시트 기둥·헤드튜브
-      gb.box(0, r + 0.62, -l * 0.30, 0.20, 0.05, 0.24, 0x15171a, {});            // 안장
-      gb.box(0, r + 0.62, l * 0.30, 0.50, 0.03, 0.03, 0x2a2e33, {});             // 핸들
-      gb.box(0, r + 0.02, l * 0.0, 0.28, 0.02, 0.02, 0x2a2e33, {});              // 페달 축
+      // 자전거: 바퀴 = 얇은 타이어 고리 + 림 + 바퀴살 / 프레임 = 관
+      var FRM = 0x2f8f5a, RR = r;
+      for (var wz = -1; wz <= 1; wz += 2) {
+        var zc = wz * l * 0.36;
+        gb.tyre(0, r, zc, RR, RR * 0.90, 0.04, 22, DARK, 0x1e2126); gb.tyre(0, r, zc, RR * 0.90, RR * 0.86, 0.022, 22, 0xc8ccd2, 0xc8ccd2); gb.wheel(0, r, zc, 0.03, 0.05, 8, METAL);
+        for (var sk = 0; sk < 8; sk++) { var sa = sk / 8 * Math.PI * 2; gb.tube([0, r, zc], [0, r + Math.cos(sa) * RR * 0.88, zc + Math.sin(sa) * RR * 0.88], 0.004, 0.004, 4, 0xd0d4da); }
+      }
+      var BB = [0, r + 0.02, -0.14], ST = [0, r + 0.62, -0.38], HT = [0, r + 0.60, 0.44], HB = [0, r + 0.50, 0.47], RA = [0, r, zR], FA = [0, r, zF], TP = 0.017;
+      gb.tube(BB, ST, TP, TP, 8, FRM); gb.tube(ST, HT, TP, TP, 8, FRM); gb.tube(BB, HB, TP + 0.004, TP + 0.004, 8, FRM);   // 시트·탑·다운 튜브
+      gb.tube(HT, HB, TP + 0.006, TP + 0.006, 8, FRM); gb.tube(HB, FA, 0.014, 0.012, 8, METAL);                                           // 헤드 튜브·포크
+      for (var cs = -1; cs <= 1; cs += 2) { gb.tube([cs * 0.045, BB[1], BB[2]], [cs * 0.045, RA[1], RA[2]], 0.011, 0.011, 6, FRM); gb.tube([cs * 0.04, ST[1] - 0.06, ST[2]], [cs * 0.045, RA[1], RA[2]], 0.010, 0.010, 6, FRM); }   // 체인·시트 스테이
+      gb.tube([0, r + 0.60, 0.43], [0, r + 0.74, 0.40], 0.014, 0.014, 6, METAL); gb.tube([-0.24, r + 0.75, 0.40], [0.24, r + 0.75, 0.40], 0.012, 0.012, 8, DK);   // 스템·핸들
+      for (var bg = -1; bg <= 1; bg += 2) gb.tube([bg * 0.20, r + 0.75, 0.40], [bg * 0.26, r + 0.75, 0.40], 0.017, 0.017, 6, BLKC);
+      gb.ellip(0, r + 0.66, -0.40, 0.065, 0.03, 0.12, 10, 6, 0x15171a, 0.04); gb.tube([0, r + 0.62, -0.38], [0, r + 0.66, -0.40], 0.011, 0.011, 6, METAL);   // 안장
+      gb.wheel(0, r + 0.02, -0.14, 0.07, 0.015, 12, METAL); for (var pd = -1; pd <= 1; pd += 2) gb.tube([pd * 0.05, r + 0.02, -0.14], [pd * 0.05, r + 0.02 + pd * 0.10, -0.14 - pd * 0.05], 0.007, 0.007, 4, DK);   // 체인링·크랭크
     }
     if (opts.noRider) return;   // 탑승자는 traffic.js 가 사람 리그(TG.Character)로 붙인다
     // 탑승자: 다리·몸통·팔·머리·헬멧(옛 방식 — 홍보·테스트용으로 남긴다)
@@ -458,24 +518,25 @@ TG.vehmesh = (function () {
     var key = 'dv:' + type + ':' + pose + ':' + shirt + ':' + skin + ':' + hair + (noBelt ? ':nb' : '');
     if (cache[key]) return cache[key];
     var T = TYPES[type], L = layout(T), E = L.eye, W = L.wheel, x = E.x, gb = new TG.GeoBuilder(), look = pose === 'phone' ? 0.06 : 0;
-    gb.box(x, E.y - 0.40, E.z - 0.08, 0.40, 0.46, 0.24, shirt, {});                               // 몸통
-    gb.box(x, E.y - 0.15, E.z - 0.05, 0.12, 0.08, 0.12, skin, {});                                // 목
-    gb.box(x, E.y - 0.02 - look * 0.5, E.z + look, 0.19, 0.22, 0.21, skin, {});                    // 머리(휴대전화를 보면 앞으로 숙인다)
-    gb.box(x, E.y + 0.09 - look * 0.5, E.z - 0.02 + look, 0.21, 0.07, 0.23, hair, {});             // 머리카락
+    var hy2 = E.y - 0.02 - look * 0.5, hz2 = E.z + look;
+    gb.ellip(x, E.y - 0.36, E.z - 0.08, 0.215, 0.27, 0.13, 14, 9, shirt, -0.08);                   // 몸통(어깨가 둥근 타원체) — v0.10.185: 상자 → 곡면
+    gb.ellip(x, E.y - 0.12, E.z - 0.06, 0.085, 0.09, 0.085, 10, 6, skin, 0);                        // 목
+    gb.ellip(x, hy2, hz2, 0.098, 0.125, 0.108, 14, 10, skin, 0);                                     // 머리
+    gb.ellip(x, hy2 + 0.04, hz2 - 0.02, 0.106, 0.095, 0.116, 14, 8, hair, 0.12);                     // 머리카락
     var sR = (shirt >> 16) & 255, sG = (shirt >> 8) & 255, sB = shirt & 255, beltCol = (0.299 * sR + 0.587 * sG + 0.114 * sB) > 140 ? 0x1c1f24 : 0xd4dae3;   // 띠 색은 옷과 대비되게(v0.10.51)
-    if (!noBelt) {   // 🪢 좌석안전띠 — 왼 어깨(창 쪽)에서 오른 허리로 비스듬히. 매지 않은 운전자(⑭)는 이 띠가 없다
-      for (var bs = 0; bs < 6; bs++) { var bt = bs / 5; gb.box(x + 0.15 - 0.29 * bt, E.y - 0.24 - 0.30 * bt, E.z + 0.065, 0.09, 0.09, 0.03, beltCol, {}); }   // 밝은 옷엔 짙은 띠 · 짙은 옷엔 밝은 띠(같은 색이면 창 너머로 안 보였다)
-    }
-    gb.box(x, W.y, W.z, 0.36, 0.34, 0.04, 0x15171a, {});                                           // 핸들
-    gb.box(x + 0.17, W.y - 0.02, (E.z + W.z) / 2 - 0.02, 0.08, 0.08, W.z - E.z + 0.02, shirt, {}); // 왼팔은 언제나 핸들
-    gb.box(x + 0.15, W.y + 0.02, W.z - 0.02, 0.08, 0.08, 0.08, skin, {});
+    if (!noBelt) gb.tube([x + 0.15, E.y - 0.19, E.z + 0.07], [x - 0.14, E.y - 0.52, E.z + 0.07], 0.034, 0.034, 6, beltCol);   // 🪢 좌석안전띠 — 왼 어깨에서 오른 허리로. 매지 않은 운전자(⑭)는 없다(같은 색이면 창 너머로 안 보인다)
+    // 핸들: 둥근 테(관 12조각) + 중심
+    for (var ws3 = 0; ws3 < 12; ws3++) { var a0 = ws3 / 12 * Math.PI * 2, a1 = (ws3 + 1) / 12 * Math.PI * 2; gb.tube([x + Math.cos(a0) * 0.175, W.y + Math.sin(a0) * 0.165, W.z], [x + Math.cos(a1) * 0.175, W.y + Math.sin(a1) * 0.165, W.z], 0.018, 0.018, 6, 0x15171a); }
+    gb.ellip(x, W.y, W.z, 0.05, 0.05, 0.03, 8, 5, 0x1c1f24, 0);
+    // 팔: 어깨 → 팔꿈치 → 손(관 두 마디 + 손 구)
+    var shL = [x + 0.19, E.y - 0.22, E.z - 0.06], elL = [x + 0.20, E.y - 0.40, E.z + 0.10], haL = [x + 0.15, W.y + 0.02, W.z - 0.02];
+    gb.tube(shL, elL, 0.043, 0.038, 8, shirt); gb.tube(elL, haL, 0.038, 0.032, 8, shirt); gb.ellip(haL[0], haL[1], haL[2], 0.035, 0.035, 0.035, 8, 5, skin, 0);
     if (pose === 'phone') {
-      gb.box(x - 0.13, E.y - 0.40, E.z + 0.10, 0.08, 0.08, 0.26, shirt, {});                       // 오른팔 — 아래팔을 들어 올려 얼굴 앞에서 화면을 본다
-      gb.box(x - 0.09, E.y - 0.31, E.z + 0.25, 0.08, 0.20, 0.08, shirt, {});
-      gb.box(x - 0.05, E.y - 0.20, E.z + 0.29, 0.07, 0.07, 0.07, skin, {});
+      var shR = [x - 0.19, E.y - 0.22, E.z - 0.06], elR = [x - 0.17, E.y - 0.43, E.z + 0.10], haR = [x - 0.05, E.y - 0.20, E.z + 0.29];   // 오른팔 — 아래팔을 들어 올려 얼굴 앞에서 화면을 본다
+      gb.tube(shR, elR, 0.043, 0.038, 8, shirt); gb.tube(elR, haR, 0.038, 0.032, 8, shirt); gb.ellip(haR[0], haR[1], haR[2], 0.037, 0.037, 0.037, 8, 5, skin, 0);
     } else {
-      gb.box(x - 0.17, W.y - 0.02, (E.z + W.z) / 2 - 0.02, 0.08, 0.08, W.z - E.z + 0.02, shirt, {});
-      gb.box(x - 0.15, W.y + 0.02, W.z - 0.02, 0.08, 0.08, 0.08, skin, {});
+      var shR2 = [x - 0.19, E.y - 0.22, E.z - 0.06], elR2 = [x - 0.20, E.y - 0.40, E.z + 0.10], haR2 = [x - 0.15, W.y + 0.02, W.z - 0.02];
+      gb.tube(shR2, elR2, 0.043, 0.038, 8, shirt); gb.tube(elR2, haR2, 0.038, 0.032, 8, shirt); gb.ellip(haR2[0], haR2[1], haR2[2], 0.035, 0.035, 0.035, 8, 5, skin, 0);
     }
     return (cache[key] = gb.build());
   }

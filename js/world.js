@@ -81,6 +81,89 @@
   };
   GeoBuilder.prototype.empty = function () { return this.n === 0; };
   TG.GeoBuilder = GeoBuilder;
+// (v0.10.185) 곡면 부품 — 오토바이·자전거·킥보드가 상자로만 만들어져 깍두기로 보이던 것(소유자 「너무 네모로만 표현」).
+// 타원체: 중심 (cx,cy,cz) · 반지름 (rx,ry,rz) · pitch(+ 면 앞(+z)이 올라간다). 법선을 타원체 식으로 줘서 매끈하게 음영이 진다.
+TG.GeoBuilder.prototype.ellip = function (cx, cy, cz, rx, ry, rz, seg, rings, color, pitch) {
+  var col = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255], base = this.n, cp = Math.cos(pitch || 0), sp = Math.sin(pitch || 0);
+  for (var j = 0; j <= rings; j++) {
+    var th = j / rings * Math.PI, st = Math.sin(th), ct = Math.cos(th);
+    for (var i = 0; i <= seg; i++) {
+      var ph = i / seg * Math.PI * 2, ux = Math.cos(ph) * st, uy = ct, uz = Math.sin(ph) * st;
+      var px = ux * rx, py = uy * ry, pz = uz * rz, nx = ux / rx, ny = uy / ry, nz = uz / rz, nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
+      this.pos.push(cx + px, cy + py * cp + pz * sp, cz - py * sp + pz * cp); this.nor.push(nx, ny * cp + nz * sp, -ny * sp + nz * cp); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
+    }
+  }
+  for (var j2 = 0; j2 < rings; j2++) for (var i2 = 0; i2 < seg; i2++) { var a = base + j2 * (seg + 1) + i2, b = a + seg + 1; this.idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  this.n += (rings + 1) * (seg + 1);
+};
+// 관: 두 점 a → b 사이 원기둥(반지름 r0 → r1), 끝은 막는다. 프레임·포크·핸들·배기관·바퀴살.
+TG.GeoBuilder.prototype.tube = function (a, b, r0, r1, seg, color) {
+  var col = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
+  var dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1e-6; dx /= L; dy /= L; dz /= L;
+  var ux, uy, uz; if (Math.abs(dy) < 0.9) { ux = -dz; uy = 0; uz = dx; } else { ux = 0; uy = dz; uz = -dy; }
+  var ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+  var vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux, base = this.n, i;
+  for (i = 0; i <= seg; i++) {
+    var ph = i / seg * Math.PI * 2, c = Math.cos(ph), sn = Math.sin(ph), nx = ux * c + vx * sn, ny = uy * c + vy * sn, nz = uz * c + vz * sn;
+    this.pos.push(a[0] + nx * r0, a[1] + ny * r0, a[2] + nz * r0); this.nor.push(nx, ny, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
+    this.pos.push(b[0] + nx * r1, b[1] + ny * r1, b[2] + nz * r1); this.nor.push(nx, ny, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
+  }
+  for (i = 0; i < seg; i++) { var k = base + i * 2; this.idx.push(k, k + 1, k + 3, k, k + 3, k + 2); }
+  this.n += (seg + 1) * 2;
+  for (var e = 0; e < 2; e++) {   // 마개
+    var P = e ? b : a, R = e ? r1 : r0, sg = e ? 1 : -1, cb = this.n;
+    this.pos.push(P[0], P[1], P[2]); this.nor.push(dx * sg, dy * sg, dz * sg); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
+    for (i = 0; i <= seg; i++) { var p2 = i / seg * Math.PI * 2, c2 = Math.cos(p2), s2 = Math.sin(p2); this.pos.push(P[0] + (ux * c2 + vx * s2) * R, P[1] + (uy * c2 + vy * s2) * R, P[2] + (uz * c2 + vz * s2) * R); this.nor.push(dx * sg, dy * sg, dz * sg); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); }
+    for (i = 0; i < seg; i++) { if (e) this.idx.push(cb, cb + 1 + i, cb + 2 + i); else this.idx.push(cb, cb + 2 + i, cb + 1 + i); }
+    this.n += seg + 2;
+  }
+};
+
+// 둥근 모서리 상자(단면 둥근 사각형을 z 로 늘인다): 화물 상자의 긴 모서리를 둥글게 — 칼 같은 직육면체로 보이던 것(v0.10.185)
+TG.GeoBuilder.prototype.rbox = function (cx, y0, y1, cz, w, d, rad, color) {
+  var col = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255], hw = w / 2, base = this.n, ring = [], i, k, CS = 4;
+  var cxs = [[hw - rad, y1 - rad, 0], [-hw + rad, y1 - rad, 1], [-hw + rad, y0 + rad, 2], [hw - rad, y0 + rad, 3]];   // 모서리 중심(오른쪽 위부터 반시계)
+  for (var c = 0; c < 4; c++) for (k = 0; k <= CS; k++) { var a = (c * CS + k) / (4 * CS) * Math.PI * 2, nx = Math.cos(a), ny = Math.sin(a); ring.push([cxs[c][0] + nx * rad, cxs[c][1] + ny * rad, nx, ny]); }
+  var z0 = cz - d / 2, z1 = cz + d / 2;
+  for (i = 0; i < ring.length; i++) { var r0 = ring[i]; this.pos.push(r0[0], r0[1], z0); this.nor.push(r0[2], r0[3], 0); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); this.pos.push(r0[0], r0[1], z1); this.nor.push(r0[2], r0[3], 0); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); }
+  for (i = 0; i < ring.length; i++) { var b = base + i * 2, b2 = base + ((i + 1) % ring.length) * 2; this.idx.push(b, b + 1, b2 + 1, b, b2 + 1, b2); }
+  this.n += ring.length * 2;
+  for (var e = 0; e < 2; e++) {   // 앞·뒤 면
+    var zz = e ? z1 : z0, nz = e ? 1 : -1, cb = this.n; this.pos.push(cx, (y0 + y1) / 2, zz); this.nor.push(0, 0, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
+    for (i = 0; i < ring.length; i++) { this.pos.push(ring[i][0], ring[i][1], zz); this.nor.push(0, 0, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); }
+    for (i = 0; i < ring.length; i++) { var nx2 = (i + 1) % ring.length; if (e) this.idx.push(cb, cb + 1 + i, cb + 1 + nx2); else this.idx.push(cb, cb + 1 + nx2, cb + 1 + i); }
+    this.n += ring.length + 1;
+  }
+};
+
+// 단면 이어붙이기(loft): rings = [{ y, rx, rz, cz, col }] 아래에서 위로. 각 고리는 타원(rx·rz, 앞뒤 중심 cz). 같은 y 를 두 번 주면 색이 칼같이 바뀐다(셔츠·바지 경계).
+//  사람 몸통·치마·조끼 — 상자를 쌓으면 깍두기가 된다(소유자 「사람 몸통이나 너무 직선인 부분」). 법선은 타원 식 + 위아래 기울기로 구해 매끈하다.
+TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
+  var n = rings.length, base = this.n, i, j;
+  function rgb(c) { return [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]; }
+  for (i = 0; i < n; i++) {
+    var R = rings[i], col = rgb(R.col), pr = i, nx2 = i;
+    while (pr > 0 && rings[pr].y === R.y) pr--; while (nx2 < n - 1 && rings[nx2].y === R.y) nx2++;
+    var dy = (rings[nx2].y - rings[pr].y) || 1, sl = (((rings[nx2].rx + rings[nx2].rz) - (rings[pr].rx + rings[pr].rz)) / 2) / dy;
+    for (j = 0; j <= seg; j++) {
+      var a = j / seg * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), nx = c / R.rx, nz = s / R.rz, nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+      var ny = -sl, ml = Math.hypot(nx, ny, nz); this.pos.push(c * R.rx, R.y, (R.cz || 0) + s * R.rz); this.nor.push(nx / ml, ny / ml, nz / ml); this.uv.push(j / seg, 0); this.col.push(col[0], col[1], col[2]);
+    }
+  }
+  for (i = 0; i < n - 1; i++) {
+    if (rings[i].y === rings[i + 1].y) continue;
+    for (j = 0; j < seg; j++) { var p = base + i * (seg + 1) + j, q = p + seg + 1; this.idx.push(p, q, p + 1, p + 1, q, q + 1); }
+  }
+  this.n += n * (seg + 1);
+  for (var e = 0; e < 2; e++) {
+    if (!(e ? capTop : capBottom)) continue;
+    var Rr = e ? rings[n - 1] : rings[0], cb = this.n, cl = rgb(Rr.col), sg = e ? 1 : -1;
+    this.pos.push(0, Rr.y, Rr.cz || 0); this.nor.push(0, sg, 0); this.uv.push(0, 0); this.col.push(cl[0], cl[1], cl[2]);
+    for (j = 0; j <= seg; j++) { var a2 = j / seg * Math.PI * 2; this.pos.push(Math.cos(a2) * Rr.rx, Rr.y, (Rr.cz || 0) + Math.sin(a2) * Rr.rz); this.nor.push(0, sg, 0); this.uv.push(0, 0); this.col.push(cl[0], cl[1], cl[2]); }
+    for (j = 0; j < seg; j++) { if (e) this.idx.push(cb, cb + 2 + j, cb + 1 + j); else this.idx.push(cb, cb + 1 + j, cb + 2 + j); }
+    this.n += seg + 2;
+  }
+};
   // 🧱 큰 정적 메시를 **땅 조각(타일)으로 나눈다**(v0.10.42 · 서초구 1:1 전역 지도).
   //  같은 재질끼리 하나로 합쳐 두면(드로콜 절약) 화면 밖·안개 너머도 통째로 그린다 — 도시가 4km 를 넘으면 그것이 무게의 대부분이다
   //  (실측: 순환도로 소품 17만 · 가로등 13만 삼각형이 한 메시). 삼각형 무게중심으로 tile m 칸에 나눠 칸마다 메시를 만든다 —
