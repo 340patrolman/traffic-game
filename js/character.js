@@ -55,9 +55,12 @@ TG.Character = (function () {
     tb.loft(rings, 16, false, false);
   }
   function face(gb, y, r, skin, hair, kid, style, staticFace) {
-    gb.sphere(0, y, 0, r, kid ? 26 : 18, kid ? 18 : 12, skin, 1.08);
+    // (v0.10.185 · 소유자 「사람 얼굴을 어떻게 바꾸는 게 좋을까」→ 「그렇게 진행」) 실사로 가지 않고 **달걀형 머리 + 작은 코 + 입술 두 겹 + 아주 작은 흰자**만 더한다.
+    gb.ellip(0, y, 0, r * 0.97, r * 1.08, r * 1.03, kid ? 24 : 16, kid ? 16 : 11, skin, 0);                  // 머리(구가 아니라 위아래로 긴 타원체)
+    gb.ellip(0, y - r * 0.44, r * 0.07, r * 0.74, r * 0.62, r * 0.86, kid ? 20 : 14, kid ? 12 : 9, skin, 0);   // 턱 — 아래가 좁아져 달걀형이 된다
+    gb.ellip(0, y - r * 0.02, r * 0.97, r * (kid ? 0.11 : 0.15), r * (kid ? 0.17 : 0.26), r * (kid ? 0.15 : 0.21), 10, 8, skin, 0.5);   // 코(작게 — 어린이는 단추코)
     var bw = kid ? 0.040 : 0.05, bh = kid ? 0.006 : 0.009;                                        // 어린이는 눈썹을 얇고 짧게
-    gb.box(-0.046, y + (kid ? 0.062 : 0.055), r * 1.02, bw, bh, 0.015, hair, {}); gb.box(0.046, y + (kid ? 0.062 : 0.055), r * 1.02, bw, bh, 0.015, hair, {});
+    gb.ellip(-0.046, y + (kid ? 0.062 : 0.056), r * 0.94, bw * 0.55, Math.max(bh, 0.007) * 0.75, 0.013, 8, 5, hair, 0.22); gb.ellip(0.046, y + (kid ? 0.062 : 0.056), r * 0.94, bw * 0.55, Math.max(bh, 0.007) * 0.75, 0.013, 8, 5, hair, 0.22);   // 눈썹(둥근 호)
     gb.ellip(-r * 0.98, y, 0, 0.014, 0.027, 0.018, 8, 6, skin, 0); gb.ellip(r * 0.98, y, 0, 0.014, 0.027, 0.018, 8, 6, skin, 0);   // 귀(둥글게)
     if (kid) {                                                                                   // 볼 홍조는 어린이만 — 어른에게는 어색하다
       var ch = 0.030;
@@ -80,13 +83,16 @@ TG.Character = (function () {
     // 👀 눈·입(행인 전용) — 전체 리그와 **같은 자리·같은 모양**이라 같은 사람으로 보인다.
     //  눈은 머리 표면 **밖으로** 내밀어야 보인다(v0.9.35 교훈 — 구 안쪽에 박으면 얼굴이 없어 보인다).
     if (staticFace) {
-      var ek = kid ? 1.35 : 1, ez = r * 1.05, ey = y + (kid ? 0.012 : 0.02);
+      var ek = kid ? 1.35 : 1, ez = r * 0.99, ey = y + (kid ? 0.012 : 0.02);
       [-0.042 * (kid ? 1.18 : 1), 0.042 * (kid ? 1.18 : 1)].forEach(function (ex) {
-        gb.ellip(ex, ey, ez, 0.0135 * ek, 0.0105 * ek, 0.008, 10, 6, C.EYE, 0);
-        gb.ellip(ex + 0.006 * ek, ey + 0.006 * ek, ez + 0.005, 0.0042 * ek, 0.0042 * ek, 0.004, 6, 4, C.WHITE, 0);   // 하이라이트 한 점
+        if (!kid) gb.ellip(ex, ey, ez - 0.002, 0.0165, 0.0108, 0.007, 10, 6, 0xf1efe9, 0);                          // 아주 작은 흰자(어린이는 큰 검은 눈 그대로)
+        gb.ellip(ex, ey, ez + 0.002, (kid ? 0.0135 : 0.0092) * ek, (kid ? 0.0105 : 0.0092) * ek, 0.007, 10, 6, C.EYE, 0);   // 눈동자
+        gb.ellip(ex + 0.004 * ek, ey + 0.004 * ek, ez + 0.007, 0.0034 * ek, 0.0034 * ek, 0.003, 6, 4, C.WHITE, 0);   // 하이라이트 한 점
       });
       // **입은 선 하나** — 입술·입안을 따로 그리면 얼굴이 복잡해진다(v0.9.35 규격 그대로)
-      gb.box(0, y - (kid ? 0.055 : 0.05), r * 1.03, kid ? 0.044 : 0.038, kid ? 0.009 : 0.007, 0.010, C.LIP, {});
+      var lz = r * (kid ? 0.94 : 0.90), lw = kid ? 0.022 : 0.019, ly = y - (kid ? 0.055 : 0.05);
+      gb.ellip(0, ly + 0.0035, lz, lw, 0.0045, 0.0075, 10, 5, 0xb5655c, 0.15);    // 윗입술(조금 진하게)
+      gb.ellip(0, ly - 0.0030, lz + 0.001, lw * 0.9, 0.0048, 0.0075, 10, 5, C.LIP, -0.1);   // 아랫입술
     }
   }
   function build(kind, opts) {
@@ -147,16 +153,19 @@ TG.Character = (function () {
     // 짙은 타원 하나에 작은 하이라이트만 둔다(미니 캐릭터 방식). 대신 조금 크게 그려 멀리서도 읽힌다.
     var ek = kid ? 1.72 : 1.05, eg = new TG.GeoBuilder();                                                        // 어린이 눈은 크고 동그랗게
     // 상자 하나면 눈이 네모로 보인다 — 좁게·넓게·좁게 세 겹으로 쌓아 **둥글게** 만든다(면 수는 그대로 적다).
-    eg.ellip(0, 0, 0.004, 0.0135 * ek, 0.0105 * ek, 0.008, 10, 6, C.EYE, 0);
-    eg.ellip(0.006 * ek, 0.006 * ek, 0.009, 0.0042 * ek, 0.0042 * ek, 0.004, 6, 4, C.WHITE, 0);   // 하이라이트 한 점
+    if (!kid) eg.ellip(0, 0, -0.002, 0.0165, 0.0108, 0.007, 10, 6, 0xf1efe9, 0);                                   // 아주 작은 흰자(어린이는 큰 검은 눈 그대로)
+    eg.ellip(0, 0, 0.002, (kid ? 0.0135 : 0.0092) * ek, (kid ? 0.0105 : 0.0092) * ek, 0.007, 10, 6, C.EYE, 0);        // 눈동자
+    eg.ellip(0.004 * ek, 0.004 * ek, 0.007, 0.0034 * ek, 0.0034 * ek, 0.003, 6, 4, C.WHITE, 0);                       // 하이라이트 한 점
     var eyeGeo = eg.build(), eyes = [];
     // 눈은 머리 표면 **밖으로** 내밀어야 보인다(전에는 HR·0.9 로 구 안쪽에 박혀 얼굴이 없어 보였다)
-    [-0.042 * (kid ? 1.18 : 1), 0.042 * (kid ? 1.18 : 1)].forEach(function (ex) { var e = new THREE.Mesh(eyeGeo, mat); e.position.set(ex, HY + (kid ? 0.012 : 0.02), HR * 1.05); neck.add(e); eyes.push(e); });
+    [-0.042 * (kid ? 1.18 : 1), 0.042 * (kid ? 1.18 : 1)].forEach(function (ex) { var e = new THREE.Mesh(eyeGeo, mat); e.position.set(ex, HY + (kid ? 0.012 : 0.02), HR * 0.99); neck.add(e); eyes.push(e); });
     // **입은 선 하나.** 입술·입안·입꼬리를 따로 그리면 얼굴이 복잡해진다 — 표정은 곡률(scale)로 만든다.
     var mg = new TG.GeoBuilder();
-    mg.box(0, 0, 0.004, kid ? 0.044 : 0.038, kid ? 0.009 : 0.007, 0.010, C.LIP, {});
-    if (kid) { mg.box(-0.024, 0.006, 0.003, 0.010, 0.008, 0.009, C.LIP, {}); mg.box(0.024, 0.006, 0.003, 0.010, 0.008, 0.009, C.LIP, {}); }   // 어린이만 입꼬리를 살짝
-    var mouth = new THREE.Mesh(mg.build(), mat); mouth.position.set(0, HY - (kid ? 0.055 : 0.05), HR * 1.03); neck.add(mouth);
+    var mw = kid ? 0.022 : 0.019;
+    mg.ellip(0, 0.0035, 0.004, mw, 0.0045, 0.0075, 10, 5, 0xb5655c, 0.15);            // 윗입술
+    mg.ellip(0, -0.0030, 0.005, mw * 0.9, 0.0048, 0.0075, 10, 5, C.LIP, -0.1);          // 아랫입술
+    if (kid) { mg.ellip(-0.024, 0.006, 0.003, 0.005, 0.004, 0.005, 6, 4, C.LIP, 0); mg.ellip(0.024, 0.006, 0.003, 0.005, 0.004, 0.005, 6, 4, C.LIP, 0); }   // 어린이만 입꼬리를 살짝
+    var mouth = new THREE.Mesh(mg.build(), mat); mouth.position.set(0, HY - (kid ? 0.055 : 0.05), HR * (kid ? 0.93 : 0.89)); neck.add(mouth);
     R.parts.eyes = eyes; R.parts.mouth = mouth; R.blinkT = 2 + Math.random() * 3; R.blink = 0; R.talkT = 0; R.smile = 0;
     // ---- 팔(어깨 → 위팔 → 팔꿈치 → 아래팔 → 손) ----
     var UA = kid ? 0.20 : 0.28, FA = kid ? 0.18 : 0.26;
