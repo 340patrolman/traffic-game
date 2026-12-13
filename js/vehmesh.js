@@ -177,7 +177,10 @@ TG.vehmesh = (function () {
     function A(x, y) { P.push([x, y]); }
     A(0, bottom); A(hw * 0.82, bottom); A(hw * 0.96, bottom + 0.09);
     A(hw, Math.min(belt - 0.52, top - 0.03)); A(hw, Math.min(belt - 0.30, top - 0.02)); A(hw, Math.min(belt - 0.27, top - 0.015)); A(hw * 0.995, Math.min(belt - 0.02, top - 0.01));
-    if (gh) { var g3 = Math.max(belt + 0.08, Math.min(glassTop, top - 0.07)), g4 = Math.max(g3 + 0.005, top - 0.06), g5 = Math.max(g4 + 0.004, top - 0.012); A(hw * 0.97, belt + 0.02); A(hw * 0.90 * rs, belt + 0.07); A(hw * 0.87 * rs, g3); A(hw * 0.83 * rs, g4); A(hw * 0.60 * rs, g5); A(0, Math.max(g5 + 0.002, top)); }
+    if (gh && (T.bus || T.van || T.amb)) {   // (v0.10.185) 버스·승합·구급: 지붕 모서리를 크게 둥글린다 — 평평한 슬래브로 보였다
+      var r1 = Math.max(belt + 0.12, top - 0.34), r2 = Math.max(r1 + 0.01, top - 0.15), r3 = Math.max(r2 + 0.01, top - 0.04);
+      A(hw * 0.97, belt + 0.02); A(hw * 0.95, belt + 0.07); A(hw * 0.93 * rs, r1); A(hw * 0.86 * rs, r2); A(hw * 0.62 * rs, r3); A(0, Math.max(r3 + 0.005, top));
+    } else if (gh) { var g3 = Math.max(belt + 0.08, Math.min(glassTop, top - 0.07)), g4 = Math.max(g3 + 0.005, top - 0.06), g5 = Math.max(g4 + 0.004, top - 0.012); A(hw * 0.97, belt + 0.02); A(hw * 0.90 * rs, belt + 0.07); A(hw * 0.87 * rs, g3); A(hw * 0.83 * rs, g4); A(hw * 0.60 * rs, g5); A(0, Math.max(g5 + 0.002, top)); }
     else { A(hw * 0.99, top - 0.045); A(hw * 0.97, top - 0.03); A(hw * 0.92, top - 0.02); A(hw * 0.80, top - 0.008); A(hw * 0.45, top + 0.010); A(0, top + 0.016); }
     // 🛞 휠하우스(v0.10.35) — 종전에는 차체 아랫단이 바퀴 위를 **일자로 덮어** 바퀴가 옆판에 붙인 스티커처럼 보였다.
     //  바퀴 자리에서 아랫단 점(바닥~옆판 아래, 0~5번)을 아치 곡선까지 들어 올린다. 덧붙이는 판이 아니라 **차체 자체가 파인다.**
@@ -236,7 +239,7 @@ TG.vehmesh = (function () {
       for (var k3 = K - 2; k3 >= 0; k3--) ring.push(V(-1, s3, k3));
       for (var i = 0; i < ring.length - 1; i++) {
         var kk = i < K ? i : (2 * K - 2 - i), colc = kk <= 2 ? LOW : (kk <= 4 && T.police ? (kk === 3 ? BLUE : YEL) : color);
-        if (nz > 0) gb.tri(ctr, ring[i + 1], ring[i], nrm, colc); else gb.tri(ctr, ring[i], ring[i + 1], nrm, colc);
+        gb.tri(ctr, ring[i + 1], ring[i], nrm, colc); gb.tri(ctr, ring[i], ring[i + 1], nrm, colc);   // (v0.10.186) 앞뒤 마개를 양면으로 — 버스는 감기는 방향이 어긋난 조각이 많아 앞·뒤가 뚫려 반대편 길이 비쳤다(소유자 지적)
       }
     });
     var zf = pr.zf, zr = pr.zr, topF = pr.top(zf), topR = pr.top(zr), hwF = S[0][3][0], hwR = S[M - 1][3][0];
@@ -368,6 +371,8 @@ TG.vehmesh = (function () {
     // 버스: 앞 행선판 + 문
     if (T.bus) {
       gb.box(0, 2.65, zf + 0.03, w * 0.7, 0.4, 0.04, 0xffd23f, { sidesOnly: true });
+      gb.rbox(0, 1.50, 2.46, zf + 0.012, w * 0.64, 0.03, 0.12, 0x1b2430);                    // (v0.10.186) 앞유리 — 앞면이 통짜 파랑이던 것
+      gb.rbox(0, 1.55, 2.40, zr - 0.012, w * 0.58, 0.03, 0.12, 0x1b2430);                    // 뒷유리
       gb.box(-w / 2 - 0.01, 1.2, l * 0.30, 0.03, 1.9, 1.1, 0x2f4256, { sidesOnly: true });
       gb.box(-w / 2 - 0.01, 1.2, -l * 0.15, 0.03, 1.9, 1.1, 0x2f4256, { sidesOnly: true });
     }
