@@ -31,7 +31,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   //  ⚠ 값은 **픽셀로 쟀다**(v0.10.35 · 옆에서 본 맑은 날): 종전 값(0x2c3e52 · 0.42 · 반사 1.6)은 유리 밝기 **167 — 도장(120)보다 밝았다.**
   //  하늘이 그대로 비쳐 창이 하얗게 떠서 차가 **뼈대만 있는 컨버터블**처럼 보였다. 실제 차 유리는 낮에 도장보다 어둡다.
   //  지금 값은 105 < 120. **불투명도는 0.6 미만을 지킨다** — 창 너머 운전자·휴대전화를 보는 단속 장면(v0.9.47)이 이것에 기댄다.
-  var glassMat = new THREE.MeshStandardMaterial({ color: 0x0b1016, transparent: true, opacity: 0.58, depthWrite: false, roughness: 0.06, metalness: 0.0, envMapIntensity: 0.6 });
+  var glassMat = new THREE.MeshStandardMaterial({ color: 0x0b1016, transparent: true, opacity: 0.70, depthWrite: false, roughness: 0.06, metalness: 0.0, envMapIntensity: 0.6 });
   // ⑰ 짙은 선팅(tint 습관 · v0.10.36): 창 너머가 안 보일 만큼 짙다 — T-Book 「자주 단속하는 20항목」
   var tintMat = new THREE.MeshStandardMaterial({ color: 0x030405, transparent: true, opacity: 0.94, depthWrite: false, roughness: 0.05, metalness: 0.0, envMapIntensity: 0.7 });
   // 💡 전조등·미등(v0.10.36): 밤·비·눈에 켠다(weather.set 이 visible 을 바꾼다). ⑱ 밤 무등화(nolight 습관) 차는 달지 않는다
