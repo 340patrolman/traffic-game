@@ -24,7 +24,7 @@ TG.Character = (function () {
             KID_SHIRT: 0xff6b6b, KID_PANTS: 0x2f5fd1, KID_CAP: 0xffd23f, KID_BAG: 0xe53935, KID_SHOE: 0xf4f4f4 };
   function mesh(gb, cast) { var m = new THREE.Mesh(gb.build(), mat); m.castShadow = cast !== false; return m; }
   // seg: 관절 위(0)에서 아래(-len)로. hi = 해상도 높임(어린이는 화면에 크게 나온다)
-  function seg(r0, r1, len, color, hi) { var gb = new TG.GeoBuilder(); gb.cylinder(0, -len, 0, r1, r0, len, hi ? 16 : 10, color, false); gb.sphere(0, 0, 0, r0 * 1.02, hi ? 12 : 8, hi ? 9 : 6, color); return gb; }
+  function seg(r0, r1, len, color, hi) { var gb = new TG.GeoBuilder(); gb.cylinder(0, -len, 0, r1, r0, len, hi ? 16 : 12, color, false); gb.sphere(0, 0, 0, r0 * 1.02, hi ? 12 : 10, hi ? 9 : 7, color); return gb; }
   // 얼굴: 눈·눈썹·입·귀. 앞 = +z
   // 얼굴은 **더하지 않고 줄여서** 세련되게 만든다(소유자: 「얼굴을 좀더 세련되게 표현해줘 봐서 이상하지 않게」).
   // 사실적으로 가면 불쾌한 골짜기에 빠져 어린이 홍보물로 쓰기 더 어려워진다. 그래서:
@@ -33,38 +33,57 @@ TG.Character = (function () {
   // ⚠ `staticFace` 는 **행인(lite)** 전용이다. 전체 리그(build)는 눈·입을 **따로 움직이는 메시**로 붙이므로
   //  여기서 또 그리면 **두 겹**이 된다. 행인은 lite() 만 쓰는데 face() 에 눈·입이 없어
   //  **머리가 민민한 상자**로 보였다(2026-09-27 소유자 지적 · 코드로 확인).
+  // 🧍 몸통 곡면(v0.10.185 · 소유자 「사람 몸통이나 너무 직선인 부분들이 많아 자연스럽게」) — 상자 4~5개를 쌓던 몸통을 허리·가슴·어깨가 있는 타원 단면 이어붙이기로.
+  //  [골반 위 높이, 좌우 반폭, 앞뒤 반두께, 앞뒤 중심]. 어깨 관절(±0.235, +0.58)과 목(+0.63)에 맞물린다.
+  var TP = [[-0.03, 0.150, 0.100, 0], [0.05, 0.172, 0.112, 0], [0.14, 0.160, 0.105, 0], [0.24, 0.146, 0.098, 0], [0.36, 0.166, 0.106, 0.004], [0.47, 0.190, 0.118, 0.010], [0.55, 0.208, 0.112, 0.004], [0.60, 0.180, 0.098, 0], [0.635, 0.098, 0.076, 0], [0.655, 0.058, 0.058, 0]];
+  function profAt(y, k) { var i = 0; while (i < TP.length - 2 && y > TP[i + 1][0]) i++; var a = TP[i], b = TP[i + 1], t = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return [a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]; }
+  // 몸통 한 덩어리: 바지(허리 위 0.12 아래) + 셔츠. female = 엉덩이를 조금 넓게 · 치마
+  function torsoLoft(tb, HIP, shirt, pants, female) {
+    var rings = [], k, y, p;
+    for (k = 0; k < TP.length; k++) {
+      y = TP[k][0]; p = TP[k]; var hipK = female && y < 0.22 ? 1.07 : 1;
+      if (y > 0.12 && !rings.some(function (r) { return r.y === HIP + 0.12; })) { var q = profAt(0.12); rings.push({ y: HIP + 0.12, rx: q[0] * (female ? 1.07 : 1), rz: q[1] * (female ? 1.07 : 1), cz: q[2], col: pants }); rings.push({ y: HIP + 0.12, rx: q[0] * (female ? 1.07 : 1), rz: q[1] * (female ? 1.07 : 1), cz: q[2], col: shirt }); }
+      rings.push({ y: HIP + y, rx: p[1] * hipK, rz: p[2] * hipK, cz: p[3], col: y < 0.12 ? pants : shirt });
+    }
+    tb.loft(rings, 16, true, true);
+    if (female) tb.loft([{ y: HIP - 0.20, rx: 0.205, rz: 0.150, cz: 0, col: pants }, { y: HIP - 0.07, rx: 0.188, rz: 0.134, cz: 0, col: pants }, { y: HIP + 0.06, rx: 0.172, rz: 0.118, cz: 0, col: pants }, { y: HIP + 0.14, rx: 0.164, rz: 0.108, cz: 0, col: pants }], 16, false, false);   // 치마 — 아래가 퍼진다
+  }
+  // 몸통 위에 덧대는 띠(조끼·반사띠·벨트·옷깃): 같은 단면을 grow(m) 만큼 부풀려 y0~y1 만 따라간다
+  function bandLoft(tb, HIP, y0, y1, grow, color, steps) {
+    var rings = [], n = steps || 5;
+    for (var i = 0; i <= n; i++) { var y = y0 + (y1 - y0) * i / n, p = profAt(y); rings.push({ y: HIP + y, rx: p[0] + grow, rz: p[1] + grow, cz: p[2], col: color }); }
+    tb.loft(rings, 16, false, false);
+  }
   function face(gb, y, r, skin, hair, kid, style, staticFace) {
     gb.sphere(0, y, 0, r, kid ? 26 : 18, kid ? 18 : 12, skin, 1.08);
     var bw = kid ? 0.040 : 0.05, bh = kid ? 0.006 : 0.009;                                        // 어린이는 눈썹을 얇고 짧게
     gb.box(-0.046, y + (kid ? 0.062 : 0.055), r * 1.02, bw, bh, 0.015, hair, {}); gb.box(0.046, y + (kid ? 0.062 : 0.055), r * 1.02, bw, bh, 0.015, hair, {});
-    gb.box(-r * 0.98, y, 0, 0.025, 0.045, 0.03, skin, {}); gb.box(r * 0.98, y, 0, 0.025, 0.045, 0.03, skin, {});   // 귀
+    gb.ellip(-r * 0.98, y, 0, 0.014, 0.027, 0.018, 8, 6, skin, 0); gb.ellip(r * 0.98, y, 0, 0.014, 0.027, 0.018, 8, 6, skin, 0);   // 귀(둥글게)
     if (kid) {                                                                                   // 볼 홍조는 어린이만 — 어른에게는 어색하다
       var ch = 0.030;
       gb.box(-r * 0.52, y - 0.030, r * 0.94, ch, ch * 0.72, 0.008, C.CHEEK, {}); gb.box(r * 0.52, y - 0.030, r * 0.94, ch, ch * 0.72, 0.008, C.CHEEK, {});
     }
     gb.sphere(0, y + 0.045, -r * 0.22, r * 0.99, 16, 8, hair, 0.80);            // 뒷머리(얼굴 앞으로 나오지 않게 뒤로 물린다)
-    gb.box(0, y + 0.075, -r * 0.58, r * 1.82, r * 0.86, r * 0.86, hair, {});     // 뒤통수
+    gb.ellip(0, y + 0.06, -r * 0.50, r * 0.97, r * 0.56, r * 0.58, 14, 8, hair, 0);     // 뒤통수(타원체 — 상자였다)
     // 머리 실루엣 네 갈래: 0 짧은머리 · 1 단발 · 2 가르마 · 3 묶은머리
     var st = style === undefined ? 0 : (style | 0) % 4;
-    gb.box(0, y + r * 0.66, r * 0.26, r * 1.55, r * 0.34, r * 0.86, hair, {});   // 앞머리(이마 위 — 눈보다 위에만)
+    gb.ellip(0, y + r * 0.64, r * 0.24, r * 0.80, r * 0.22, r * 0.50, 14, 8, hair, 0.16);   // 앞머리(이마 위 — 눈보다 위에만)
     if (st === 1) {                                                             // 단발: 귀 옆으로 내려온다
-      gb.box(-r * 0.92, y - r * 0.22, -r * 0.10, r * 0.30, r * 1.10, r * 1.30, hair, {});
-      gb.box(r * 0.92, y - r * 0.22, -r * 0.10, r * 0.30, r * 1.10, r * 1.30, hair, {});
+      gb.ellip(-r * 0.90, y - r * 0.22, -r * 0.10, r * 0.19, r * 0.60, r * 0.70, 10, 8, hair, 0);
+      gb.ellip(r * 0.90, y - r * 0.22, -r * 0.10, r * 0.19, r * 0.60, r * 0.70, 10, 8, hair, 0);
     } else if (st === 2) {                                                      // 가르마: 한쪽만 이마를 덮는다
-      gb.box(-r * 0.42, y + r * 0.62, r * 0.42, r * 0.80, r * 0.30, r * 0.50, hair, {});
+      gb.ellip(-r * 0.42, y + r * 0.60, r * 0.40, r * 0.44, r * 0.18, r * 0.32, 10, 6, hair, 0.2);
     } else if (st === 3) {                                                      // 묶은머리: 뒤로 하나
       gb.sphere(0, y + r * 0.10, -r * 1.05, r * 0.46, 12, 8, hair, 1.0);
-      gb.box(0, y - r * 0.35, -r * 1.05, r * 0.40, r * 0.80, r * 0.40, hair, {});
+      gb.ellip(0, y - r * 0.35, -r * 1.05, r * 0.21, r * 0.44, r * 0.21, 10, 7, hair, 0);
     }
     // 👀 눈·입(행인 전용) — 전체 리그와 **같은 자리·같은 모양**이라 같은 사람으로 보인다.
     //  눈은 머리 표면 **밖으로** 내밀어야 보인다(v0.9.35 교훈 — 구 안쪽에 박으면 얼굴이 없어 보인다).
     if (staticFace) {
       var ek = kid ? 1.35 : 1, ez = r * 1.05, ey = y + (kid ? 0.012 : 0.02);
       [-0.042 * (kid ? 1.18 : 1), 0.042 * (kid ? 1.18 : 1)].forEach(function (ex) {
-        gb.box(ex, ey + 0.011 * ek, ez, 0.017 * ek, 0.007 * ek, 0.011, C.EYE, {});
-        gb.box(ex, ey, ez, 0.025 * ek, 0.017 * ek, 0.012, C.EYE, {});
-        gb.box(ex, ey - 0.011 * ek, ez, 0.017 * ek, 0.007 * ek, 0.011, C.EYE, {});
-        gb.box(ex + 0.006 * ek, ey + 0.007 * ek, ez + 0.009, 0.006 * ek, 0.006 * ek, 0.004, C.WHITE, {});   // 하이라이트 한 점
+        gb.ellip(ex, ey, ez, 0.0135 * ek, 0.0105 * ek, 0.008, 10, 6, C.EYE, 0);
+        gb.ellip(ex + 0.006 * ek, ey + 0.006 * ek, ez + 0.005, 0.0042 * ek, 0.0042 * ek, 0.004, 6, 4, C.WHITE, 0);   // 하이라이트 한 점
       });
       // **입은 선 하나** — 입술·입안을 따로 그리면 얼굴이 복잡해진다(v0.9.35 규격 그대로)
       gb.box(0, y - (kid ? 0.055 : 0.05), r * 1.03, kid ? 0.044 : 0.038, kid ? 0.009 : 0.007, 0.010, C.LIP, {});
@@ -80,20 +99,17 @@ TG.Character = (function () {
     var g = new THREE.Group(), R = { group: g, kind: kind, kid: kid, joints: {}, parts: {}, t: 0, ph: 0, lookNow: 0, glance: 0, glanceT: 2 + Math.random() * 3, gestureAmt: 0, handAmt: 0 };
     // ---- 골반·몸통(한 메시) ----
     var HIP = 0.92, tb = new TG.GeoBuilder();
-    tb.box(0, HIP + 0.08, 0, 0.34, 0.17, 0.22, pants, {});
-    tb.box(0, HIP + 0.26, 0, 0.34, 0.20, 0.22, shirt, {});
-    tb.box(0, HIP + 0.48, 0, 0.40, 0.26, 0.245, shirt, {});
-    tb.box(0, HIP + 0.60, 0, 0.44, 0.06, 0.24, shirt, {});   // 어깨선
+    torsoLoft(tb, HIP, shirt, pants, false);
     if (officer) {
-      tb.box(0, HIP + 0.40, 0, 0.43, 0.38, 0.29, C.VEST, {}); tb.box(0, HIP + 0.50, 0, 0.44, 0.05, 0.30, C.SILVER, {}); tb.box(0, HIP + 0.30, 0, 0.44, 0.05, 0.30, C.SILVER, {});
-      tb.box(0, HIP + 0.02, 0, 0.36, 0.06, 0.24, C.BLACK, {}); tb.box(0, HIP + 0.02, 0.125, 0.05, 0.05, 0.015, C.GOLD, {});   // 벨트·버클
-      tb.box(0, HIP + 0.615, 0, 0.30, 0.035, 0.235, C.EPAU, {});                                                                  // 남색 옷깃
-      for (var ep = -1; ep <= 1; ep += 2) { tb.box(ep * 0.175, HIP + 0.625, 0, 0.10, 0.028, 0.13, C.EPAU, {}); tb.box(ep * 0.175, HIP + 0.641, 0.03, 0.05, 0.012, 0.02, C.GOLD, {}); }   // 견장(계급장)
-      tb.box(-0.13, HIP + 0.46, 0.15, 0.05, 0.10, 0.03, C.BLACK, {});   // 무전기(가슴 왼쪽, 착용자 기준 오른쪽)
+      bandLoft(tb, HIP, 0.16, 0.58, 0.012, C.VEST, 7); bandLoft(tb, HIP, 0.475, 0.525, 0.018, C.SILVER, 2); bandLoft(tb, HIP, 0.28, 0.33, 0.018, C.SILVER, 2);
+      bandLoft(tb, HIP, -0.005, 0.06, 0.012, C.BLACK, 2); tb.box(0, HIP + 0.02, 0.125, 0.05, 0.05, 0.015, C.GOLD, {});   // 벨트·버클
+      bandLoft(tb, HIP, 0.595, 0.640, 0.006, C.EPAU, 2);                                                                  // 남색 옷깃
+      for (var ep = -1; ep <= 1; ep += 2) { tb.ellip(ep * 0.175, HIP + 0.615, 0, 0.060, 0.016, 0.070, 10, 5, C.EPAU, 0); tb.box(ep * 0.175, HIP + 0.633, 0.03, 0.05, 0.010, 0.02, C.GOLD, {}); }   // 견장(계급장)
+      tb.ellip(-0.13, HIP + 0.46, 0.145, 0.026, 0.052, 0.020, 8, 6, C.BLACK, 0);   // 무전기(가슴 왼쪽, 착용자 기준 오른쪽)
       tb.box(0.12, HIP + 0.52, 0.152, 0.06, 0.02, 0.005, C.GOLD, {});   // 명찰
     }
-    if (kid) { tb.box(0, HIP + 0.36, -0.20, 0.30, 0.36, 0.14, C.KID_BAG, {}); tb.box(0, HIP + 0.36, -0.275, 0.24, 0.24, 0.02, 0xffd23f, {}); for (var s = -1; s <= 1; s += 2) tb.box(s * 0.10, HIP + 0.50, -0.08, 0.04, 0.24, 0.05, C.KID_BAG, {}); }   // 책가방·멜빵
-    if (civ && opts.bag) tb.box(0.24, HIP + 0.20, 0, 0.09, 0.30, 0.22, 0x6d4f3a, {});
+    if (kid) { tb.ellip(0, HIP + 0.36, -0.20, 0.155, 0.19, 0.085, 14, 9, C.KID_BAG, 0); tb.ellip(0, HIP + 0.36, -0.275, 0.115, 0.125, 0.014, 12, 7, 0xffd23f, 0); for (var s = -1; s <= 1; s += 2) tb.tube([s * 0.10, HIP + 0.60, 0.0], [s * 0.115, HIP + 0.30, -0.12], 0.024, 0.024, 6, C.KID_BAG); }   // 책가방·멜빵
+    if (civ && opts.bag) tb.ellip(0.24, HIP + 0.20, 0, 0.050, 0.155, 0.115, 10, 8, 0x6d4f3a, 0);
     var torso = mesh(tb); g.add(torso); R.parts.torso = torso;
     // 뒷면 「경찰 POLICE」 라벨(조끼)
     if (officer && TG.tex && TG.tex.label) {
@@ -113,13 +129,13 @@ TG.Character = (function () {
       hb.cylinder(0, HY + HR * 0.55, 0, HR * 1.13, HR * 1.06, 0.052, 16, C.GOLD, false);                       // 금색 밴드(실물)
       hb.cylinder(0, HY + HR * 0.55 - 0.004, 0, HR * 1.14, HR * 1.07, 0.012, 16, C.BLACK, false);                // 밴드 아래 검정 선
       hb.cylinder(0, HY + HR * 0.55 + 0.052, 0, HR * 1.06, HR * 1.14, 0.062, 16, C.WHITE, true);                 // 흰 덮개
-      hb.box(0, HY + HR * 0.55 + 0.002, HR * 1.06, HR * 1.95, 0.02, HR * 0.95, C.BLACK, {});                     // 검정 챙
+      hb.ellip(0, HY + HR * 0.55 + 0.004, HR * 1.04, HR * 0.98, 0.011, HR * 0.60, 14, 6, C.BLACK, -0.12);          // 검정 챙(둥글게)
       hb.box(0, HY + HR * 0.55 + 0.026, HR * 1.10, 0.062, 0.042, 0.012, C.GOLD, {});                             // 참수리 표장(금색)
       hb.box(0, HY + HR * 0.55 + 0.048, HR * 1.10, 0.030, 0.020, 0.012, C.GOLD, {});
     } else if (kid) {   // 노란 안전 모자 + 모자 아래로 보이는 머리카락
       hb.sphere(0, HY + HR * 0.30, -HR * 0.06, HR * 1.02, 14, 8, hair, 0.62);
       hb.cylinder(0, HY + HR * 0.45, 0, HR * 1.12, HR * 1.03, 0.09, 16, C.KID_CAP, true);
-      hb.box(0, HY + HR * 0.45 + 0.005, HR * 1.0, HR * 1.6, 0.018, HR * 0.8, C.KID_CAP, {});
+      hb.ellip(0, HY + HR * 0.45 + 0.005, HR * 1.0, HR * 0.82, 0.011, HR * 0.52, 14, 6, C.KID_CAP, -0.1);
     } else if (opts.helmet) {   // 이륜차·자전거·킥보드 탑승자 헬멧: 둥근 껍데기 + 바이저 + 턱끈
       hb.sphere(0, HY + 0.02, 0, HR * 1.16, 16, 10, opts.helmet === true ? 0xf2f2f2 : opts.helmet, 0.92);
       hb.box(0, HY + 0.01, HR * 1.02, HR * 1.5, HR * 0.7, 0.02, 0x121418, {});
@@ -131,10 +147,8 @@ TG.Character = (function () {
     // 짙은 타원 하나에 작은 하이라이트만 둔다(미니 캐릭터 방식). 대신 조금 크게 그려 멀리서도 읽힌다.
     var ek = kid ? 1.72 : 1.05, eg = new TG.GeoBuilder();                                                        // 어린이 눈은 크고 동그랗게
     // 상자 하나면 눈이 네모로 보인다 — 좁게·넓게·좁게 세 겹으로 쌓아 **둥글게** 만든다(면 수는 그대로 적다).
-    eg.box(0, 0.011 * ek, 0.004, 0.017 * ek, 0.007 * ek, 0.011, C.EYE, {});
-    eg.box(0, 0, 0.004, 0.025 * ek, 0.017 * ek, 0.012, C.EYE, {});
-    eg.box(0, -0.011 * ek, 0.004, 0.017 * ek, 0.007 * ek, 0.011, C.EYE, {});
-    eg.box(0.006 * ek, 0.007 * ek, 0.013, 0.006 * ek, 0.006 * ek, 0.004, C.WHITE, {});                           // 하이라이트 한 점
+    eg.ellip(0, 0, 0.004, 0.0135 * ek, 0.0105 * ek, 0.008, 10, 6, C.EYE, 0);
+    eg.ellip(0.006 * ek, 0.006 * ek, 0.009, 0.0042 * ek, 0.0042 * ek, 0.004, 6, 4, C.WHITE, 0);   // 하이라이트 한 점
     var eyeGeo = eg.build(), eyes = [];
     // 눈은 머리 표면 **밖으로** 내밀어야 보인다(전에는 HR·0.9 로 구 안쪽에 박혀 얼굴이 없어 보였다)
     [-0.042 * (kid ? 1.18 : 1), 0.042 * (kid ? 1.18 : 1)].forEach(function (ex) { var e = new THREE.Mesh(eyeGeo, mat); e.position.set(ex, HY + (kid ? 0.012 : 0.02), HR * 1.05); neck.add(e); eyes.push(e); });
@@ -151,7 +165,7 @@ TG.Character = (function () {
       var up = mesh(seg(0.056, 0.05, UA, shirt, kid)); sh.add(up);
       var el = new THREE.Object3D(); el.position.set(0, -UA, 0); sh.add(el);
       var fo = mesh(seg(0.05, 0.043, FA, officer ? shirt : (kid ? skin : shirt), kid)); el.add(fo);
-      var hb2 = new TG.GeoBuilder(); hb2.box(0, -FA - 0.05, 0, 0.07, 0.09, 0.045, glove, {}); if (officer) hb2.box(0, -FA + 0.01, 0, 0.09, 0.05, 0.065, C.WHITE, {});   // 장갑·소매
+      var hb2 = new TG.GeoBuilder(); hb2.ellip(0, -FA - 0.05, 0.004, 0.037, 0.054, 0.027, 10, 7, glove, 0); hb2.ellip(0.026, -FA - 0.045, 0.026, 0.012, 0.030, 0.012, 6, 5, glove, 0); if (officer) hb2.cylinder(0, -FA - 0.018, 0, 0.049, 0.052, 0.058, 12, C.WHITE, false);   // 장갑·소매
       el.add(mesh(hb2));
       return { sh: sh, el: el };
     }
@@ -173,7 +187,7 @@ TG.Character = (function () {
       hp.add(mesh(seg(0.085, 0.072, TH, pants, kid)));
       var kn = new THREE.Object3D(); kn.position.set(0, -TH, 0); hp.add(kn);
       var lo = new TG.GeoBuilder(); lo.cylinder(0, -SH, 0, 0.062, 0.07, SH, kid ? 16 : 10, pants, false); lo.sphere(0, 0, 0, 0.072, kid ? 12 : 8, kid ? 9 : 6, pants);
-      lo.box(0, -SH - 0.035, 0.03, 0.11, 0.07, 0.27, shoe, {}); lo.box(0, -SH - 0.06, 0.05, 0.112, 0.02, 0.275, kid ? 0xdddddd : 0x111111, {});
+      lo.ellip(0, -SH - 0.032, 0.05, 0.056, 0.040, 0.140, 12, 8, shoe, 0.06); lo.ellip(0, -SH - 0.058, 0.05, 0.058, 0.013, 0.145, 12, 6, kid ? 0xdddddd : 0x111111, 0);
       kn.add(mesh(lo));
       return { hp: hp, kn: kn };
     }
@@ -268,16 +282,15 @@ TG.Character = (function () {
     if (!geo) {
       var skin = opts.skin || C.SKIN, hair = opts.hair || C.HAIR, shirt = opts.shirt || 0x3b6fd1, pants = opts.pants || 0x2b3140, HIP = 0.92;
       var tb = new TG.GeoBuilder();
-      tb.box(0, HIP + 0.08, 0, 0.34, 0.17, 0.22, pants, {}); tb.box(0, HIP + 0.26, 0, 0.34, 0.20, 0.22, shirt, {}); tb.box(0, HIP + 0.48, 0, 0.40, 0.26, 0.245, shirt, {}); tb.box(0, HIP + 0.60, 0, 0.44, 0.06, 0.24, shirt, {});
-      if (opts.female) tb.box(0, HIP + 0.02, 0, 0.36, 0.14, 0.24, pants, {});   // 치마
-      if (opts.bag) tb.box(0.24, HIP + 0.20, 0, 0.09, 0.30, 0.22, 0x6d4f3a, {});
-      tb.cylinder(0, HIP + 0.63, 0, 0.055, 0.06, 0.07, 8, skin, false);
+      torsoLoft(tb, HIP, shirt, pants, !!opts.female);
+      if (opts.bag) tb.ellip(0.24, HIP + 0.20, 0, 0.050, 0.155, 0.115, 10, 8, 0x6d4f3a, 0);
+      tb.cylinder(0, HIP + 0.63, 0, 0.055, 0.06, 0.07, 10, skin, false);
       var HR = 0.12, HY = HIP + 0.63 + 0.07 + HR;
       face(tb, HY, HR, skin, hair, false, opts && opts.hairStyle !== undefined ? opts.hairStyle : 0, true);
-      if (opts.female) tb.box(0, HY - 0.02, -HR * 0.8, HR * 1.7, HR * 1.6, HR * 0.8, hair, {});   // 긴 머리
-      if (opts.hat) { tb.cylinder(0, HY + HR * 0.5, 0, HR * 1.08, HR * 0.98, 0.08, 14, opts.hat, true); tb.box(0, HY + HR * 0.5, HR * 1.0, HR * 1.6, 0.015, HR * 0.8, opts.hat, {}); }
-      var ag = new TG.GeoBuilder(); ag.cylinder(0, -0.28, 0, 0.05, 0.056, 0.28, 8, shirt, false); ag.sphere(0, 0, 0, 0.057, 8, 6, shirt); ag.cylinder(0, -0.54, 0, 0.043, 0.05, 0.26, 8, skin, false); ag.box(0, -0.59, 0.02, 0.07, 0.09, 0.045, skin, {});
-      var lg = new TG.GeoBuilder(); lg.cylinder(0, -0.44, 0, 0.072, 0.085, 0.44, 8, pants, false); lg.sphere(0, 0, 0, 0.086, 8, 6, pants); lg.cylinder(0, -0.86, 0, 0.062, 0.07, 0.42, 8, pants, false); lg.box(0, -0.895, 0.03, 0.11, 0.07, 0.27, opts.shoe || 0x2a2a2a, {});
+      if (opts.female) tb.ellip(0, HY - 0.03, -HR * 0.72, HR * 0.92, HR * 0.90, HR * 0.52, 14, 9, hair, 0);   // 긴 머리(타원체)
+      if (opts.hat) { tb.cylinder(0, HY + HR * 0.5, 0, HR * 1.08, HR * 0.98, 0.08, 14, opts.hat, true); tb.ellip(0, HY + HR * 0.5, HR * 1.0, HR * 0.82, 0.010, HR * 0.50, 12, 6, opts.hat, -0.1); }
+      var ag = new TG.GeoBuilder(); ag.cylinder(0, -0.28, 0, 0.05, 0.056, 0.28, 12, shirt, false); ag.sphere(0, 0, 0, 0.057, 10, 7, shirt); ag.cylinder(0, -0.54, 0, 0.043, 0.05, 0.26, 12, skin, false); ag.sphere(0, -0.54, 0, 0.046, 10, 7, skin); ag.ellip(0, -0.595, 0.012, 0.037, 0.054, 0.027, 10, 7, skin, 0);
+      var lg = new TG.GeoBuilder(); lg.cylinder(0, -0.44, 0, 0.072, 0.085, 0.44, 12, pants, false); lg.sphere(0, 0, 0, 0.086, 10, 7, pants); lg.cylinder(0, -0.86, 0, 0.062, 0.07, 0.42, 12, pants, false); lg.sphere(0, -0.44, 0, 0.074, 10, 7, pants); lg.ellip(0, -0.89, 0.05, 0.056, 0.040, 0.140, 12, 8, opts.shoe || 0x2a2a2a, 0.06); lg.ellip(0, -0.915, 0.05, 0.058, 0.013, 0.145, 12, 6, 0x15171a, 0);
       geo = liteCache[key] = { torso: tb.build(), arm: ag.build(), leg: lg.build() };
     }
     var g = new THREE.Group(), torso = new THREE.Mesh(geo.torso, mat); torso.castShadow = true; g.add(torso);

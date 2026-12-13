@@ -319,10 +319,11 @@ TG.Humans = (function () {
     var M = R.glb.M, tb = M.torso, w = tb.max.x - tb.min.x, h = tb.max.y - tb.min.y, d = tb.max.z - tb.min.z;
     var cx = (tb.min.x + tb.max.x) / 2, cy = (tb.min.y + tb.max.y) / 2, cz = (tb.min.z + tb.max.z) / 2;
     var g = new THREE.Group();
-    var body = new THREE.Mesh(new THREE.BoxGeometry(w * 1.34, h * 0.92, d * 1.34), new THREE.MeshLambertMaterial({ color: 0xffd93d }));
-    body.position.set(cx, cy - h * 0.04, cz); g.add(body);
+    var cylG = new THREE.CylinderGeometry(0.5, 0.5, 1, 20, 1, false);   // (v0.10.185) 상자 → 둥근 조끼
+    var body = new THREE.Mesh(cylG, new THREE.MeshLambertMaterial({ color: 0xffd93d }));
+    body.scale.set(w * 1.34, h * 0.92, d * 1.34); body.position.set(cx, cy - h * 0.04, cz); g.add(body);
     var bandM = new THREE.MeshBasicMaterial({ color: 0xf2f6ff });
-    for (var b = 0; b < 2; b++) { var band = new THREE.Mesh(new THREE.BoxGeometry(w * 1.36, h * 0.10, d * 1.36), bandM); band.position.set(cx, cy - h * 0.22 + b * h * 0.28, cz); g.add(band); }
+    for (var b = 0; b < 2; b++) { var band = new THREE.Mesh(cylG, bandM); band.scale.set(w * 1.37, h * 0.10, d * 1.37); band.position.set(cx, cy - h * 0.22 + b * h * 0.28, cz); g.add(band); }
     pin(R.glb.bones.Chest, g, M.chestBone);
     return { group: g, body: body };
   }

@@ -77,61 +77,6 @@ TG.GeoBuilder.prototype.tri = function (a, b, c, nrm, color) {
   this.n += 3;
 };
 
-// (v0.10.185) 곡면 부품 — 오토바이·자전거·킥보드가 상자로만 만들어져 깍두기로 보이던 것(소유자 「너무 네모로만 표현」).
-// 타원체: 중심 (cx,cy,cz) · 반지름 (rx,ry,rz) · pitch(+ 면 앞(+z)이 올라간다). 법선을 타원체 식으로 줘서 매끈하게 음영이 진다.
-TG.GeoBuilder.prototype.ellip = function (cx, cy, cz, rx, ry, rz, seg, rings, color, pitch) {
-  var col = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255], base = this.n, cp = Math.cos(pitch || 0), sp = Math.sin(pitch || 0);
-  for (var j = 0; j <= rings; j++) {
-    var th = j / rings * Math.PI, st = Math.sin(th), ct = Math.cos(th);
-    for (var i = 0; i <= seg; i++) {
-      var ph = i / seg * Math.PI * 2, ux = Math.cos(ph) * st, uy = ct, uz = Math.sin(ph) * st;
-      var px = ux * rx, py = uy * ry, pz = uz * rz, nx = ux / rx, ny = uy / ry, nz = uz / rz, nl = Math.hypot(nx, ny, nz) || 1; nx /= nl; ny /= nl; nz /= nl;
-      this.pos.push(cx + px, cy + py * cp + pz * sp, cz - py * sp + pz * cp); this.nor.push(nx, ny * cp + nz * sp, -ny * sp + nz * cp); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
-    }
-  }
-  for (var j2 = 0; j2 < rings; j2++) for (var i2 = 0; i2 < seg; i2++) { var a = base + j2 * (seg + 1) + i2, b = a + seg + 1; this.idx.push(a, a + 1, b, a + 1, b + 1, b); }
-  this.n += (rings + 1) * (seg + 1);
-};
-// 관: 두 점 a → b 사이 원기둥(반지름 r0 → r1), 끝은 막는다. 프레임·포크·핸들·배기관·바퀴살.
-TG.GeoBuilder.prototype.tube = function (a, b, r0, r1, seg, color) {
-  var col = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255];
-  var dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz) || 1e-6; dx /= L; dy /= L; dz /= L;
-  var ux, uy, uz; if (Math.abs(dy) < 0.9) { ux = -dz; uy = 0; uz = dx; } else { ux = 0; uy = dz; uz = -dy; }
-  var ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
-  var vx = dy * uz - dz * uy, vy = dz * ux - dx * uz, vz = dx * uy - dy * ux, base = this.n, i;
-  for (i = 0; i <= seg; i++) {
-    var ph = i / seg * Math.PI * 2, c = Math.cos(ph), sn = Math.sin(ph), nx = ux * c + vx * sn, ny = uy * c + vy * sn, nz = uz * c + vz * sn;
-    this.pos.push(a[0] + nx * r0, a[1] + ny * r0, a[2] + nz * r0); this.nor.push(nx, ny, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
-    this.pos.push(b[0] + nx * r1, b[1] + ny * r1, b[2] + nz * r1); this.nor.push(nx, ny, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
-  }
-  for (i = 0; i < seg; i++) { var k = base + i * 2; this.idx.push(k, k + 1, k + 3, k, k + 3, k + 2); }
-  this.n += (seg + 1) * 2;
-  for (var e = 0; e < 2; e++) {   // 마개
-    var P = e ? b : a, R = e ? r1 : r0, sg = e ? 1 : -1, cb = this.n;
-    this.pos.push(P[0], P[1], P[2]); this.nor.push(dx * sg, dy * sg, dz * sg); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
-    for (i = 0; i <= seg; i++) { var p2 = i / seg * Math.PI * 2, c2 = Math.cos(p2), s2 = Math.sin(p2); this.pos.push(P[0] + (ux * c2 + vx * s2) * R, P[1] + (uy * c2 + vy * s2) * R, P[2] + (uz * c2 + vz * s2) * R); this.nor.push(dx * sg, dy * sg, dz * sg); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); }
-    for (i = 0; i < seg; i++) { if (e) this.idx.push(cb, cb + 1 + i, cb + 2 + i); else this.idx.push(cb, cb + 2 + i, cb + 1 + i); }
-    this.n += seg + 2;
-  }
-};
-
-// 둥근 모서리 상자(단면 둥근 사각형을 z 로 늘인다): 화물 상자의 긴 모서리를 둥글게 — 칼 같은 직육면체로 보이던 것(v0.10.185)
-TG.GeoBuilder.prototype.rbox = function (cx, y0, y1, cz, w, d, rad, color) {
-  var col = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255], hw = w / 2, base = this.n, ring = [], i, k, CS = 4;
-  var cxs = [[hw - rad, y1 - rad, 0], [-hw + rad, y1 - rad, 1], [-hw + rad, y0 + rad, 2], [hw - rad, y0 + rad, 3]];   // 모서리 중심(오른쪽 위부터 반시계)
-  for (var c = 0; c < 4; c++) for (k = 0; k <= CS; k++) { var a = (c * CS + k) / (4 * CS) * Math.PI * 2, nx = Math.cos(a), ny = Math.sin(a); ring.push([cxs[c][0] + nx * rad, cxs[c][1] + ny * rad, nx, ny]); }
-  var z0 = cz - d / 2, z1 = cz + d / 2;
-  for (i = 0; i < ring.length; i++) { var r0 = ring[i]; this.pos.push(r0[0], r0[1], z0); this.nor.push(r0[2], r0[3], 0); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); this.pos.push(r0[0], r0[1], z1); this.nor.push(r0[2], r0[3], 0); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); }
-  for (i = 0; i < ring.length; i++) { var b = base + i * 2, b2 = base + ((i + 1) % ring.length) * 2; this.idx.push(b, b + 1, b2 + 1, b, b2 + 1, b2); }
-  this.n += ring.length * 2;
-  for (var e = 0; e < 2; e++) {   // 앞·뒤 면
-    var zz = e ? z1 : z0, nz = e ? 1 : -1, cb = this.n; this.pos.push(cx, (y0 + y1) / 2, zz); this.nor.push(0, 0, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
-    for (i = 0; i < ring.length; i++) { this.pos.push(ring[i][0], ring[i][1], zz); this.nor.push(0, 0, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); }
-    for (i = 0; i < ring.length; i++) { var nx2 = (i + 1) % ring.length; if (e) this.idx.push(cb, cb + 1 + i, cb + 1 + nx2); else this.idx.push(cb, cb + 1 + nx2, cb + 1 + i); }
-    this.n += ring.length + 1;
-  }
-};
-
 TG.vehmesh = (function () {
   var GLASS = 0x1b2530, DARK = 0x15171a, LOW = 0x22252a, LIGHT = 0xfff6d8, TAIL = 0xd41a1a, PLATE = 0xf4f4ec, RIM = 0xc0c4ca, CHROME = 0xd8dde3;
   var BLUE = 0x1a4fb0, YEL = 0xf3c418;
