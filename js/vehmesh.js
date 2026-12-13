@@ -177,7 +177,10 @@ TG.vehmesh = (function () {
     function A(x, y) { P.push([x, y]); }
     A(0, bottom); A(hw * 0.82, bottom); A(hw * 0.96, bottom + 0.09);
     A(hw, Math.min(belt - 0.52, top - 0.03)); A(hw, Math.min(belt - 0.30, top - 0.02)); A(hw, Math.min(belt - 0.27, top - 0.015)); A(hw * 0.995, Math.min(belt - 0.02, top - 0.01));
-    if (gh) { var g3 = Math.max(belt + 0.08, Math.min(glassTop, top - 0.07)), g4 = Math.max(g3 + 0.005, top - 0.06), g5 = Math.max(g4 + 0.004, top - 0.012); A(hw * 0.97, belt + 0.02); A(hw * 0.90 * rs, belt + 0.07); A(hw * 0.87 * rs, g3); A(hw * 0.83 * rs, g4); A(hw * 0.60 * rs, g5); A(0, Math.max(g5 + 0.002, top)); }
+    if (gh && (T.bus || T.van || T.amb)) {   // (v0.10.185) 버스·승합·구급: 지붕 모서리를 크게 둥글린다 — 평평한 슬래브로 보였다
+      var r1 = Math.max(belt + 0.12, top - 0.34), r2 = Math.max(r1 + 0.01, top - 0.15), r3 = Math.max(r2 + 0.01, top - 0.04);
+      A(hw * 0.97, belt + 0.02); A(hw * 0.95, belt + 0.07); A(hw * 0.93 * rs, r1); A(hw * 0.86 * rs, r2); A(hw * 0.62 * rs, r3); A(0, Math.max(r3 + 0.005, top));
+    } else if (gh) { var g3 = Math.max(belt + 0.08, Math.min(glassTop, top - 0.07)), g4 = Math.max(g3 + 0.005, top - 0.06), g5 = Math.max(g4 + 0.004, top - 0.012); A(hw * 0.97, belt + 0.02); A(hw * 0.90 * rs, belt + 0.07); A(hw * 0.87 * rs, g3); A(hw * 0.83 * rs, g4); A(hw * 0.60 * rs, g5); A(0, Math.max(g5 + 0.002, top)); }
     else { A(hw * 0.99, top - 0.045); A(hw * 0.97, top - 0.03); A(hw * 0.92, top - 0.02); A(hw * 0.80, top - 0.008); A(hw * 0.45, top + 0.010); A(0, top + 0.016); }
     // 🛞 휠하우스(v0.10.35) — 종전에는 차체 아랫단이 바퀴 위를 **일자로 덮어** 바퀴가 옆판에 붙인 스티커처럼 보였다.
     //  바퀴 자리에서 아랫단 점(바닥~옆판 아래, 0~5번)을 아치 곡선까지 들어 올린다. 덧붙이는 판이 아니라 **차체 자체가 파인다.**
