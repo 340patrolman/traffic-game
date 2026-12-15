@@ -2350,3 +2350,32 @@ body:not(.ingame) #autoPanel,body.showmode #autoPanel,body.replaying #autoPanel{
 .shpicks.autopicks{margin-top:8px}
 .shpick.autogo{border-color:rgba(120,185,255,.75);background:rgba(47,140,255,.14);text-align:left;font-family:inherit}
 
+
+/* v0.10.187 — 메뉴 단순화(소유자 「메뉴 선택도 너무 복잡해 · 뭘 누르려 해도 많아」). 지운 단추 없음 — 자리·크기·접기만 바꿨다.
+   첫 화면: 큰 단추 하나(출근하기) → 중간 셋(근무·보여주기·배우기) → 작은 셋(교실·지도·설정). 장 점 열두 개는 숨김(누르는 곳이 아니라 진행 표시였다). */
+.thub{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.thub-t{min-height:62px;padding:6px 4px 7px}
+.thub-t small{display:none}
+.thub-t[data-sec="duty"]{order:1}.thub-t[data-sec="show"]{order:2}.thub-t[data-sec="learn"]{order:3}
+.thub-t[data-sec="edu"]{order:4}.thub-t[data-sec="map"]{order:5}.thub-t[data-sec="set"]{order:6}
+.thub-t[data-sec="edu"],.thub-t[data-sec="map"],.thub-t[data-sec="set"]{min-height:40px;flex-direction:row;gap:5px;border-color:rgba(120,160,230,.25);background:rgba(255,255,255,.03)}
+.thub-t[data-sec="edu"] i,.thub-t[data-sec="map"] i,.thub-t[data-sec="set"] i{font-size:15px;margin:0}
+.thub-t[data-sec="edu"] b,.thub-t[data-sec="map"] b,.thub-t[data-sec="set"] b{font-size:12px;font-weight:800;opacity:.9}
+#title .chaptercard{margin:8px auto 0;padding:7px 11px}
+#title .chaptercard .cc-dots{display:none}
+#title .chaptercard span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#title .best{margin-top:8px;font-size:13px;font-weight:700;line-height:1.4;text-align:center}
+/* 근무 고르기: 튜토리얼 한 줄 + 큰 셋 + 접힌 둘 */
+.tsec .mgroup.cop .mpick.wide{grid-column:1/-1;min-height:44px}
+.tsec .mgroup.cop .mg-btns .mpick:nth-child(n+2){min-height:56px}
+.dmore{margin-top:8px;border:1px dashed rgba(120,160,230,.35);border-radius:12px;padding:0 8px}
+.dmore>summary{list-style:none;cursor:pointer;min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;font-weight:800;color:#cfe0ff;-webkit-tap-highlight-color:transparent}
+.dmore>summary::-webkit-details-marker{display:none}
+.dmore>summary small{font-size:11px;font-weight:700;opacity:.65}
+.dmore>summary::after{content:'▾';opacity:.7}
+.dmore[open]>summary::after{content:'▴'}
+.dmore[open]{padding-bottom:8px}
+.dmore .mg-btns{margin-top:2px}
+.dmore .shpicks{margin-top:2px}
+@media (max-height:520px) and (min-aspect-ratio:4/3){.thub-t[data-sec="edu"],.thub-t[data-sec="map"],.thub-t[data-sec="set"]{min-height:36px}}
+.thub-t[data-sec="edu"] b{white-space:nowrap;letter-spacing:-.4px;font-size:11.5px}

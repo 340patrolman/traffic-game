@@ -493,7 +493,17 @@
       }
     }
   }
-  function showTitle() { traffic.parkedCar = null; titleSeed(); document.body.classList.remove('ingame'); document.body.classList.remove('onfoot'); document.body.classList.remove('kidmode'); document.body.classList.remove('dutymode'); document.body.classList.remove('dutyopen'); G.state = 'title'; if (G.classLv) { G.classLv.hideChip(); G.classLv.paintMenu(); } if (G.campaign) G.campaign.paint(); if (G.paintCampPick) G.paintCampPick(); paintLocks(); hud.showTitle(TG.save.get('best', null), (G.praise ? '🎖 ' + G.praise.rank().name + ' · 진급 점수 ' + G.praise.points() + '점' + (G.praise.next() ? '(' + G.praise.next().name + ' ' + G.praise.next().pt + '점)' : '') + (G.career ? ' · ' : '') : '') + (G.career ? G.career.line() : '') + (G.daily ? '\n' + G.daily.line() : '') + (G.praise && G.praise.restPreview && G.praise.restPreview() > 0 ? '\n☕ 휴식 보너스 ' + G.praise.restPreview() + '점 — 다음 근무 경험치 1.5배' : '') + (G.jam && G.jam.line ? '\n' + G.jam.line() : '')); camInit = false; }
+  /* v0.10.187 — 첫 화면 한 줄(소유자 「메뉴 선택이 너무 복잡해 · 누르려 해도 많아」): 계급·임무·퍼즐 상태를 석 줄 문장에서 칩 한 줄로. 숫자는 그대로, 말만 줄였다.
+     근무 횟수·정답률(career.line)은 칸에서 빼고 「배우기·도감」의 근무 일지가 그대로 가진다(지운 기능 없음). */
+  function titleChips() {
+    var c = [];
+    try { if (G.praise) c.push('🎖 ' + G.praise.rank().name + ' ' + G.praise.points() + '점'); } catch (e) {}
+    try { if (G.daily) c.push('📅 임무 ' + G.daily.count() + '/3'); } catch (e) {}
+    try { if (G.jam && G.jam.line) c.push('🧩 퍼즐 ' + (G.jam.line().indexOf('★') >= 0 ? '완료' : '오늘 1판')); } catch (e) {}
+    try { if (G.praise && G.praise.restPreview && G.praise.restPreview() > 0) c.push('☕ 경험치 ×1.5'); } catch (e) {}
+    return c.join(' · ');
+  }
+  function showTitle() { traffic.parkedCar = null; titleSeed(); document.body.classList.remove('ingame'); document.body.classList.remove('onfoot'); document.body.classList.remove('kidmode'); document.body.classList.remove('dutymode'); document.body.classList.remove('dutyopen'); G.state = 'title'; if (G.classLv) { G.classLv.hideChip(); G.classLv.paintMenu(); } if (G.campaign) G.campaign.paint(); if (G.paintCampPick) G.paintCampPick(); paintLocks(); hud.showTitle(TG.save.get('best', null), titleChips()); camInit = false; }
   function introCamera(t) {
     // 0~5s: 순환고속도로 위를 낮게 난다 → 5~9s: 도시 위로 스윕 → 9~13s: 경광등 켠 순찰차 주위를 돈다
     var ring = terrain.ring, N = ring.N;
