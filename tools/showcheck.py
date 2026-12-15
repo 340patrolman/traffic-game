@@ -97,4 +97,30 @@ if nd:
     for m in miss:
         print('   %s %s | %s' % m)
     bad += len(miss)
+# 🏢 지구대 업무 구경(patrol) — 업무마다 steps[].text·warn·note 와 notice 가 T-Book 「지역경찰」 화면(page-police_gen) 원문 그대로인지.
+#   title·scene·이름표는 게임이 지은 말이라 대조하지 않는다. 장면 속 사람·물건은 그림(게임 설계).
+pt = json.load(open(os.path.join(here, '..', 'data', 'laws.json'), encoding='utf-8')).get('patrol')
+if pt:
+    i0 = tb.find('id="page-police_gen"')
+    j0 = tb.find('<div class="page', i0 + 50) if i0 >= 0 else -1
+    if i0 < 0 or j0 < 0:
+        print('patrol: T-Book 에서 지역경찰 화면(page-police_gen)을 못 찾았다 — 구조가 바뀌었는지 본다'); bad += 1
+    else:
+        pg = norm(html.unescape(re.sub(r'<[^>]+>', '', re.sub(r'<script[\s\S]*?</script>|<style[\s\S]*?</style>', ' ', tb[i0:j0]))))
+        total, miss = 0, []
+        lines = [('notice', 'notice', pt['notice'])]
+        for tk in pt['tasks']:
+            for st in tk['steps']:
+                for key in ('text', 'warn', 'note'):
+                    x = st.get(key)
+                    for t in (x if isinstance(x, list) else [x] if x else []):
+                        lines.append((tk['id'] + '/' + st['id'], key, t))
+        for who, key, t in lines:
+            total += 1
+            if norm(t) not in pg:
+                miss.append((who, key, t))
+        print('patrol: 문장 %d · 지역경찰 화면에 없는 것 %d' % (total, len(miss)))
+        for m in miss:
+            print('   %s %s | %s' % m)
+        bad += len(miss)
 sys.exit(1 if bad else 0)
