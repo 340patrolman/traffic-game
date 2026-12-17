@@ -911,9 +911,13 @@
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground); TGN.ground = ground;
     BOX = netD.box || 1e9;
     prep(netD, alD); buildClusters(); buildHash();
-    if (mkD && TGN.Marks) { TGN.Marks.load(mkD, TGN._h); TGN.Marks.prepare(); MK = true; }
+    if (mkD && TGN.Marks) {
+      TGN.Marks.load(mkD, TGN._h); TGN.Marks.prepare(); MK = true;
+      // 차로 맞춤은 포장·다리 바닥판을 만들기 전에 끝낸다(고가 바닥판 폭이 맞춘 차로를 따라가야 한다)
+      if (TGN.Marks.hasArea) { TGN.Marks.fitLanes(); if (!/[?&]nonudge=1/.test(location.search)) { if (TGN.Marks.nudgeLanes) TGN.Marks.nudgeLanes(); if (TGN.Marks.hugRoad) TGN.Marks.hugRoad(); } }
+    }
     buildRoads(); buildBuildings(bldD);
-    if (MK && TGN.Marks.hasArea) { TGN.Marks.surfaces(scene); TGN.Marks.fitLanes(); }
+    if (MK && TGN.Marks.hasArea) TGN.Marks.surfaces(scene);
     if (MK) { TGN.Marks.draw(scene); TGN.Marks.signals(scene); log('노면 표시(T-GIS) — ' + JSON.stringify(TGN.Marks.stats)); }
     player = carMesh('police', 0xf6f7f9); scene.add(player);
     placePlayer(); setupInput();

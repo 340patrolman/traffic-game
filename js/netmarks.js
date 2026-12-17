@@ -230,6 +230,102 @@
     M.stats.fitted = n;
   };
 
+  // ---- 차선에 맞추지 못한 길의 AI 차로 — 칠해진 선 위를 달리지 않게 옆으로 옮긴다(2026-12-13)
+  // 선 자료가 듬성해 위 alignLanes 의 「차로 수만큼 이어진 칸」 조건을 못 채운 큰 길(효령로·남부순환로·강남대로 등)에서
+  // 차로 중심이 칠해진 선 위에 걸쳐 차가 선을 타고 달리던 것(차로 중심의 약 9%)을 줄인다.
+  // 길을 따라 5~8m 마다 가로 단면(실제 선 자리 · 중앙선 y)을 읽고, 옮김(−4~+4m) × 차로 폭(2.8~3.75m) 가운데
+  // 「차로 중심이 선에 가까운 만큼 + 중앙선 넘음 + 도로 면 밖」 벌점이 가장 작은 것을 고른다. 현재 값보다 뚜렷이 나을 때만 바꾼다(설계값 안에서만).
+  // ---- 굽은 길(연결로 잎·좌우로 휜 길)에서 링크 중심선이 도로 면 밖으로 나가는 구간만 길 안쪽으로 당긴다(2026-12-13)
+  // 링크 선은 단순화돼 곡선 도로 면과 몇 m 어긋난다. 길을 따라 5~8m 마다 가로로 도로 면의 연속 구간을 읽고,
+  // 차로 묶음(바깥 차로 중심 ± 차 폭 여유)이 그 안에 들도록 필요한 만큼만 옮긴다 — 안 벗어난 구간은 그대로(옮김 0).
+  M.hugRoad = function () {
+    var n = 0;
+    H.LINKS.forEach(function (L) {
+      if (L.laneC || L.alley || L.len < 20 || !M.hasArea) return;
+      var k = L.lanes, w = L.laneW || H.LANE_W, s0 = L.shift || 0, hw = Math.max(0, (k - 1) / 2 * w) + 1.0, step = Math.max(4, L.len / 60), pts = [], miss = 0, need = 0;
+      for (var s = 0; s <= L.len + 0.01; s += step) {
+        var a = L.at(Math.min(s, L.len)), run = null, start = null;
+        for (var o = -18; o <= 18.5; o += 0.5) {
+          var on = o <= 18 && M.onRoad(a.x - a.tz * o, a.z + a.tx * o);
+          if (on && start === null) start = o;
+          if (!on && start !== null) {
+            var end = o - 0.5, d = (s0 >= start && s0 <= end) ? 0 : Math.min(Math.abs(start - s0), Math.abs(end - s0));
+            if (d <= 8 && (!run || d < run.d)) run = { lo: start, hi: end, d: d };
+            start = null;
+          }
+        }
+        var dr = 0;
+        if (!run) miss++;
+        else {
+          var mn = run.lo + hw, mx = run.hi - hw;
+          if (mn > mx) dr = (run.lo + run.hi) / 2 - s0;
+          else dr = Math.max(mn, Math.min(mx, s0)) - s0;
+          dr = Math.max(-6, Math.min(6, dr));
+          if (Math.abs(dr) > 0.4) need++;
+        }
+        pts.push({ s: Math.min(s, L.len), d: dr });
+      }
+      if (pts.length < 3 || miss > pts.length * 0.4 || need < 2) return;
+      // 이웃 값으로 부드럽게(±2칸 평균) — 옮김이 갑자기 튀면 차가 휘청인다
+      var sm = pts.map(function (q, i) { var t = 0, c = 0; for (var j = Math.max(0, i - 2); j <= Math.min(pts.length - 1, i + 2); j++) { t += pts[j].d; c++; } var f = Math.min(1, q.s / 10, (L.len - q.s) / 10); return { s: q.s, d: t / c * Math.max(0, f) }; });   // 이음매 10m 는 0 으로 가라앉힌다(옆 링크와 어긋나 튀지 않게)
+      L.laneC = []; for (var q = 0; q < k; q++) L.laneC.push((q - (k - 1) / 2) * w + s0);
+      L.drift = function (s) {
+        if (s <= sm[0].s) return sm[0].d; if (s >= sm[sm.length - 1].s) return sm[sm.length - 1].d;
+        var i = Math.min(sm.length - 2, Math.max(0, Math.floor(s / step))); while (i > 0 && sm[i].s > s) i--; while (i < sm.length - 2 && sm[i + 1].s < s) i++;
+        var p = sm[i], r = sm[i + 1]; return p.d + (r.d - p.d) * (s - p.s) / ((r.s - p.s) || 1);
+      };
+      if (L.elev) {   // 고가·다리는 바닥판이 옮긴 차로를 덮도록 넓힌다
+        var dmin = 0, dmax = 0; sm.forEach(function (q) { dmin = Math.min(dmin, q.d); dmax = Math.max(dmax, q.d); });
+        L.deckLo = Math.min(L.deckLo, L.laneC[0] + dmin - 2.2); L.deckHi = Math.max(L.deckHi, L.laneC[k - 1] + dmax + 2.2);
+      }
+      n++;
+    });
+    M.stats.hugged = n;
+  };
+  M.nudgeLanes = function () {
+    var n = 0, tried = 0;
+    H.LINKS.forEach(function (L) {
+      if (L.laneC || L.elev || L.alley || L.len < 25) return;
+      var k = L.lanes, w0 = L.laneW || H.LANE_W, s0 = L.shift || 0, st = [], withLines = 0, step = Math.max(5, L.len / 70);
+      for (var s = 4; s < L.len - 4; s += step) {
+        var p = L.at(s), cs = crossSection(p, false), prof = [];
+        if (cs.length) withLines++;
+        if (M.hasArea) for (var o = -14; o <= 14.01; o += 0.5) prof.push(M.onRoad(p.x - p.tz * o, p.z + p.tx * o) ? 0 : 1);
+        st.push({ cs: cs, prof: prof });
+      }
+      if (st.length < 3 || withLines < st.length * 0.4) return;           // 선 자료가 없는 길은 그대로
+      function cost(d, w) {
+        var tot = 0;
+        for (var i = 0; i < st.length; i++) {
+          var S = st[i];
+          for (var q = 0; q < k; q++) {
+            var c = (q - (k - 1) / 2) * w + d, best = 9;
+            for (var j = 0; j < S.cs.length; j++) {
+              var o = S.cs[j].o, dd = Math.abs(c - o); if (dd < best) best = dd;
+              if (S.cs[j].y && ((o > 0 && c > o) || (o < 0 && c < o))) tot += 3;       // 중앙선을 넘어간다
+            }
+            if (best < 1.3) tot += 1.3 - best;
+            if (S.prof.length) { var ix = Math.round((c + 14) * 2); if (ix < 0 || ix >= S.prof.length || S.prof[ix]) tot += 2; }
+          }
+        }
+        return tot / (st.length * k);
+      }
+      tried++;
+      var base = cost(s0, w0);
+      if (base < 0.1) return;
+      var best = { d: s0, w: w0, c: base + 0.0 }, ws = [w0, 2.8, 3.0, 3.25, 3.5, 3.75];
+      ws.forEach(function (w) {
+        for (var d = -4; d <= 4.001; d += 0.25) {
+          var c = cost(d, w) + 0.004 * Math.abs(d - s0) + 0.004 * Math.abs(w - w0);   // 비슷하면 지금 값에 가까운 쪽
+          if (c < best.c - 1e-6) best = { d: d, w: w, c: c };
+        }
+      });
+      if (best.c > base * 0.6) return;
+      L.shift = best.d; L.laneW = best.w; n++;
+    });
+    M.stats.nudged = n; M.stats.nudgeTried = tried;
+  };
+
   function nearMark(x, z, r) {
     var cx = Math.floor(x / MC), cz = Math.floor(z / MC);
     for (var ox = -1; ox <= 1; ox++) for (var oz = -1; oz <= 1; oz++) {
