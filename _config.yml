@@ -10,6 +10,7 @@ exclude:
   - CREDITS.md
   - ONTOLOGY.md
   - MAP2D.md
-  - HANDOFF_20261209_net.md
+  - "HANDOFF_*.md"
+  - AGENTS.md
   - tools
   - ref
