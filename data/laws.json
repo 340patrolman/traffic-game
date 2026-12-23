@@ -87,8 +87,8 @@
             "law" : "도로교통법 제50조 제1항 · 범칙금은 시행령 별표8 제56호",
             "name" : "운전자 본인 미착용",
             "situation" : "운전자가 스스로 좌석안전띠를 매지 않은 경우다.",
-            "tip" : "범칙금액은 별표8 표에서 자동으로 읽어내지 못했다 — **확인 중**으로 둔다. 지어내지 않는다.",
-            "verified" : false
+            "tip" : "범칙금 3만원(별표8 제56호). 벌점은 없다.",
+            "verified" : true
          },
          {
             "age" : "초등",
@@ -1823,9 +1823,9 @@
          },
          "name" : "개인형 이동장치 인명보호장구 미착용",
          "points" : {
-            "source" : "티북 v21.94 에 벌점 기재 없음(이륜차 안전모는 벌점 신설 추진 중)",
-            "value" : null,
-            "verified" : false
+            "source" : "벌점 없음 · T-Book v26.40 법령자료 「안전모」(원문 대조 2026.9.27)",
+            "value" : 0,
+            "verified" : true
          },
          "precedent" : "없음(티북 v21.94)",
          "short" : "PM 헬멧 미착용",
@@ -1836,16 +1836,12 @@
          "enabled" : true,
          "field" : "승차정원은 킥보드 1명·전동자전거 2명이다. 무면허·안전모·2인 등은 각각 통고처분으로 발부(합산)한다.",
          "fine" : {
-            "candidate" : {
-               "이륜" : 40000
-            },
-            "candidate_source" : "티북 v21.94(2인 이상 탑승 4만원 — 다만 「범칙금액은 별표8 미대조」 표시)",
-            "source" : "별표8 미대조 — 원문 대조 필요",
-            "verified" : false,
+            "source" : "도로교통법 시행령 별표8 제3의4호(개인형 이동장치 승차정원 초과 4만원) · T-Book v26.40 법령자료 「안전모」(별표8 3의4호 · 원문 대조 2026.9.27)",
+            "verified" : true,
             "보행자" : null,
             "승용" : null,
             "승합" : null,
-            "이륜" : null,
+            "이륜" : 40000,
             "자전거" : null
          },
          "id" : "pmTwo",
@@ -1857,14 +1853,14 @@
          },
          "name" : "개인형 이동장치 2인 이상 탑승",
          "points" : {
-            "source" : "티북 v21.94 에 벌점 기재 없음",
-            "value" : null,
-            "verified" : false
+            "source" : "벌점 없음 · T-Book v26.40 법령자료 「안전모」(원문 대조 2026.9.27)",
+            "value" : 0,
+            "verified" : true
          },
          "precedent" : "없음(티북 v21.94)",
          "short" : "PM 2인 탑승",
          "teach" : "정원을 넘겨 태우면 균형을 잃는다. 한 대에 한 사람.",
-         "verified" : false
+         "verified" : true
       },
       {
          "enabled" : true,
