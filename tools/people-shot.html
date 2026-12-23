@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><style>body{margin:0;background:#fff}</style><canvas id=c></canvas><script src="/lib/three.min.js"></script><script src="/tools/people-lib.js"></script><script>
+var ST,CA={},DA={};
+// 한 가지 일감: {k:종류, m:움직임, n:장수, w,h:칸 크기, a:도는 각(rad), p:[손에 쥐는 것], ch:칸 높이(m), cy:가운데 높이(m), nl:1=앞 이름표 끔}
+async function job(J){if(!ST){ST=stage(J.w,J.h)}ST.r.setSize(J.w*2,J.h*2);var D=DA[J.k]||(DA[J.k]=await fetch('/__x/pp/'+J.k+'.json').then(function(r){return r.json()}));
+ var m=person(D),R=new THREE.Group();R.add(m);ST.s.add(R);(J.p||[]).forEach(function(n){prop(m,n)});if(J.nl)m.traverse(function(o){if(o.name=='label:front'||o.name=='label:policef')o.visible=false});
+ var ch=J.ch||1.95,cy=J.cy==null?.9:J.cy,cam=new THREE.PerspectiveCamera(12,J.w/J.h,.1,60),Z=ch/2/Math.tan(6*Math.PI/180);cam.position.set(0,cy+(J.el==null?.55:J.el),Z);cam.lookAt(0,cy,0);R.rotation.y=J.a||0;
+ var o=document.createElement('canvas'),x;o.width=J.w*J.n;o.height=J.h;x=o.getContext('2d');x.imageSmoothingQuality='high';
+ for(var i=0;i<J.n;i++){pose(m,MO[J.m](i/J.n));R.updateMatrixWorld(true);if(J.gr!==0){var lo=1e9,b=m.userData.by,q=new THREE.Vector3();['LeftFoot','RightFoot'].forEach(function(f){b[f].getWorldPosition(q);lo=Math.min(lo,q.y)});var f0=D.bones.filter(function(b){return b[0]=='LeftFoot'})[0][2][1];if(J.m!='cheer')m.position.y+=f0-lo}upright(m);ST.r.render(ST.s,cam);x.drawImage(ST.r.domElement,i*J.w,0,J.w,J.h)}
+ ST.s.remove(R);m.traverse(function(o){if(o.geometry)o.geometry.dispose()});return o.toDataURL('image/png')}
+window.OK=1;
+</script>

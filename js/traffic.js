@@ -356,7 +356,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
         TG.Character.pose(rg, car.isPM ? 'stand' : 'ride');
         rg.group.position.set(0, rideY, rideZ - rr * 0.42); car.rideY = rideY; car.rideZ = rideZ;
         rg.group.scale.setScalar(car.isPM ? 0.95 : 1.0);
-        if (rr > 0) { rg.joints.shL.rotation.x = -0.2; rg.joints.shR.rotation.x = -0.2; }   // 뒷사람은 팔을 내린다(2인 탑승)
+        if (rr > 0) { rg.joints.shL.rotation.x = -0.2; rg.joints.shR.rotation.x = -0.2; if (rg.glb) TG.Humans.sync(rg); }   // 뒷사람은 팔을 내린다(2인 탑승)
         g.add(rg.group); car.riders.push(rg);
       }
     }
