@@ -40,7 +40,7 @@
   → `js/perf.js` 밀도 자동 조절 → `js/save.js` → `js/main.js` 루프·규칙·인트로·테스트 훅.
 * 좌표 관례: heading h → forward = (sin h, cos h), right = (−fz, fx). 방위 0..3 = 남(+z) 동(+x) 북(−z) 서(−x). 우회전 = (d+3)%4.
 * 링크 방향 A = 샘플 증가 방향. 링 A = 안쪽 차로(시계 방향), 접속부(램프)는 A 에만 붙는다(평면 교차 없음). 차로 오프셋은 진행 방향 우측 +.
-* 실존 자동차 브랜드·모델명은 쓰지 않는다(소유자 규칙). 순찰차는 「서울경찰 POLICE」「112」 라벨의 백색·청색 띠 도색.
+* 순찰차는 「서울경찰 POLICE」「112」 라벨의 백색·청색 띠 도색.
 * 검증은 `?test=1` 의 `TG.test.step(초)` 로 rAF 와 무관하게 결정적으로 돌린다(숨은 탭에서도 동작). README 의 훅 목록 참고.
 * 도로 폭은 도로마다 다르다(`city.halfV/halfH`, `lanesV/lanesH`; `AVENUE_V/H` 인덱스가 왕복 4차로). 정지선·횡단보도 거리는 `city.stopDist(node,d)`·`crossNear/crossFar`,
   차로 오프셋은 `city.laneOff(axis, idx, laneIdx)`, 갓길은 `city.shoulderOff`, 보도선은 `city.sideOff`. 상수를 직접 쓰지 말고 이 함수들을 쓴다.
