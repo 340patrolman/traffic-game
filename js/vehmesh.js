@@ -506,6 +506,8 @@ TG.vehmesh = (function () {
     if (cache[key]) return cache[key];
     var T = TYPES[type], gb = new TG.GeoBuilder();
     if (T.two) { twoWheeler(gb, T, color, opts); return (cache[key] = gb.build()); }
+    var nb = TG.CarBody && TG.CarBody.has(type);   // (v0.10.191) 승용·해치백·SUV·승합은 새 차체(js/carbody.js)
+    if (nb) { TG.CarBody.body(gb, type, color, { noGlass: !!(opts && opts.noGlass) }); if (!bodyOnly) TG.CarBody.wheels(gb, type); return (cache[key] = gb.build()); }
     body(gb, T, color, { noGlass: !!(opts && opts.noGlass) });
     if (!bodyOnly) wheels(gb, T);
     return (cache[key] = gb.build());
@@ -514,7 +516,7 @@ TG.vehmesh = (function () {
   function glass(type) {
     var key = 'gl:' + type;
     if (cache[key]) return cache[key];
-    var gb = new TG.GeoBuilder(); body(gb, TYPES[type], 0xffffff, { onlyGlass: true });
+    var gb = new TG.GeoBuilder(); if (TG.CarBody && TG.CarBody.has(type)) TG.CarBody.body(gb, type, 0xffffff, { onlyGlass: true }); else body(gb, TYPES[type], 0xffffff, { onlyGlass: true });
     return (cache[key] = gb.build());
   }
   // 운전자 상반신(운전석 = +x 쪽). pose: 'wheel' 두 손 핸들 · 'phone' 오른손에 휴대전화를 들고 고개를 숙인다

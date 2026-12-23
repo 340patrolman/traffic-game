@@ -312,14 +312,15 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     if (TG.tex.contactShadow) g.add(TG.tex.contactShadow(T.w * (twoW ? 1.6 : 1.42), T.l * 1.14, twoW ? 0.40 : 0.60));   // 🌑 차 밑 접촉 그림자 — 없으면 차가 떠 보인다
     if (!twoW && car.trait !== 'nolight') {   // 💡 전조등(앞) · 미등(뒤) — 밤에만 보인다
       for (var ls = -1; ls <= 1; ls += 2) {
-        var hl = new THREE.Mesh(lampGeo, headLampMat); hl.position.set(ls * T.w * 0.33, 0.66, T.l / 2 + 0.02); g.add(hl);
-        var hf = new THREE.Sprite(headFlareMat); hf.scale.set(1.3, 0.8, 1); hf.position.set(ls * T.w * 0.33, 0.66, T.l / 2 + 0.12); g.add(hf);
-        var tl = new THREE.Mesh(lampGeo, tailLampMat); tl.position.set(ls * T.w * 0.36, 0.78, -T.l / 2 - 0.02); tl.rotation.y = Math.PI; g.add(tl);
+        var LMP = TG.CarBody && TG.CarBody.has(type) ? TG.CarBody.lamps(type) : null;   // (v0.10.191) 새 차체는 앞뒤가 둥글어 등 자리를 곡면에서 받는다
+        var hl = new THREE.Mesh(lampGeo, headLampMat); if (LMP) hl.position.set(ls * LMP.head[0], LMP.head[1], LMP.head[2]); else hl.position.set(ls * T.w * 0.33, 0.66, T.l / 2 + 0.02); g.add(hl);
+        var hf = new THREE.Sprite(headFlareMat); hf.scale.set(1.3, 0.8, 1); hf.position.set(hl.position.x, hl.position.y, hl.position.z + 0.10); g.add(hf);
+        var tl = new THREE.Mesh(lampGeo, tailLampMat); if (LMP) tl.position.set(ls * LMP.tail[0], LMP.tail[1], LMP.tail[2]); else tl.position.set(ls * T.w * 0.36, 0.78, -T.l / 2 - 0.02); tl.rotation.y = Math.PI; g.add(tl);
       }
     }
     if (!twoW) {   // 제동등 둘(한 묶음 — 켜고 끄기는 visible 하나로)
       var bg = new THREE.Group();
-      for (var bs2 = -1; bs2 <= 1; bs2 += 2) { var bl = new THREE.Mesh(brakeGeo, brakeLampMat); bl.position.set(bs2 * T.w * 0.36, 0.80, -T.l / 2 - 0.03); bl.rotation.y = Math.PI; bg.add(bl); }
+      for (var bs2 = -1; bs2 <= 1; bs2 += 2) { var bl = new THREE.Mesh(brakeGeo, brakeLampMat); if (TG.CarBody && TG.CarBody.has(type)) { var BLP = TG.CarBody.lamps(type).tail; bl.position.set(bs2 * BLP[0], BLP[1], BLP[2] - 0.01); } else bl.position.set(bs2 * T.w * 0.36, 0.80, -T.l / 2 - 0.03); bl.rotation.y = Math.PI; bg.add(bl); }
       bg.visible = false; g.add(bg); car.brakeGroup = bg;
     }
     if (see) {
