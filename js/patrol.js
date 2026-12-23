@@ -110,7 +110,7 @@
   window.__snd = true;
 
   var ROLE = { off: '#2f6fe0', civ: '#8fa3bf', sus: '#b0563c', vic: '#e6b94a', kid: '#7fd1a0', med: '#f3f3f3' };
-  /* v0.10.192 막대 인형 → 소유자가 준 그림을 오린 사람(js/patrol-people.js). 그림을 못 읽으면 아래 옛 그림으로 그린다 */
+  /* v0.10.193 막대 인형 → 소유자가 준 그림을 오린 사람(js/patrol-people.js). 그림을 못 읽으면 아래 옛 그림으로 그린다 */
   var PP = window.TG_PATROL_PEOPLE || null, PIM = null; if (PP) { PIM = new Image(); PIM.src = PP.src; }
   var PCELL = { civ: [10, 11], sus: [12, 13], vic: [14, 15], kid: [16, 16], med: [10, 11] };
   function pcell(i, x, y, flip, k, crop) { var w = PP.w / 2 * k, h = PP.h / 2 * k, cr = crop || 1; c.save(); c.translate(x, y); if (flip) c.scale(-1, 1); c.imageSmoothingQuality = 'high'; c.drawImage(PIM, i * PP.w, 0, PP.w, PP.h * cr, -w / 2, -h + 1.5 * k, w, h * cr); c.restore(); }

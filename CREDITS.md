@@ -5,7 +5,7 @@ SEOUL PATROL 의 건물·차량·표지·소리는 전부 코드로 만든다. �
 
 ## 사람 모델
 
-* **v0.10.192 부터**: 화면의 사람은 이 저장소가 만든 것(`tools/people-bake.py` → `js/people-data.js`)과 소유자가 준 그림(`js/patrol-people.js`)이다. 아래 Kenney 자료는 `tools/showroom.html` 만 쓴다.
+* **v0.10.193 부터**: 화면의 사람은 이 저장소가 만든 것(`tools/people-bake.py` → `js/people-data.js`)과 소유자가 준 그림(`js/patrol-people.js`)이다. 아래 Kenney 자료는 `tools/showroom.html` 만 쓴다.
 
 * **Characters**: "Animated Characters" by **Kenney** (www.kenney.nl) — **CC0 1.0** (퍼블릭 도메인)
   * 받은 곳: pmndrs/market-assets (github.com/pmndrs/market-assets, commit `c9cfa02`) — `info.json` 의 `license: 1` = CC0
