@@ -77,3 +77,6 @@ SEOUL PATROL 의 건물·차량·표지·소리는 전부 코드로 만든다. �
 - 골목·건물: © OpenStreetMap contributors (ODbL)
 - 서초IC·반포IC 다리 위치: ITS 표준노드링크 도로 유형 + © OpenStreetMap contributors (ODbL) 다리 선. 다리 높이·경사는 게임 설계값
 - 실제 선이 없는 곳의 차선: 데이터 압축지도 `data/lane-approx`(ITS 표준노드링크 차로 수로 그은 근사)
+
+## 실제처럼 근무(real.html)
+- 건물 바닥 모양: © OpenStreetMap contributors (ODbL) — `js/real-data.js`(`tools/real-bake.py`). 층수가 없는 건물의 높이와 외벽·상가는 게임 설계값(그림)
