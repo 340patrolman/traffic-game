@@ -11,8 +11,8 @@ TG.RealDuty = function (L, ui) {
   function sm(k) { k = cl(k, 0, 1); return k * k * (3 - 2 * k); }
   var FR0 = flow.feed.Wr, I = this.input = { x: 0, y: 0, gas: 0, brk: 0, yaw: 0, pit: 0 };
   // ───── 막기 전 기록(같은 차 · 같은 신호) ─────
-  var ST0 = TG.RealSite.start, LOG = { n: 1, box: ST0.box, out: ST0.out }, NOW = { n: 0, box: 0, out: 0, held: 0 }, lastSig = '', out0 = 0;
-  function tally(into) { var s = flow.sig.N, go = s === 'green' && lastSig !== 'green'; lastSig = s; if (!go) return false; var o = flow.stat.out.N + flow.stat.out.S, stuck = 0; flow.cars.forEach(function (c) { if (c.w.arm === 'W' && c.w.turn === 's' && Math.abs(c.x) < 19.5 && c.v < 1.5) stuck++; }); if (out0 !== null) { into.n++; into.box += stuck; into.out += o - out0; } out0 = o; return true; }
+  var ST0 = TG.RealSite.start, LOG = { n: 1, box: ST0.box, out: ST0.out, west: ST0.west }, NOW = { n: 0, box: 0, out: 0, west: 0, held: 0 }, lastSig = '', out0 = 0, west0 = 0;
+  function tally(into) { var s = flow.sig.N, go = s === 'green' && lastSig !== 'green'; lastSig = s; if (!go) return false; var o = flow.stat.out.N + flow.stat.out.S, stuck = 0; flow.cars.forEach(function (c) { if (c.w.arm === 'W' && c.w.turn === 's' && Math.abs(c.x) < 19.5 && c.v < 1.5) stuck++; }); if (out0 !== null) { into.n++; into.box += stuck; into.out += o - out0; into.west += flow.stat.out.W - west0; } out0 = o; west0 = flow.stat.out.W; return true; }
   this.warm = function () { flow.load(ST0.cars, ST0.clock); for (var q = 0; q < 3; q += 1 / 15) flow.step(1 / 15); };
 
   // ───── 안내 표시(바닥 네모 · 화살표) ─────
@@ -42,7 +42,7 @@ TG.RealDuty = function (L, ui) {
 
   // ───── 처음부터 ─────
   this.reset = function () {
-    st = 'intro'; stT = 0; t = 0; done = C.map(function () { return false; }); placed = 0; carry = 0; act = null; hearts = 3; safe = true; NOW = { n: 0, box: 0, out: 0, held: 0 }; out0 = null; flow.hold = null; flow.closed = 0; flow.obstacles.length = 0; self.warm(); PP.cones.length = 0; pal.n = 0; o3.n = 0; self.top = self.fast = false;
+    st = 'intro'; stT = 0; t = 0; done = C.map(function () { return false; }); placed = 0; carry = 0; act = null; hearts = 3; safe = true; NOW = { n: 0, box: 0, out: 0, west: 0, held: 0 }; out0 = null; flow.hold = null; flow.closed = 0; flow.obstacles.length = 0; self.warm(); PP.cones.length = 0; pal.n = 0; o3.n = 0; self.top = self.fast = false;
     openLane(false); flow.cars.slice().forEach(function (c) { if (c.fx > 0.5 && c.z > 16.6 && c.x < -30) flow.remove(c); });
     var q = car1; q.x = -166; q.z = 18.2; q.h = HP; q.v = 9; q.spin = 0; q.steer = 0; q.hazard = false; q.ind = 0; q.bar_on = true; q = car2; q.x = -400; q.z = 18.2; q.h = HP; q.v = 0; q.st = 'away'; q.hazard = false; q.ind = 0;
     [me, pal, o3].forEach(function (p) { p.show(false); p.set('idle'); p.v = 0; p.crouch = 0; p.y = 0; }); pal.st = ''; o3.st = ''; bay.visible = false; ring.visible = false; I.yaw = 0; I.pit = 0; yaw = HP; self.result = null; ui.say(''); ui.mode('none');
@@ -106,7 +106,7 @@ TG.RealDuty = function (L, ui) {
   function nextSpot() { var b = -1, d = 1e9, i; for (i = 0; i < 14; i++) if (!done[i]) { var q = Math.hypot(C[i].x - me.x, C[i].z - me.z) + (i > 0 && i < 10 && !done[i - 1] ? 6 : 0); if (q < d) { d = q; b = i; } } return b; }
   function placing() {
     if (carry === 0 && placed < 14 && !(pal.n > 0)) { var dx = Math.hypot(me.x - (car1.x - 3.0), me.z - car1.z); ring.visible = true; ring.position.set(car1.x - 3.1, 0.05, 20.35); var near = Math.hypot(me.x - ring.position.x, me.z - ring.position.z) < 1.5; target = { x: ring.position.x, y: 0.6, z: ring.position.z }; ui.action(near ? '라바콘 꺼내기' : ''); ui.hint('트렁크에서 라바콘을 꺼내요'); return near ? 'take' : ''; }
-    var mine = done.slice(0, 14).filter(Boolean).length; if (mine >= 14) { ring.visible = true; ring.position.set(POST.x, 0.05, POST.z); target = { x: POST.x, y: 1, z: POST.z }; ui.hint('다 놓았어요. 노란 동그라미에 서요'); ui.action(''); if (Math.hypot(me.x - POST.x, me.z - POST.z) < 0.7) { st = 'signal'; stT = 0; NOW = { n: 0, box: 0, out: 0, held: 0 }; out0 = null; lastSig = flow.sig.N; me.v = 0; ring.visible = false; I.yaw = wrap(yaw + I.yaw - HP); yaw = HP; I.back = 1; ui.mode('signal'); ui.toast('이제 손으로 차를 세우고 보내요'); target = null; } return ''; }
+    var mine = done.slice(0, 14).filter(Boolean).length; if (mine >= 14) { ring.visible = true; ring.position.set(POST.x, 0.05, POST.z); target = { x: POST.x, y: 1, z: POST.z }; ui.hint('다 놓았어요. 노란 동그라미에 서요'); ui.action(''); if (Math.hypot(me.x - POST.x, me.z - POST.z) < 0.7) { st = 'signal'; stT = 0; NOW = { n: 0, box: 0, out: 0, west: 0, held: 0 }; out0 = null; lastSig = flow.sig.N; me.v = 0; ring.visible = false; I.yaw = wrap(yaw + I.yaw - HP); yaw = HP; I.back = 1; ui.mode('signal'); ui.toast('이제 손으로 차를 세우고 보내요'); target = null; } return ''; }
     ring.visible = false; if (carry === 0) { target = { x: pal.x, y: 1.9, z: pal.z }; var nr = Math.hypot(me.x - pal.x, me.z - pal.z) < 2.2; ui.hint('김 순경에게 라바콘을 더 받아요'); ui.action(nr ? '라바콘 받기' : ''); return nr ? 'give' : ''; }
     var i = self.spot = nextSpot(), c = C[i], d2 = Math.hypot(me.x - c.x, me.z - c.z); target = { x: c.x, y: 0.9, z: c.z }; var bad = flow.canPlace(i); if (d2 < 1.25 && !bad) { ui.action('여기에 놓기'); ui.hint('노란 자리에 라바콘을 놓아요'); self.fast = false; return 'lay'; } var slow = d2 < 9 && bad === 'trap' && !flow.cars.some(function (q) { return q.v > 1 && gapOf(q, me.x, me.z) < 1.2; }); if (!slow) self.fast = false; ui.action(slow ? (self.fast ? '보통 빠르기' : '시간 빨리 넘기기') : ''); ui.hint(d2 < 4 && bad === 'car' ? '차가 있어요. 지나갈 때까지 기다려요' : d2 < 9 && bad === 'trap' ? '이 차로의 차가 빠지면 놓을 수 있어요' : '노란 자리로 가요. 차가 오는 쪽부터 놓아요'); return slow ? 'fast' : '';
   }
@@ -126,14 +126,15 @@ TG.RealDuty = function (L, ui) {
 
   // ───── 손 신호 ─────
   var room = 0;
-  function exitRoom() { var r = 40; flow.cars.forEach(function (c) { if (c.fx > 0.8 && c.x > 4 && c.z > 9 && c.z < 17 && c.v < 4) r = Math.min(r, c.x - c.len / 2 - 20); }); return cl(r / 13, 0, 3); }
+  function exitRoom() {   // 건너편 두 차로에 몇 대가 더 들어갈 수 있나(이미 교차로를 건너는 차는 뺀다)
+    var n = 0; [11.9, 15].forEach(function (z) { var r = 62, go = 0; flow.cars.forEach(function (c) { if (c.w.ramp || c.fx < 0.7) return; if (Math.abs(c.z - z) < 1.6 && c.x > 19 && c.v < 5) r = Math.min(r, c.x - c.len / 2 - 0.35 * c.v * c.v); if (c.w.arm === 'W' && c.w.turn === 's' && c.x > -27 && c.x < 24 && Math.abs(c.z - z) < 1.8) go++; }); n += Math.max(0, (r - 20.5) / 6.6 - go); }); return cl(n, 0, 3); }
   this.hand = function (go) { if (st !== 'signal') return; flow.hold = go ? null : 'W'; me.set(go ? 'go' : 'stop'); ui.sound('whistle' + (go ? 2 : 1)); ui.hand(go); };
   function signal(dt) {
     turn(me, -HP - 0.12, dt); me.v = 0; if (me.act === 'idle' || me.act === 'carry') me.set(flow.hold ? 'stop' : 'go'); room += (exitRoom() - room) * Math.min(1, dt * 2); ui.room(room); var w = flow.sig.W, g = /^green/.test(w), left = flow.redLeft ? 0 : 0; if (tally(NOW)) { if (NOW.n >= 2) return self.finish(); ui.toast(NOW.n ? '좋아요. 신호 한 바퀴만 더 해요.' : '지금부터 신호 두 바퀴를 맡아요'); }
-    ui.hint(!g ? (flow.hold ? '빨간불이에요. 그대로 있어요' : '빨간불이에요') : room < 0.9 ? (flow.hold ? '건너편이 찼어요. 잘 세웠어요' : '건너편이 찼어요. 손을 들어 세워요!') : flow.hold ? '건너편에 자리가 났어요. 보내요!' : '잘 가고 있어요. 건너편을 봐요'); if (flow.hold && g && room < 0.9) NOW.held += dt;
+    ui.hint(!g ? (flow.hold ? '빨간불이에요. 그대로 있어요' : '빨간불이에요') : room < 0.8 ? (flow.hold ? '건너편이 찼어요. 잘 세웠어요' : '건너편이 찼어요. 손을 들어 세워요!') : flow.hold ? '건너편에 자리가 났어요. 보내요!' : '잘 가고 있어요. 건너편을 봐요'); if (flow.hold && g && room < 0.8) NOW.held += dt;
     if (g) self.fast = false; ui.action(g ? '' : self.fast ? '보통 빠르기' : '시간 빨리 넘기기');
   }
-  this.finish = function () { st = 'end'; stT = 0; self.fast = false; flow.hold = null; me.set('idle'); target = null; var a = LOG.n ? LOG.box / LOG.n : 0, b = NOW.n ? NOW.box / NOW.n : 0, c = LOG.n ? LOG.out / LOG.n : 0, d = NOW.n ? NOW.out / NOW.n : 0, star = 1 + (b < a * 0.6 || b < 0.6 ? 1 : 0) + (safe ? 1 : 0); self.result = { box0: a, box1: b, out0: c, out1: d, star: star, safe: safe, hearts: hearts }; var best = TG.save.get('real_best', 0); if (star > best) TG.save.set('real_best', star); ui.mode('none'); ui.action(''); ui.hint(''); ui.end(self.result); };
+  this.finish = function () { st = 'end'; stT = 0; self.fast = false; flow.hold = null; me.set('idle'); target = null; var a = LOG.n ? LOG.box / LOG.n : 0, b = NOW.n ? NOW.box / NOW.n : 0, c = LOG.n ? LOG.out / LOG.n : 0, d = NOW.n ? NOW.out / NOW.n : 0, e = LOG.west / LOG.n, f = NOW.n ? NOW.west / NOW.n : 0, okW = f >= e * 0.55, star = Math.max(1, (b < a * 0.6 || b < 0.6 ? 1 : 0) + (safe ? 1 : 0) + (okW ? 1 : 0)); self.result = { west0: e, west1: f, okW: okW, box0: a, box1: b, out0: c, out1: d, star: star, safe: safe, hearts: hearts }; var best = TG.save.get('real_best', 0); if (star > best) TG.save.set('real_best', star); ui.mode('none'); ui.action(''); ui.hint(''); ui.end(self.result); };
 
   // ───── 카메라 ─────
   var lift = 0, CP = new T3.Vector3(-150, 30, 60), CL = new T3.Vector3(), camK = 0, P = new T3.Vector3(), Q = new T3.Vector3();
