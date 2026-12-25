@@ -322,7 +322,7 @@ TG.Inflow = function (G, scene, ox, oz) {
     rule: { base: 'west', T: 60, tc: 2.5, warm: 30 },
     end: { base: 'west', T: 600, tc: -1, warm: 40 },
     // 반포대교 쪽: 좌회전 2개 차로를 양쪽에서 살짝 좁힌다
-    north: { stage: 'sm', ways: smWays, T: 50, tc: 12, warm: 30,
+    north: { stage: 'sm', ways: smWays, T: 60, tc: 12, warm: 30,
       feed: [[['Nl0', 2.4], ['Nl1', 2.4], ['N2', 5], ['N3', 5], ['N4', 6], ['S1', 6], ['S2', 6], ['E0', 9]], [['Nl0', 4.6], ['Nl1', 4.6], ['N2', 5], ['N3', 5], ['N4', 6], ['S0', 6], ['S1', 5], ['S2', 5], ['E0', 9]]],
       sig: (function () { var a = cyc([[15, { N: 'greenLeft' }], [3, { N: 'yellow' }], [9, { S: 'green' }], [2, { S: 'yellow' }]]); return function (t) { return a(t); }; })(),
       cap: function (c, ph) { if (EXIT_E(c)) return ph ? 9 : c.e > 44 ? 0.35 : 1.8; if (ph && c.k.slice(0, 2) === 'Nl' && c.z > -100 && c.z < -24) return 3.4; return 0; },

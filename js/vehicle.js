@@ -203,7 +203,7 @@
     sg.add(board);
     sg.visible = false; g.add(sg);
     this.sign = { group: sg, board: board, arms: arms, face: face, k: 0, on: false, text: '사고 처리 중', arrow: 'left' };
-    if (pc && TG.tex.contactShadow) g.add(TG.tex.contactShadow(w * 1.42, l * 1.12, 0.60));   // 🌑 차 밑 접촉 그림자 — 교통 차량과 같은 것(없으면 순찰차만 떠 보였다)
+    if (pc && TG.tex.contactShadow) { this.under = TG.tex.contactShadow(w * 1.42, l * 1.12, 0.72); this.under.position.y = 0.035; g.add(this.under); }   // 🌑 차 밑 접촉 그림자 — 교통 차량과 같은 것(없으면 순찰차만 떠 보였다)
     this.mesh = g; scene.add(g); this.syncMesh();
 
   };
@@ -372,6 +372,7 @@
     if (this.pc) {   // 서스펜션(그림만 · 물리 무변경): 앞으로 숙이고 옆으로 기우는 것은 차체뿐이고 바퀴는 땅에 붙어 있다 — 종전엔 제동하면 앞바퀴가 땅에 묻히고 뒷바퀴가 떴다
       this.dynP = (this.dynP || 0) + (pitchT - (this.dynP || 0)) * Math.min(1, dt * 8); this.dynR = (this.dynR || 0) + (rollT - (this.dynR || 0)) * Math.min(1, dt * 8);
       for (var wi2 = 0; wi2 < 4; wi2++) { var wq = this.wheels[wi2]; wq.position.y = this.wheelY + wq.position.z * this.dynP - wq.position.x * this.dynR; }
+      if (this.under) this.under.rotation.set(-this.dynP, 0, -this.dynR);   // 차 밑 그림자도 땅에 붙어 있게
     }
     this.brakeLamp.visible = (c.brake > 0 || wantRev) && vF > 0.3;
     this.revLamp.visible = this.gear === 'R';
