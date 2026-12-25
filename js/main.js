@@ -387,8 +387,8 @@
   // (v0.10.170 부터 견인도 같다) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
   function drillParam() { var m = /[?&]drill=(tow|scene|junction)/.exec(location.search); if (m && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
   function autoParam() { var m = /[?&]auto=(practice|enforce|scene)(&|$)/.exec(location.search); return m ? m[1] : null; }   // 🤖 오토 모드 바로 열기
-  // 📽 보여주기 주소 — ?show=rear|winter|tow|junction|talk(말 주고받기 · js/talk.js) · &play=1 이 없는 ?drill=scene·tow·junction 도 같은 것(T-Book 단추)
-  function showParam() { var m = /[?&]show=(rear|winter|tow|junction|talk)(&|$)/.exec(location.search); if (m) return m[1]; var d = /[?&]drill=(scene|tow|junction)(&|$)/.exec(location.search); return d && !/[?&]play=1/.test(location.search) ? (d[1] === 'scene' ? 'rear' : d[1]) : null; }
+  // 📽 보여주기 주소 — ?show=rear|winter|tow|junction|inflow|talk(말 주고받기 · js/talk.js) · &play=1 이 없는 ?drill=scene·tow·junction 도 같은 것(T-Book 단추)
+  function showParam() { var m = /[?&]show=(rear|winter|tow|junction|inflow|talk)(&|$)/.exec(location.search); if (m) return m[1]; var d = /[?&]drill=(scene|tow|junction)(&|$)/.exec(location.search); return d && !/[?&]play=1/.test(location.search) ? (d[1] === 'scene' ? 'rear' : d[1]) : null; }
   G.startShow = function (topic) {
     var talk = topic === 'talk';
     if (talk ? !TG.Talk : !TG.Show) return false;
@@ -3841,7 +3841,7 @@
   G.endMapLink = endMapLink;
   function bootMap(done) {
     if (location.protocol.indexOf('http') !== 0) { log('file:// — 지도 파일을 읽지 않고 기본 지도(서초구)로 시작합니다'); done(); return; }
-    var shw = showParam(), qs = new URLSearchParams(location.search), want = qs.get('map') || (isTest ? 'seocho' : shw ? (shw === 'junction' ? 'seocho-full' : 'seocho-1to1') : drillParam() ? 'seocho' : TG.save.get('map', null));   // 검사는 지도를 안 적으면 늘 기본 지도(검사 좌표가 그 지도 기준이다)
+    var shw = showParam(), qs = new URLSearchParams(location.search), want = qs.get('map') || (isTest ? 'seocho' : shw ? (shw === 'junction' ? 'seocho-full' : shw === 'inflow' ? 'seocho' : 'seocho-1to1') : drillParam() ? 'seocho' : TG.save.get('map', null));   // 검사는 지도를 안 적으면 늘 기본 지도(검사 좌표가 그 지도 기준이다)
     // (v0.10.64 · 소유자 「1:1 지도가 메인이지만 선택할 수 있게」) 예전 판에서 기본 지도가 저장된 기기는 **한 번만** 메인(1:1)으로 옮긴다 — 그 뒤 고른 것은 그대로 기억한다
     if (!isTest && !drillParam() && !shw && !qs.get('map') && want === 'seocho' && !TG.save.get('mapMain', null)) { want = null; TG.save.set('map', null); }
     if (!isTest && !drillParam() && !shw) TG.save.set('mapMain', 1);

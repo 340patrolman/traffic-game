@@ -164,8 +164,8 @@ TG.tex = (function () {
     var c = canvas(256, 72), g = c.getContext('2d');
     g.fillStyle = '#1d2126'; g.fillRect(0, 0, 256, 72);
     g.fillStyle = '#0d0f12'; g.fillRect(4, 4, 248, 64);
-    var on = { red: state === 'red' || state === 'redLeft', yellow: state === 'yellow',
-               left: state === 'greenLeft' || state === 'redLeft', green: state === 'green' || state === 'greenLeft' };
+    var on = { red: state === 'red' || state === 'redLeft', yellow: state === 'yellow' || state === 'yellowLeft',   // yellowLeft = 직진만 먼저 끝나는 때(유입 조절 편)
+               left: state === 'greenLeft' || state === 'redLeft' || state === 'yellowLeft', green: state === 'green' || state === 'greenLeft' };
     function lamp(i, colorOn, isOn, arrow) {
       var cx = 32 + i * 64, cy = 36;
       if (isOn) { g.shadowColor = colorOn; g.shadowBlur = 18; } else g.shadowBlur = 0;
