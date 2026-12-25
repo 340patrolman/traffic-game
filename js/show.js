@@ -180,7 +180,8 @@ TG.Show = function (G) {
   }
   // 장면용 차(교통 AI 밖 — 우리가 움직인다). 열쇠마다 한 번만 만들고 다시 쓴다
   function prop(key, type, color) {
-    var m = S.props[key]; if (!m) m = S.props[key] = new THREE_.Mesh(TG.vehmesh.build(type, color, false), new THREE_.MeshLambertMaterial({ vertexColors: true }));
+    var pk = TG.PatrolCar && TG.PatrolCar.kindOf(type), m = S.props[key]; if (!m && pk) { m = S.props[key] = TG.PatrolCar.build(pk); m.rotation.order = 'YXZ'; }
+    if (!m) m = S.props[key] = new THREE_.Mesh(TG.vehmesh.build(type, color, false), new THREE_.MeshLambertMaterial({ vertexColors: true }));
     scene.add(m); S.live.push(m); return m;
   }
   function putCar(m, back, lat, yaw) { var p = P(back, lat); m.position.set(p.x, 0, p.z); m.rotation.y = TG.DIR_HEADING[S.L.d] + (yaw || 0); }
@@ -394,10 +395,10 @@ TG.Show = function (G) {
   function shoulderSpot() { return { back: ARRIVE_BACK - G.player.len / 2 - 3, lat: S.L.half + 0.6 }; }   // 내린 경찰관이 서는 차 흐름 바깥
   // 장면용 차에 비상등(네 귀퉁이 주황) · police 면 지붕 경광등(빨강·파랑 번갈아). S.blink 에 넣으면 깜박이고, 장면이 바뀔 때 치워진다
   function carLights(m, police) {
-    var g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); var bb = g.boundingBox, L = bb.max.z - bb.min.z, W = bb.max.x - bb.min.x, H = bb.max.y;
+    var g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); var bb = g.boundingBox, PT = m.userData.patrol && TG.vehmesh.TYPES.police, L = PT ? PT.l : bb.max.z - bb.min.z, W = PT ? PT.w : bb.max.x - bb.min.x, H = bb.max.y;
     var add = function (w, h, d, color, x, y, z, alt) { var b = new THREE_.Mesh(new THREE_.BoxGeometry(w, h, d), new THREE_.MeshBasicMaterial({ color: color })); b.position.set(x, y, z); b.userData.alt = !!alt; m.add(b); S.blink.push(b); return b; };
     [-1, 1].forEach(function (a) { [-1, 1].forEach(function (c) { add(0.22, 0.16, 0.14, 0xffa51f, c * (W / 2 - 0.2), 0.78, a * (L / 2 + 0.02)); }); });
-    if (police) { add(0.4, 0.12, 0.3, 0xff2a2a, -0.24, H + 0.06, 0, false); add(0.4, 0.12, 0.3, 0x2a6bff, 0.24, H + 0.06, 0, true); }
+    if (police && !m.userData.bar) { add(0.4, 0.12, 0.3, 0xff2a2a, -0.24, H + 0.06, 0, false); add(0.4, 0.12, 0.3, 0x2a6bff, 0.24, H + 0.06, 0, true); }
   }
   // 후미 순찰차(2호차): drive = 뒤에서 달려와 고장차 뒤 38m 에 비스듬히 선다 · 아니면 이미 서 있다
   function tailCar(drive) {
@@ -408,6 +409,7 @@ TG.Show = function (G) {
   function updateTail() {
     var Q = S.tail; if (!Q) return;
     var u = Q.from === TAIL_BACK ? 1 : EASE((S.t - 0.3) / 4.4), back = Q.from + (TAIL_BACK - Q.from) * u, l1 = lane(S.L.n - 2);
+    if (Q.m.userData.bar) TG.PatrolCar.flash(Q.m.userData.bar, S.t, true);
     putCar(Q.m, back, l1 + 0.6 * EASE((u - 0.6) / 0.4), TAIL_YAW * EASE((u - 0.72) / 0.28));
   }
   // 도착: 1호차가 뒤에서 와 고장차 뒤에 서고 → 왼쪽(차도측) 사이드미러로 뒤를 보고 → 차도측 문을 천천히 열고 내린다. 낮은 3인칭

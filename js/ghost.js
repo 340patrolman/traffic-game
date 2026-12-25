@@ -11,7 +11,7 @@
     function r2(v) { return Math.round(v * 100) / 100; }
     function ensureMesh() {
       if (mesh || !TG.vehmesh) return mesh;
-      var geo = TG.vehmesh.build('police', 0xf6f7f9, false);
+      var geo = TG.PatrolCar ? TG.PatrolCar.geometry('sonata', true) : TG.vehmesh.build('police', 0xf6f7f9, false);
       mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x7fd3ff, transparent: true, opacity: 0.34, depthWrite: false }));
       mesh.rotation.order = 'YXZ'; mesh.renderOrder = 4; mesh.visible = false; mesh.castShadow = false; mesh.name = 'ghost';
       scene.add(mesh); return mesh;

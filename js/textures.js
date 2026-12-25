@@ -543,9 +543,12 @@ TG.tex = (function () {
     };
     im.src = url; return t;
   }
+  // 방패 그림이 풀린 뒤에 할 일(순찰차 도색 한 장에 방패를 얹는다 — js/patrolcar.js)
+  var emblemWait = [];
+  function onEmblem(cb) { emblem(); if (cache.emblemOC) cb(cache.emblemOC); else emblemWait.push(cb); }
   function emblem() {
     if (cache.emblem) return cache.emblem;
-    if (TG.EMBLEM && TG.EMBLEM.shield) return (cache.emblem = urlTexture(TG.EMBLEM.shield));
+    if (TG.EMBLEM && TG.EMBLEM.shield) return (cache.emblem = urlTexture(TG.EMBLEM.shield, function (oc) { cache.emblemOC = oc; emblemWait.splice(0).forEach(function (f) { f(oc); }); }));
     var c = canvas(512, 512), g = c.getContext('2d');
     g.clearRect(0, 0, 512, 512);
     drawEmblem(g, 256, 256, 250);
@@ -798,6 +801,6 @@ TG.tex = (function () {
     }
     return (cache[key] = toTexture(c));
   }
-  return { smoke: smoke, blob: blob, contactShadow: contactShadow, flare: flare, phoneScreen: phoneScreen, roadText: roadText, sign: sign, facade: facade, shopStrip: shopStrip, signalHead: signalHead, pedHead: pedHead, marker: marker, label: label, subwaySign: subwaySign, stoneLabel: stoneLabel, camSign: camSign, emblem: emblem, emblemEagle: emblemEagle, emblemPNG: emblemPNG, vestLabel: vestLabel, ctrlPlate: ctrlPlate, liverySide: liverySide, liveryRear: liveryRear, ledBoard: ledBoard, liveryHood: liveryHood,
+  return { onEmblem: onEmblem, smoke: smoke, blob: blob, contactShadow: contactShadow, flare: flare, phoneScreen: phoneScreen, roadText: roadText, sign: sign, facade: facade, shopStrip: shopStrip, signalHead: signalHead, pedHead: pedHead, marker: marker, label: label, subwaySign: subwaySign, stoneLabel: stoneLabel, camSign: camSign, emblem: emblem, emblemEagle: emblemEagle, emblemPNG: emblemPNG, vestLabel: vestLabel, ctrlPlate: ctrlPlate, liverySide: liverySide, liveryRear: liveryRear, ledBoard: ledBoard, liveryHood: liveryHood,
            asphalt: asphalt, paving: paving, cloud: cloud, water: water, busStop: busStop, hwSign: hwSign };
 })();
