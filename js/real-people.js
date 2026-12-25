@@ -50,7 +50,7 @@ TG.RealPeople = function (L) {
     J.shL.rotation.set(V[0], V[1], V[2]); J.elL.rotation.set(V[3], 0, 0); J.shR.rotation.set(V[4], V[5], V[6]); J.elR.rotation.set(V[7], 0, 0);
     var br = Math.sin(t * 1.7 + this.x) * 0.006; this.R.parts.torso.rotation.set(V[8] + br, Math.sin(this.ph * 6.2832) * 0.05 * w, 0); this.lk = (this.lk || 0) + (cl(this.look, -1.1, 1.1) - (this.lk || 0)) * Math.min(1, dt * 6); J.neck.rotation.set(V[8] * -0.4, this.lk, 0);
     TG.Humans.sync(this.R); if (this.act === 'stop') this.B.RightHand.quaternion.multiply(WR); this.B.LeftFoot.quaternion.setFromAxisAngle(XA, this.ftL); this.B.RightFoot.quaternion.setFromAxisAngle(XA, this.ftR);
-    this.hipY = H + this.ank; this.g.position.set(this.x, this.y + (this.hipY - this.hip), this.z); this.g.rotation.y = this.h; var fv = !far; if (this.fv !== fv) { this.fv = fv; this.face.forEach(function (m) { if (!m.material.map) m.visible = fv; }); }
+    this.hipY = H + this.ank; this.g.position.set(this.x, this.y + (this.hipY - this.hip) - (this.hid ? 60 : 0), this.z); this.g.rotation.y = this.h; var fv = !far; if (this.fv !== fv) { this.fv = fv; this.face.forEach(function (m) { if (!m.material.map) m.visible = fv; }); }
   };
   var XA = new T3.Vector3(1, 0, 0), WR = new T3.Quaternion().setFromAxisAngle(XA, -1.35);
   Man.prototype.show = function (b) { this.g.visible = b; };

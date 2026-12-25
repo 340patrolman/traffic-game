@@ -160,8 +160,9 @@ TG.RealDuty = function (L, ui) {
       flow.step(dt); folks(dt);
       if (st === 'place') me.set(carry > 0 && !(act && act.k === 'lay' && act.t > act.d * 0.4) ? 'carry' : 'idle'); if (st === 'signal' || st === 'place') { me.look = 0; }
     }
-    camera(Math.max(dt, st === 'fail' ? 1 / 60 : 0)); car1.sync(t); car2.sync(t + 0.21); PP.update(dt, t, cam); if (ui.sig) ui.sig(flow.sig, flow);
-    var STK = []; [[me, me.n], [pal, pal.n], [o3, o3.n]].forEach(function (e) { var p = e[0]; if (!p.g.visible || !(e[1] > 0) || p.act !== 'carry') return; STK.push({ x: p.x + Math.sin(p.h) * 0.37, y: p.y + 0.66 - (p.crouch || 0) * 0.42, z: p.z + Math.cos(p.h) * 0.37, h: p.h, tx: 0.10, n: e[1] }); });
+    camera(Math.max(dt, st === 'fail' ? 1 / 60 : 0)); [pal, o3].forEach(function (p) { p.hid = Math.hypot(p.x - cam.position.x, p.z - cam.position.z) < 2.0; }); // 카메라 바로 앞을 가리는 동료는 잠깐 그리지 않는다
+    car1.sync(t); car2.sync(t + 0.21); PP.update(dt, t, cam); if (ui.sig) ui.sig(flow.sig, flow);
+    var STK = []; [[me, me.n], [pal, pal.n], [o3, o3.n]].forEach(function (e) { var p = e[0]; if (!p.g.visible || p.hid || !(e[1] > 0) || p.act !== 'carry') return; STK.push({ x: p.x + Math.sin(p.h) * 0.37, y: p.y + 0.66 - (p.crouch || 0) * 0.42, z: p.z + Math.cos(p.h) * 0.37, h: p.h, tx: 0.10, n: e[1] }); });
     if (st === 'place' && placed === 0 && carry === 0) [0, 0.5].forEach(function (d) { STK.push({ x: car1.x - 2.75 - d, y: 0, z: car1.z - 0.35, h: 0, n: 7 }); }); if (act && act.k === 'lay' && act.t < act.d * 0.5 && act.t > act.d * 0.2) { var c = C[act.i], k2 = sm((act.t / act.d - 0.2) / 0.3); STK.push({ x: me.x + (c.x - me.x) * (0.55 + 0.45 * k2), y: 0.42 * (1 - k2), z: me.z + (c.z - me.z) * (0.55 + 0.45 * k2), h: 0, n: 1 }); }
     var G = []; if (st === 'place' && (carry > 0 || pal.n > 0 || placed)) for (var i = 0; i < 14; i++) if (!done[i] && !(act && act.i === i && act.k === 'lay')) G.push({ x: C[i].x, z: C[i].z, hot: i === self.spot }); PP.drawCones(STK, G, t); ring.scale.setScalar(1 + Math.sin(t * 5) * 0.05); bay.material.opacity = 0.75 + Math.sin(t * 4) * 0.2;
     stage.signal(flow.sig, t); stage.cull(cam); L.focus(st === 'drive' ? car1.x + 14 : cam.position.x * 0.45 + CL.x * 0.55, st === 'drive' ? 14 : cl(CL.z, 4, 20)); RC.update(flow.cars, cam); self.target = target;
