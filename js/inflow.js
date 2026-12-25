@@ -316,8 +316,8 @@ TG.Inflow = function (G, scene, ox, oz) {
       cap: function (c, ph) { return EXIT_E(c) ? (ph ? 9 : c.e > 46 ? 0.35 : 1.8) : 0; }, jam: /^W[34]/, clock1: 4, waitMax: 14, wait: function (X) { return X.cars.some(function (c) { return (c.k === 'W4b' && c.e > -76 && c.e < -24) || (c.k[0] === 'W' && !X.ways[c.k].turn && c.v < 1.5 && Math.abs(c.e) < 20); }); },
       hold: function (c, ph, W, X) { return ph === 1 && !W.turn && W.arm === 'W' && c.k !== 'W4b' ? !roomE(c.k === 'W4' ? sLane(4) : sLane(3))(X) : false; },
       swap: function (c) { return c.k !== 'W4b' ? null : c.e < -113 ? 'W3b' : c.e < -70 ? 'Wr' : null; },
-      cones: function () { return row([-72, 15.95], [-40, 13.4], 4).concat(row([-36, 13.3], [-33.4, 13.3], 2.6), three([-29.7, 13.75], [-29.7, 15.95]), [[-31.6, 13.4], [-50, 15.95], [-40, 15.95], [-34.6, 15.95]]); },   // 우회전 차로(16.5 바깥)는 열어 둔다
-      zone: [[-73, 16.4], [-33, 13.5], [-28.6, 13.5], [-28.6, 16.4]], cop: [[14.9, -32.4], [14.9, -20]] },
+      cones: function () { return row([-72, 15.95], [-39.2, 13.35], 4).concat([[-34.4, 13.35]], three([-29.7, 13.75], [-29.7, 15.95]), [[-61, 15.95], [-50.5, 15.95], [-40, 15.95]]); },   // 우회전 차로(16.5 바깥)는 열어 둔다
+      zone: [[-73, 16.4], [-39, 13.4], [-28.6, 13.4], [-28.6, 16.4]], cop: [[14.9, -35.4], [14.9, -20]] },
     // 신호: 직진이 먼저 끝나고 좌회전만 남는다
     signal: { base: 'west', T: 33, tc: -1, warm: 33 },
     // 정지선 5m 이상 앞, 사선 — 원칙을 가까이서
