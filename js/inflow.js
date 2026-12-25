@@ -298,6 +298,8 @@ TG.Inflow = function (G, scene, ox, oz) {
   function stops(w) { for (var k in w) { var a = w[k].arm, q = a === 'N' ? [w[k].w.p[0][0], -STOP] : a === 'S' ? [w[k].w.p[0][0], STOP] : null; if (a === 'W' || a === 'E') { var o = {}; for (var s = 0; s < w[k].w.len; s += 0.5) { at(w[k].w, s, o); if (a === 'W' ? o.e >= -STOP : o.e <= STOP) break; } w[k].stop = s; } else w[k].stop = near(w[k].w, q[0], q[1]); } return w; }
   // 사선 라바콘: a → b, 마디 간격 gap
   function row(a, b, gap) { var l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / gap)), o = []; for (var i = 0; i <= n; i++) o.push([mix(a[0], b[0], i / n), mix(a[1], b[1], i / n)]); return o; }
+  // 사선을 5m 이상 길게 놓을 때 정지선 부근에 평행하게 놓는 세 개(소유자 2026-12-26) — 막은 차로 위, 정지선 바로 앞
+  function three(a, b) { return [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b]; }
   var ALLRED = { N: 'red', W: 'red', S: 'red', E: 'red' };
   function cyc(list) { var T = 0; list.forEach(function (q) { T += q[0]; }); return function (t) { t = ((t % T) + T) % T; for (var i = 0; i < list.length; i++) { if (t < list[i][0]) return Object.assign({}, ALLRED, list[i][1]); t -= list[i][0]; } return ALLRED; }; }
   var EXIT_E = function (c) { return c.e > 20 && c.fe > 0.6; };
@@ -314,8 +316,8 @@ TG.Inflow = function (G, scene, ox, oz) {
       cap: function (c, ph) { return EXIT_E(c) ? (ph ? 9 : c.e > 46 ? 0.35 : 1.8) : 0; }, jam: /^W[34]/, clock1: 4, waitMax: 14, wait: function (X) { return X.cars.some(function (c) { return (c.k === 'W4b' && c.e > -76 && c.e < -24) || (c.k[0] === 'W' && !X.ways[c.k].turn && c.v < 1.5 && Math.abs(c.e) < 20); }); },
       hold: function (c, ph, W, X) { return ph === 1 && !W.turn && W.arm === 'W' && c.k !== 'W4b' ? !roomE(c.k === 'W4' ? sLane(4) : sLane(3))(X) : false; },
       swap: function (c) { return c.k !== 'W4b' ? null : c.e < -113 ? 'W3b' : c.e < -70 ? 'Wr' : null; },
-      cones: function () { return row([-72, 16.3], [-40, 13.4], 4).concat(row([-36, 13.3], [-33.4, 13.3], 2.6)); },
-      zone: [[-66, 16.4], [-33, 13.5], [-33, 16.4]], cop: [[14.9, -37], [14.9, -20]] },
+      cones: function () { return row([-72, 15.95], [-40, 13.4], 4).concat(row([-36, 13.3], [-33.4, 13.3], 2.6), three([-29.7, 13.75], [-29.7, 15.95])); },   // 우회전 차로(16.5 바깥)는 열어 둔다
+      zone: [[-66, 16.4], [-33, 13.5], [-28.6, 13.5], [-28.6, 16.4]], cop: [[14.9, -37], [14.9, -20]] },
     // 신호: 직진이 먼저 끝나고 좌회전만 남는다
     signal: { base: 'west', T: 33, tc: -1, warm: 33 },
     // 정지선 5m 이상 앞, 사선 — 원칙을 가까이서
@@ -354,11 +356,11 @@ TG.Inflow = function (G, scene, ox, oz) {
         for (k = 2; k < 4; k++) w['S' + k] = { arm: 'S', w: way([[4.65 + LW * k, RUN], [4.65 + LW * k, -RUN]]) }; return stops(w); },
       feed: [[['Nl0', 2.4], ['Nl1', 2.4], ['N2', 2.6], ['N3', 2.6], ['N4', 3], ['W1', 5], ['W2', 5], ['E1', 5], ['E2', 5], ['S2', 6]], [['N2', 3.4], ['N3', 3], ['N4', 3.4], ['W1', 3], ['W2', 3], ['E1', 3.2], ['E2', 3.2], ['S2', 6]]],
       sig: (function () { var a = cyc([[14, { N: 'greenLeft' }], [3, { N: 'yellow' }], [12, { W: 'green', E: 'green' }], [3, { W: 'yellow', E: 'yellow' }]]); return function (t) { return a(t); }; })(),
-      cap: function (c, ph) { return c.k[0] === 'N' && ((c.fe > 0.6 && c.e > 24) || (c.fs > 0.6 && c.z > 16)) ? (ph ? 9 : c.e > 46 || c.z > 40 ? 0.35 : 1.6) : 0; }, jam: /^N/, clock1: 17, wait: function (X) { return inBox(X, -20, -14, 20, 14) > 1; },
-      hold: function (c, ph, W, X) { if (ph !== 1 || W.arm !== 'N') return false; var n = 0, x = c.k === 'N3' ? -14.55 : c.k === 'N4' ? -17.85 : -11.25; X.cars.forEach(function (o) { if (Math.abs(o.e - x) < 1.6 && o.z > -27 && o.z < 32) n++; }); return n >= 3; },
+      cap: function (c, ph) { return c.k[0] === 'N' && ((c.fe > 0.6 && c.e > 24) || (c.fs > 0.6 && c.z > 16)) ? (ph ? 9 : c.e > 46 || c.z > 40 ? 0.35 : 1.6) : 0; }, jam: /^N/, clock1: 13, wait: function (X) { return inBox(X, -20, -14, 20, 14) > 1 || X.cars.some(function (c) { return c.k.slice(0, 2) === 'Nl' && c.z < -14; }); },   // 막을 차로에 남은 차부터 빼고 정지선 부근 세 개를 놓는다
+      hold: function (c, ph, W, X) { if (ph !== 1 || W.arm !== 'N' || W.turn === 'l') return false; if (X.wait) return true; var n = 0, x = c.k === 'N3' ? -14.55 : c.k === 'N4' ? -17.85 : -11.25; X.cars.forEach(function (o) { if (Math.abs(o.e - x) < 1.6 && o.z > -27 && o.z < 32) n++; }); return n >= 3; },
       swap: function (c) { return c.k === 'Nl0' && c.z < -152 ? 'Nm0' : c.k === 'Nl1' && c.z < -138 ? 'Nm1' : null; },
-      cones: function () { return row([-3.3, -92], [-9.5, -70], 4).concat(row([-9.6, -65.5], [-9.6, -34], 5.2)); },
-      zone: [[-3.2, -92], [-9.5, -70], [-9.5, -33.5], [-3.2, -33.5]], cop: [[-40, -6.3], [-40, -16]] }
+      cones: function () { return row([-3.3, -92], [-9.5, -70], 4).concat(row([-9.6, -65.5], [-9.6, -34], 5.2), three([-3.9, -29.7], [-8.9, -29.7])); },
+      zone: [[-3.2, -92], [-9.5, -70], [-9.5, -28.6], [-3.2, -28.6]], cop: [[-40, -6.3], [-40, -16]] }
   };
   ['signal', 'rule', 'end'].forEach(function (k) { DEFS[k] = Object.assign({}, DEFS.west, DEFS[k]); });
 
