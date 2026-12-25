@@ -1,274 +1,149 @@
-// 사람 모델(외부 CC0 에셋) — 한 곳에서 읽고, 없거나 실패하면 코드 리그(character.js)로 물러선다.
+// 사람 모델 — 교통경찰 · 어린이 · 영유아 · 어른 · 어르신. 모양은 전부 우리가 코드로 빚었다(tools/people-bake.py → js/people-data.js).
 //
-// 규칙(CLAUDE.md 「절충 — 사람 모델만, 파일 안에 심기」 2026-09-17)
-//  · 모델은 js/humans-data.js 에 base64 로 심는다 → 네트워크 요청 0 · file:// 실행 그대로.
-//  · 로더는 three.js 같은 판(r128)의 lib/GLTFLoader.js 하나. 동작 클립은 없으므로 **코드 리그를 조종간으로 둔다** —
-//    character.js 의 animate()·pose() 가 만든 관절 회전을 매 프레임 뼈로 옮긴다(retarget). 걷기·손 들기·수신호·자전거 자세가 그대로 산다.
-//  · 준비가 안 됐거나(?humans=0 · 데이터 없음 · 해석 실패) 모르는 사람 종류면 **지금까지의 코드 리그가 그대로 보인다**.
-//
-// 지금 입힌 사람: **임시안**(ref/assets_raw/CHARACTER_ART_PIPELINE.md 6·7절) — 교통경찰(v3 스킨 + 코드 정모·신호봉) · 어린이(prototype-v3).
-//  Kenney 메시 + 새 얼굴 스킨 + 뼈 비율 + 코드 머리 부품. 전용 모델(파이프라인 1절 결정 대기)이 나오면 이 표만 바꾼다.
-//  행인·청소년·영유아는 아직 코드 리그다.
+// 규칙(CLAUDE.md)
+//  · 외부 모델·그림 0. 자료는 js 안에 base64 로 심겨 있다 → 네트워크 요청 0 · file:// 실행 그대로. 로더(GLTFLoader)도 쓰지 않는다.
+//  · **코드 리그(character.js)가 조종간이다** — animate()·pose() 가 만든 관절 회전을 매 프레임 뼈로 옮긴다(sync). 걷기·손 들기·수신호·자전거 자세가 그대로 산다.
+//  · 자료가 없거나(?humans=0) 모르는 종류면 **코드 리그가 그대로 보인다**.
+//  · 그림체(v0.10.192 · 소유자가 고른 그림): 실제 사람 비율 · 두 단계 명암(만화식) · 짙은 외곽선. 어린이는 머리 크고 눈 크게.
 TG.Humans = (function () {
-  var S = { ready: false, failed: false, reason: '', proto: null, restModel: {}, mats: {}, measure: {}, count: 0 };
-  // 사람 종류별 프리셋. height = 부품을 뺀 키(m, 월드). head·leg = 뼈 배율(머리 크기·다리 길이로 나이를 구분한다 — 파이프라인 2절)
-  //  (v0.10.56 · 소유자 「초등 보행에 다리가 안 보여 · 자전거 타는 동작이 자연스럽지 않아」) 원래 모델은 머리가 큰 캐릭터형이라 골반이 키의 31~38% 였다 →
-  //  경찰 머리 0.66·다리 1.45(골반 46% · 머리 19%) · 어린이 머리 0.82·다리 1.40(골반 약 43% · 머리 23% — 어른보다 머리가 크고 다리가 짧다).
+  var S = { ready: false, failed: false, reason: '', count: 0, geo: {}, lite: {}, measure: {} };
+  // data = 자료 이름 · height = 모자를 뺀 키(m)
   var KIND = {
-    // v0.10.111 소유자 콘셉트 3면도(2026-10-08 · 정면·옆·뒤·걷기·신호봉 · 큰 머리·둥근 눈·큰 흰 장갑)에 맞춘 **임시 비율** — 머리 0.66→0.86(키의 약 19%→26%) · 다리 1.45→1.32 · 손 1.22.
-    //  전용 모델은 그 3면도로 3D 생성(파이프라인 ②, 소유자 실행)한 뒤 이 표만 바꾼다.
-    officer: { skin: 'police_m', height: 1.76, head: 0.86, leg: 1.32, hand: 1.22, hat: 'police', baton: true },
-    // 어린이 = prototype-v3(파이프라인 7절): 바가지 머리·삐친 머리 · 노란 목 스카프 · 파란 반팔·검정 반바지·흰 양말·빨간 운동화(스킨)
-    // v0.10.111 경찰관 머리를 키운 만큼 아이도 키워 「아이가 머리 비율이 더 크다」를 지킨다(다리 길이는 그대로 — v0.10.56 「다리가 안 보여」)
-    kid:     { skin: 'kid',      height: 1.28, head: 0.98, leg: 1.40, chest: 1.00, hips: 1.00, arm: 1.00, acc: ['bowl', 'scarf'] }
+    officer: { data: 'officer', height: 1.78, baton: true, ink: true }, officerf: { data: 'officerf', height: 1.68, baton: true, ink: true },
+    kid: { data: 'kid', height: 1.24, ink: true }, kidf: { data: 'kidf', height: 1.24, ink: true },
+    tot: { data: 'tot', height: 1.03, ink: true }, totf: { data: 'totf', height: 1.03, ink: true },
+    civilian: { data: 'p_m', height: 1.74 }, civilianf: { data: 'p_f', height: 1.63 }
   };
-  // 👮 내 경찰관 변형(소유자: 「내가 준비한 것에 바리에이션만」) — 같은 모델·같은 스킨에 **체형과 선글라스만** 바꾼다.
-  //  이름: officer_<체형>[_sh]. 새 그림·새 모델은 들여오지 않는다(파이프라인 1절 결정 전).
-  var BUILDS = {
-    std:    { name: '보통',   over: {} },
-    tall:   { name: '큰 키',   over: { height: 1.86, leg: 1.40, chest: 1.04 } },
-    short:  { name: '작은 키', over: { height: 1.68, head: 0.92, leg: 1.26 } },
-    sturdy: { name: '다부진',  over: { height: 1.78, chest: 1.16, hips: 1.10, arm: 1.05 } }
-  };
-  Object.keys(BUILDS).forEach(function (b) {
-    [false, true].forEach(function (sh) {
-      var k = 'officer' + (b === 'std' ? '' : '_' + b) + (sh ? '_sh' : ''); if (KIND[k]) return;
-      var P = {}; Object.keys(KIND.officer).forEach(function (x) { P[x] = KIND.officer[x]; });
-      Object.keys(BUILDS[b].over).forEach(function (x) { P[x] = BUILDS[b].over[x]; });
-      if (sh) P.acc = ['shades'];
-      KIND[k] = P;
+  // 👮 내 경찰관: 남·여 × 체형 × 선글라스. 이름 = officer[f][_체형][_sh]
+  var BUILDS = { std: { name: '보통', h: 1, w: 1 }, tall: { name: '큰 키', h: 1.05, w: 1.0 }, short: { name: '작은 키', h: 0.95, w: 1.0 }, sturdy: { name: '다부진', h: 1.01, w: 1.09 } };
+  ['officer', 'officerf'].forEach(function (o) {
+    Object.keys(BUILDS).forEach(function (b) {
+      [false, true].forEach(function (sh) {
+        var k = o + (b === 'std' ? '' : '_' + b) + (sh ? '_sh' : ''); if (KIND[k]) return;
+        KIND[k] = { data: o, height: KIND[o].height * BUILDS[b].h, wide: BUILDS[b].w, baton: true, ink: true, shades: sh };
+      });
     });
   });
-  function avatarKind(av) { av = av || TG.save.get('avatar', null) || {}; var b = BUILDS[av.build] ? av.build : 'std'; return 'officer' + (b === 'std' ? '' : '_' + b) + (av.shades ? '_sh' : ''); }
-  // 코드 리그 관절 → 모델 뼈. 팔은 모델 공간에서 T포즈 → 차렷 보정(왼팔 +x → 아래, 오른팔 −x → 아래)
-  var MAP = {
-    Spine: 'torso', Neck: 'neck',
-    LeftArm: 'shL', LeftForeArm: 'elL', RightArm: 'shR', RightForeArm: 'elR',
-    LeftUpLeg: 'hpL', LeftLeg: 'knL', RightUpLeg: 'hpR', RightLeg: 'knR'
-  };
-  var Z = new THREE.Vector3(0, 0, 1);
-  var A_L = new THREE.Quaternion().setFromAxisAngle(Z, -Math.PI / 2), A_R = new THREE.Quaternion().setFromAxisAngle(Z, Math.PI / 2);
-  var ALIGN = { LeftArm: A_L, LeftForeArm: A_L, RightArm: A_R, RightForeArm: A_R };
+  function avatarKind(av) { av = av || TG.save.get('avatar', null) || {}; var b = BUILDS[av.build] ? av.build : 'std'; return (av.female ? 'officerf' : 'officer') + (b === 'std' ? '' : '_' + b) + (av.shades ? '_sh' : ''); }
+  // 코드 리그 관절 → 뼈. 쉬는 자세가 팔 35° 벌림이라 그만큼 되돌린다
+  var MAP = { Spine: 'torso', Neck: 'neck', LeftArm: 'shL', LeftForeArm: 'elL', RightArm: 'shR', RightForeArm: 'elR', LeftUpLeg: 'hpL', LeftLeg: 'knL', RightUpLeg: 'hpR', RightLeg: 'knR' };
+  var Z = new THREE.Vector3(0, 0, 1), A35 = 35 * Math.PI / 180, A_L = new THREE.Quaternion().setFromAxisAngle(Z, -A35), A_R = new THREE.Quaternion().setFromAxisAngle(Z, A35);
+  var ALIGN = { LeftArm: A_L, LeftForeArm: A_L, LeftHand: A_L, RightArm: A_R, RightForeArm: A_R, RightHand: A_R };
 
-  function enabled() {
-    try { return !/[?&]humans=0\b/.test(location.search); } catch (e) { return true; }
-  }
-  function b64buf(s) {
-    var bin = atob(s), n = bin.length, u = new Uint8Array(n);
-    for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
-    return u.buffer;
-  }
+  function enabled() { try { return !/[?&]humans=0\b/.test(location.search); } catch (e) { return true; } }
   function fail(why) { S.failed = true; S.reason = why; if (window.console) console.warn('[TG] 사람 모델 사용 안 함 — ' + why + ' (코드 리그로 그린다)'); }
+  function b64(s, T) { var b = atob(s), n = b.length, u = new Uint8Array(n); for (var i = 0; i < n; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); }
+  var LIN = null;
+  function lin(a) { var i, o = new Float32Array(a.length); if (!LIN) { LIN = new Float32Array(256); var c = new THREE.Color(); for (i = 0; i < 256; i++) { c.setRGB(i / 255, 0, 0).convertSRGBToLinear(); LIN[i] = c.r; } } for (i = 0; i < a.length; i++) o[i] = LIN[a[i]]; return o; }
+  function floats(a, q) { var o = new Float32Array(a.length); for (var i = 0; i < a.length; i++) o[i] = a[i] * q; return o; }
 
-  function load() {
-    if (!enabled()) return fail('?humans=0');
-    var D = TG.HUMAN_DATA;
-    if (!D || !D.male) return fail('데이터 없음');
-    if (!THREE.GLTFLoader) return fail('GLTFLoader 없음');
-    try {
-      new THREE.GLTFLoader().parse(b64buf(D.male), '', function (g) {
-        var sc = g.scene, sm = null;
-        sc.traverse(function (o) { if (o.isSkinnedMesh) sm = o; });
-        if (!sm) return fail('스킨 메시 없음');
-        sc.updateMatrixWorld(true);
-        var p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-        sc.traverse(function (o) { if (o.isBone) { o.matrixWorld.decompose(p, q, s); S.restModel[o.name] = { q: q.clone(), p: p.clone(), s: s.x }; } });
-        S.proto = sc; S.ready = true;
-        for (var k in KIND) { material(KIND[k].skin); measure(k); }   // 스킨을 미리 풀어 둔다(첫 화면이 검게 나오지 않게)
-        if (window.console) console.log('[TG] 사람 모델 준비 — 뼈 ' + sm.skeleton.bones.length + ' · 정점 ' + sm.geometry.attributes.position.count + ' · 종류 ' + Object.keys(KIND).join(','));
-      }, function (e) { fail('해석 실패 ' + (e && e.message || e)); });
-    } catch (e) { fail('해석 예외 ' + e.message); }
-  }
-
-  function material(skin) {
-    if (S.mats[skin]) return S.mats[skin];
-    var src = TG.HUMAN_DATA.skins && TG.HUMAN_DATA.skins[skin];
-    var m = new THREE.MeshLambertMaterial({ skinning: true, side: THREE.DoubleSide });
-    if (src) {
-      var tex = new THREE.TextureLoader().load(src);   // data: URI — 요청 없음
-      tex.flipY = false; tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
-      m.map = tex;
-    } else m.color.setHex(0xcccccc);
-    S.mats[skin] = m;
+  // ── 재질: 두 단계 명암 · 외곽선 ──
+  var grad = null, mats = {};
+  function gradient() { if (!grad) { grad = new THREE.DataTexture(new Uint8Array([120, 120, 120, 172, 255, 255, 255, 255]), 8, 1, THREE.LuminanceFormat); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.needsUpdate = true; } return grad; }
+  function toon(key, o) { if (!mats[key]) { o.gradientMap = gradient(); mats[key] = new THREE.MeshToonMaterial(o); } return mats[key]; }
+  function inkMat() {
+    if (mats.ink) return mats.ink;
+    var m = mats.ink = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x1a1c26).convertSRGBToLinear(), side: THREE.BackSide, skinning: true });
+    m.onBeforeCompile = function (s) { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.0045;'); };
     return m;
   }
+  // 등판·가슴 글자판
+  var LAB = { back: ['#1746b8', '#fff', ['교통경찰', 'POLICE']], front: ['#fff', '#1746b8', ['교통경찰', 'POLICE'], 1] };
+  function labelMat(k) {
+    if (mats['l' + k]) return mats['l' + k];
+    var L = LAB[k] || LAB.back, c = document.createElement('canvas'), x; c.width = 256; c.height = 113; x = c.getContext('2d');
+    x.fillStyle = L[0]; x.fillRect(0, 0, 256, 113); if (L[3]) { x.fillStyle = '#1746b8'; x.fillRect(6, 6, 244, 52); }
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    L[2].forEach(function (t, i) { x.fillStyle = L[3] ? (i ? '#1746b8' : '#fff') : L[1]; x.font = '800 ' + (i ? 42 : 52) + 'px "Malgun Gothic","Apple SD Gothic Neo",sans-serif'; x.fillText(t, 128, 113 * (i ? 0.76 : 0.31), 240); });
+    var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    return (mats['l' + k] = new THREE.MeshLambertMaterial({ map: t }));
+  }
 
-  // 스킨 메시 복제: 뼈를 새로 묶어야 서로 따로 움직인다(SkeletonUtils.clone 과 같은 일)
-  function cloneRig(src) {
-    var root = src.clone(true), dst = {}, srcMeshes = [], dstMeshes = [];
-    root.traverse(function (o) { if (o.isBone) dst[o.name] = o; if (o.isSkinnedMesh) dstMeshes.push(o); });
-    src.traverse(function (o) { if (o.isSkinnedMesh) srcMeshes.push(o); });
-    dstMeshes.forEach(function (m, i) {
-      var s = srcMeshes[i];
-      m.bind(new THREE.Skeleton(s.skeleton.bones.map(function (b) { return dst[b.name]; }), s.skeleton.boneInverses), s.bindMatrix);
+  // ── 자료 풀기(종류마다 한 번) ──
+  function data(name) {
+    if (S.geo[name]) return S.geo[name];
+    var D = TG.PEOPLE_DATA[name]; if (!D) return null;
+    var g = new THREE.BufferGeometry(), a = b64(D.si, Uint8Array), w = b64(D.sw, Uint8Array), n = D.n, I = new Uint16Array(n * 4), W = new Float32Array(n * 4), i, k;
+    for (i = 0; i < n; i++) for (k = 0; k < 3; k++) { I[i * 4 + k] = a[i * 3 + k]; W[i * 4 + k] = w[i * 3 + k] / 255; }
+    g.setAttribute('position', new THREE.BufferAttribute(floats(b64(D.pos, Int16Array), D.q), 3)); g.setIndex(new THREE.BufferAttribute(b64(D.idx, Uint16Array), 1)); g.computeVertexNormals();
+    g.setAttribute('color', new THREE.BufferAttribute(lin(b64(D.col, Uint8Array)), 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
+    var gr = {}, rest = {}; D.bones.forEach(function (b) { rest[b[0]] = new THREE.Vector3(b[2][0], b[2][1], b[2][2]); });
+    Object.keys(D.groups).forEach(function (q) {
+      var e = D.groups[q], h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.BufferAttribute(floats(b64(e.pos, Int16Array), D.q), 3)); h.setIndex(new THREE.BufferAttribute(b64(e.idx, Uint16Array), 1)); h.computeVertexNormals();
+      h.setAttribute('color', new THREE.BufferAttribute(lin(b64(e.col, Uint8Array)), 3)); if (e.uv) h.setAttribute('uv', new THREE.BufferAttribute(floats(b64(e.uv, Uint16Array), 1 / 65535), 2));
+      gr[q] = { geo: h, bone: e.bone, at: new THREE.Vector3(e.c[0], e.c[1], e.c[2]).sub(rest[e.bone]), c: e.c };
     });
-    return { root: root, bones: dst, mesh: dstMeshes[0] };
+    return (S.geo[name] = { D: D, geo: g, groups: gr, rest: rest, raw: b64(D.col, Uint8Array) });
   }
-  // 뼈 비율(머리 크기·다리 길이). 배율만 바꾼다 — 회전 옮기기(sync)와 섞이지 않는다
-  function proportion(bones, P) {
-    if (P.head && bones.Head) bones.Head.scale.multiplyScalar(P.head);
-    if (P.leg) ['LeftUpLeg', 'RightUpLeg'].forEach(function (n) { if (bones[n]) bones[n].scale.y *= P.leg; });
-    if (P.chest && bones.Chest) { bones.Chest.scale.x *= P.chest; bones.Chest.scale.z *= P.chest; }
-    if (P.hips && bones.Hips) { bones.Hips.scale.x *= P.hips; bones.Hips.scale.z *= P.hips; }
-    if (P.arm) ['LeftArm', 'RightArm'].forEach(function (n) { if (bones[n]) bones[n].scale.multiplyScalar(P.arm); });
-    if (P.hand) ['LeftHand', 'RightHand'].forEach(function (n) { if (bones[n]) bones[n].scale.multiplyScalar(P.hand); });   // 큰 흰 장갑(콘셉트 3면도)
-  }
-  // 단색 부품 재질 — **sRGB → 선형 변환 필수**(안 하면 검정 머리가 회색으로 뜬다 · 파이프라인 7절)
-  var lams = {};
-  function lam(hex) { if (!lams[hex]) { lams[hex] = new THREE.MeshLambertMaterial({ color: hex }); lams[hex].color.convertSRGBToLinear(); } return lams[hex]; }
-  // 부품(prototype-v3 proto.html 과 같은 모양): 모델 공간에서 만들고 뼈 기준 로컬 행렬로 적어 둔다
-  function accParts(list, B, HB) {
-    var out = [], hp = new THREE.Vector3(), he = new THREE.Vector3();
-    B.Head.getWorldPosition(hp); B.Head_end.getWorldPosition(he);
-    var center = hp.clone().lerp(he, 0.5), R = hp.distanceTo(he) * 0.5, inv = new THREE.Matrix4(), tmp = new THREE.Object3D();
-    function off(x, y, z) { return center.clone().add(new THREE.Vector3(x * R, y * R, z * R)); }
-    function add(tag, geo, hex, pos, rot, scl, boneName) {
-      var bone = B[boneName || 'Head'];
-      tmp.position.copy(pos); tmp.rotation.set(rot ? rot[0] : 0, rot ? rot[1] : 0, rot ? rot[2] : 0); tmp.scale.set(scl ? scl[0] : 1, scl ? scl[1] : 1, scl ? scl[2] : 1); tmp.updateMatrix();
-      out.push({ tag: tag, bone: boneName || 'Head', geo: geo, mat: lam(hex), local: inv.copy(bone.matrixWorld).invert().clone().multiply(tmp.matrix) });
-    }
-    list.forEach(function (a) {
-      if (a === 'bowl') {   // 바가지 머리: 윗머리(적도 = 눈썹선) · 옆·뒤(얼굴 앞은 비움) · 앞머리 끝선 · 삐친 머리 한 가닥
-        var HAIR = 0x1a1614;
-        add('hair', new THREE.SphereGeometry(R * 1.16, 32, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), HAIR, off(0, 0.2, -0.02), null, [1.0, 1.1, 1.05]);
-        add('hair', new THREE.CylinderGeometry(R * 1.12, R * 1.1, R * 0.62, 32, 1, true, Math.PI * 0.34, Math.PI * 1.32), HAIR, off(0, -0.09, -0.02), null, [1.0, 1, 1.04]);
-        add('hair', new THREE.CylinderGeometry(R * 1.125, R * 1.125, R * 0.08, 32, 1, true, -Math.PI * 0.34, Math.PI * 0.68), HAIR, off(0, 0.2, -0.02), null, [1.0, 1, 1.05]);
-        add('hair', new THREE.TorusGeometry(R * 0.17, R * 0.04, 6, 14, Math.PI * 1.1), HAIR, off(0, 1.36, -0.15), [0, Math.PI / 2, 0.9]);
-      }
-      if (a === 'shades' && HB) {   // 선글라스: **머리 정점 상자**에서 자리를 잰다(뼈 길이로 잡은 반지름은 캐릭터형 큰 머리보다 작아 안에 묻혔다) · 모델 앞 = +z
-        var SH = 0x15181c, hw = (HB.max.x - HB.min.x), hh = (HB.max.y - HB.min.y), cx = (HB.min.x + HB.max.x) / 2, ey = HB.min.y + hh * 0.44, fz = HB.max.z + hw * 0.01;
-        add('shades', new THREE.BoxGeometry(hw * 0.30, hh * 0.13, hw * 0.03), SH, new THREE.Vector3(cx - hw * 0.19, ey, fz));
-        add('shades', new THREE.BoxGeometry(hw * 0.30, hh * 0.13, hw * 0.03), SH, new THREE.Vector3(cx + hw * 0.19, ey, fz));
-        add('shades', new THREE.BoxGeometry(hw * 0.10, hh * 0.025, hw * 0.03), SH, new THREE.Vector3(cx, ey + hh * 0.03, fz));
-        add('shades', new THREE.BoxGeometry(hw * 0.02, hh * 0.025, hw * 0.55), SH, new THREE.Vector3(HB.min.x - hw * 0.005, ey + hh * 0.03, fz - hw * 0.27));
-        add('shades', new THREE.BoxGeometry(hw * 0.02, hh * 0.025, hw * 0.55), SH, new THREE.Vector3(HB.max.x + hw * 0.005, ey + hh * 0.03, fz - hw * 0.27));
-      }
-      if (a === 'scarf' && B.Neck) {   // 노란 목 스카프(고리)
-        var n = new THREE.Vector3(); B.Neck.getWorldPosition(n);
-        add('scarf', new THREE.TorusGeometry(R * 0.36, R * 0.075, 8, 24), 0xfcce2a, n.clone().add(new THREE.Vector3(0, -R * 0.08, 0)), [Math.PI / 2, 0, 0], null, 'Neck');
-      }
+  // 옷·머리·살 색 바꾸기: 부품 이름으로 갈래를 정하고 원래 색과의 비율로 물들인다(그늘은 남는다)
+  var CLASS = { shirt: 'shirt', collar: 'shirt', pants: 'pants', hair: 'hair', head: 'skin', neck: 'skin', hands: 'skin', arms: 'skin', legs: 'skin', shoes: 'shoe', skirt: 'pants' };
+  function tint(G, opts) {
+    var D = G.D, c = G.raw.slice(), i, k;
+    D.parts.forEach(function (p) {
+      var cl = CLASS[p[0]], to = cl && opts[cl]; if (cl === 'skin' || to === undefined || to === null || to === false) return;
+      var b = D.cols[p[0]], r = [((to >> 16) & 255) / Math.max(8, (b >> 16) & 255), ((to >> 8) & 255) / Math.max(8, (b >> 8) & 255), (to & 255) / Math.max(8, b & 255)];
+      for (i = p[1]; i < p[1] + p[2]; i++) for (k = 0; k < 3; k++) c[i * 3 + k] = Math.min(255, G.raw[i * 3 + k] * r[k]);
     });
-    return out;
+    return lin(c);
   }
-  // 종류별 치수(모델 단위, 루트 배율 1): 키·발바닥·골반·머리 상자·몸통 상자·머리/가슴 뼈 자리
   function measure(kind) {
     if (S.measure[kind]) return S.measure[kind];
-    var P = KIND[kind], c = cloneRig(S.proto); proportion(c.bones, P); c.root.updateMatrixWorld(true);
-    var sm = c.mesh, pos = sm.geometry.attributes.position, si = sm.geometry.attributes.skinIndex, sw = sm.geometry.attributes.skinWeight;
-    var names = sm.skeleton.bones.map(function (b) { return b.name; });
-    var all = new THREE.Box3(), head = new THREE.Box3(), torso = new THREE.Box3(), v = new THREE.Vector3();
-    for (var i = 0; i < pos.count; i++) {
-      v.fromBufferAttribute(pos, i); sm.boneTransform(i, v); v.applyMatrix4(sm.matrixWorld); all.expandByPoint(v);
-      var bn = names[si.getX(i)];
-      if (sw.getX(i) >= 0.5 && bn === 'Head') head.expandByPoint(v);
-      if (sw.getX(i) >= 0.5 && (bn === 'Spine' || bn === 'Chest' || bn === 'UpperChest')) torso.expandByPoint(v);
-    }
-    function bw(n) { var p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(); c.bones[n].matrixWorld.decompose(p, q, s); return { p: p, s: s.x }; }
-    var hp = new THREE.Vector3(); c.bones.Hips.getWorldPosition(hp);
-    return (S.measure[kind] = { H: all.max.y - all.min.y, minY: all.min.y, hipY: hp.y, head: head, torso: torso, headBone: bw('Head'), chestBone: bw('Chest'),
-                                acc: P.acc ? accParts(P.acc, c.bones, head) : [] });
-  }
-
-  var partMat = null;
-  function partMaterial() { return partMat || (partMat = new THREE.MeshLambertMaterial({ vertexColors: true })); }
-  // 👮 남자 교통정모 — 「경찰복제에 관한 규칙」 별표 1 (시행 2021.12.31 · 국가법령정보센터 원문 대조 2026-09-28):
-  //  「가. 남자 경찰공무원 정모 1) 모자의 천장은 타원형 2) 모자의 앞부분에 금색 턱끈 3) 모자의 주름 테에 사괘무늬 장식띠
-  //   4) 모자의 차양은 반원형 5) 모자표장은 정장」 · 색 진청색(**교통정모는 흰색**) · 차양 검은색.
-  //  (여자 정모는 「천장을 원형으로 하되 테 둘레에 누빈 차양」 — 모양이 다르다. 지금 경찰관 모델은 남자라 남자 정모를 씌운다.)
-  //  v0.10.56 전에는 납작한 흰 원판 + 곧게 뻗은 챙이라 소유자가 「성별과 안 맞는 모자」라고 했다.
-  var capMats = null;
-  function policeCap(hb) {
-    var C = TG.Character.COLORS, W = (hb.max.x - hb.min.x) / 2, D = (hb.max.z - hb.min.z) / 2, top = hb.max.y, Hh = hb.max.y - hb.min.y;
-    var R0 = Math.max(W, D) * 1.02, cz = (hb.max.z + hb.min.z) / 2, y0 = top - Hh * 0.34;   // 테가 앉는 높이(이마 위)
-    if (!capMats) capMats = {
-      white: new THREE.MeshLambertMaterial({ color: C.WHITE }), band: new THREE.MeshLambertMaterial({ color: 0x14161b }),
-      pat: new THREE.MeshLambertMaterial({ color: 0x3a3f4a }), visor: new THREE.MeshLambertMaterial({ color: 0x0a0b0e, side: THREE.DoubleSide }),
-      gold: new THREE.MeshStandardMaterial({ color: C.GOLD, roughness: 0.35, metalness: 0.7 })
-    };
-    var cap = new THREE.Group(), bandH = Hh * 0.17;
-    function add(geo, mat, x, y, z, rx, sx, sy, sz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rx) m.rotation.x = rx; if (sx) m.scale.set(sx, sy, sz); m.castShadow = true; cap.add(m); return m; }
-    // 주름 테(검정) + 사괘무늬 장식띠(가운데 가는 무늬 띠)
-    add(new THREE.CylinderGeometry(R0 * 1.00, R0 * 0.98, bandH, 28, 1, true), capMats.band, 0, y0 + bandH / 2, cz);
-    add(new THREE.CylinderGeometry(R0 * 1.006, R0 * 0.99, bandH * 0.36, 28, 1, true), capMats.pat, 0, y0 + bandH * 0.5, cz);
-    // 천장(흰 커버) — 타원형, 테보다 넓게 부풀고 앞이 들린다
-    var crown = add(new THREE.CylinderGeometry(R0 * 1.30, R0 * 1.00, Hh * 0.20, 28, 1, false), capMats.white, 0, y0 + bandH + Hh * 0.10, cz, -0.10, 1.0, 1.0, 1.12);
-    // 차양 — 반원형 검정, 앞으로 기울어 내려간다
-    var vis = new THREE.CircleGeometry(R0 * 0.9, 20, 0, Math.PI); vis.rotateX(Math.PI / 2); vis.scale(1.0, 1, 0.55);
-    add(vis, capMats.visor, 0, y0 + 0.004, cz + R0 * 0.93, 0.42);
-    // 금색 턱끈 — 테 앞부분(차양 바로 위)을 가로지른다
-    var cord = new THREE.TorusGeometry(R0 * 1.012, R0 * 0.028, 5, 20, Math.PI * 0.62); cord.rotateX(Math.PI / 2); cord.rotateY(Math.PI * 0.31 - Math.PI / 2);
-    add(cord, capMats.gold, 0, y0 + bandH * 0.22, cz);
-    // 모자표장(정장) — 천장 앞, 테 위
-    add(new THREE.BoxGeometry(R0 * 0.34, Hh * 0.10, R0 * 0.05), capMats.gold, 0, y0 + bandH + Hh * 0.07, cz + R0 * 1.12, -0.25);
-    return cap;
-  }
-  // 머리 부품: 경찰 정모(흰 덮개·금색 밴드·검정 챙·금색 표장) · 어린이 노란 안전모
-  function hatMesh(type, hb) {
-    var C = TG.Character.COLORS, W = (hb.max.x - hb.min.x) / 2, D = (hb.max.z - hb.min.z) / 2, top = hb.max.y, Hh = hb.max.y - hb.min.y;
-    var R0 = Math.max(W, D), g = new TG.GeoBuilder();
-    if (type === 'police') return policeCap(hb);
-    else {
-      var yk = top - Hh * 0.34;
-      g.sphere(0, yk, 0, R0 * 1.06, 18, 10, C.KID_CAP, 0.62);                                     // 노란 안전모(둥근 모자)
-      g.box(0, yk + 0.004, R0 * 0.98, R0 * 1.3, 0.026, R0 * 0.62, C.KID_CAP, {});                // 챙
-    }
-    var m = new THREE.Mesh(g.build(), partMaterial()); m.castShadow = true;
-    return m;
-  }
-  function bagMesh(tb) {
-    var C = TG.Character.COLORS, w = (tb.max.x - tb.min.x), h = (tb.max.y - tb.min.y), g = new TG.GeoBuilder();
-    var cy = (tb.min.y + tb.max.y) / 2 + h * 0.05, z0 = tb.min.z - w * 0.18;
-    g.box(0, cy, z0, w * 0.72, h * 0.80, w * 0.36, C.KID_BAG, {});                                  // 책가방
-    g.box(0, cy - h * 0.08, z0 - w * 0.19, w * 0.54, h * 0.40, 0.02, 0xffd23f, {});               // 앞주머니
-    var m = new THREE.Mesh(g.build(), partMaterial()); m.castShadow = true;
-    return m;
-  }
-  // 모델 단위로 만든 부품을 뼈에 붙인다(뼈의 휴지 자리·배율로 로컬 좌표를 낸다)
-  function pin(bone, mesh, rest) {
-    mesh.scale.setScalar(1 / rest.s);
-    mesh.position.set(-rest.p.x / rest.s, -rest.p.y / rest.s, -rest.p.z / rest.s);
-    bone.add(mesh);
+    var P = KIND[kind], G = data(P.data), D = G.D, r = G.rest;
+    return (S.measure[kind] = { H: D.H, minY: 0, hipY: r.LeftUpLeg.y, head: new THREE.Box3(new THREE.Vector3().fromArray(D.headBox[0]), new THREE.Vector3().fromArray(D.headBox[1])),
+      torso: new THREE.Box3(new THREE.Vector3(-r.LeftArm.x, r.LeftUpLeg.y + 0.06, -0.12), new THREE.Vector3(r.LeftArm.x, r.Neck.y, 0.12)), rest: r });
   }
 
   // 코드 리그 R 에 모델을 입힌다. 성공하면 true(코드 리그 메시는 숨기고 관절만 조종간으로 남긴다)
-  function attach(R, kind) {
-    var P = KIND[kind];
-    if (!S.ready || !P) return false;
-    var M = measure(kind), c = cloneRig(S.proto); proportion(c.bones, P);
-    var gs = R.group.scale.y || 1, K = (P.height / gs) / M.H;            // 어린이 리그는 그룹이 0.62배라 그만큼 나눈다
-    c.mesh.material = material(P.skin); c.mesh.castShadow = true; c.mesh.receiveShadow = false; c.mesh.frustumCulled = false;
-    c.root.scale.setScalar(K);
+  function attach(R, kind, opts) {
+    opts = opts || {}; if (kind === 'civilian' && opts.female) kind = 'civilianf';
+    var P = KIND[kind]; if (!S.ready || !P) return false;
+    var G = data(P.data); if (!G) return false;
+    var D = G.D, M = measure(kind), bones = {}, list = D.bones.map(function (b) { var o = new THREE.Bone(); o.name = b[0]; bones[b[0]] = o; return o; }), root = new THREE.Group();
+    D.bones.forEach(function (b, i) { var q = b[1] < 0 ? null : D.bones[b[1]]; list[i].position.copy(G.rest[b[0]]); if (q) { list[i].position.sub(G.rest[q[0]]); bones[q[0]].add(list[i]); } else root.add(list[i]); });
+    root.updateMatrixWorld(true);
+    var geo = G.geo;
+    if (opts.shirt !== undefined || opts.pants !== undefined || opts.hair !== undefined) {   // 색만 다른 형상은 나머지를 나눠 쓴다
+      var key = [P.data, opts.shirt, opts.pants, opts.hair].join(':');
+      if (!S.lite[key]) { geo = new THREE.BufferGeometry(); ['position', 'normal', 'skinIndex', 'skinWeight'].forEach(function (n) { geo.setAttribute(n, G.geo.attributes[n]); }); geo.setIndex(G.geo.index); geo.setAttribute('color', new THREE.BufferAttribute(tint(G, opts), 3)); S.lite[key] = geo; }
+      geo = S.lite[key];
+    }
+    var mesh = new THREE.SkinnedMesh(geo, toon('skin', { vertexColors: true, skinning: true })), sk = new THREE.Skeleton(list);
+    mesh.castShadow = true; mesh.frustumCulled = false; root.add(mesh); mesh.bind(sk);
+    if (P.ink) { var ol = new THREE.SkinnedMesh(geo, inkMat()); ol.frustumCulled = false; root.add(ol); ol.bind(sk); }
+    var gs = R.group.scale.y || 1, K = (P.height / gs) / M.H; root.scale.set(K * (P.wide || 1), K, K * (P.wide || 1));
     var baton = R.parts.baton || null;
     R.group.traverse(function (o) { if (o.isMesh) o.visible = false; });
-    R.group.add(c.root);
-    if (P.hat && c.bones.Head) { var hat = hatMesh(P.hat, M.head); pin(c.bones.Head, hat, M.headBone); R.parts.cap = hat; }
-    if (P.bag && c.bones.Chest) { var bag = bagMesh(M.torso); pin(c.bones.Chest, bag, M.chestBone); R.parts.bag = bag; }
-    R.parts.acc = {};
-    M.acc.forEach(function (a) {
-      var m = new THREE.Mesh(a.geo, a.mat); m.castShadow = true;
-      a.local.decompose(m.position, m.quaternion, m.scale);
-      c.bones[a.bone].add(m); (R.parts.acc[a.tag] = R.parts.acc[a.tag] || []).push(m);
+    R.group.add(root);
+    // 눈·입·글자판
+    var face = {};
+    Object.keys(G.groups).forEach(function (q) {
+      var e = G.groups[q], lab = q.indexOf('label:') === 0, m = new THREE.Mesh(e.geo, lab ? labelMat(q.slice(6)) : toon('face', { vertexColors: true, emissive: 0x222222 }));
+      m.position.copy(e.at); bones[e.bone].add(m); face[q] = m;
     });
-    // 신호봉(적색 유도등): 왼손 뼈에 쥐여 준다 — 손잡이는 주먹 안, 적색 봉은 팔 방향(뼈 +y)으로 뻗는다.
-    // 코드 리그의 신호봉은 아래팔 자리에 맞춘 것이라 쓰지 않고 새로 만든다(보이고 숨기는 것은 animate 가 R.parts.baton 으로 한다).
-    if (P.baton && baton && c.bones.LeftHand) {
-      var hs = S.restModel.LeftHand.s, C = TG.Character.COLORS, bt = new TG.GeoBuilder();
-      bt.cylinder(0, -0.04, 0, 0.017, 0.017, 0.12, 8, C.BATON2, false);
-      bt.cylinder(0, 0.08, 0, 0.021, 0.019, 0.40, 10, C.BATON, true);
-      bt.sphere(0, 0.48, 0, 0.02, 8, 6, 0xff6a5e);
-      var nb = new THREE.Mesh(bt.build(), partMaterial()); nb.castShadow = true; nb.visible = false;
-      var ks = hs * K * gs;
-      nb.position.set(0, 0.07 / ks, 0); nb.scale.setScalar(1 / ks);
-      c.bones.LeftHand.add(nb); R.parts.baton = nb;
+    if (face.eyeL && face.eyeR) R.parts.eyes = [face.eyeL, face.eyeR];
+    if (face.mouth) { R.parts.mouth = face.mouth; if (R.parts.head) R.parts.head.userData.my = face.mouth.position.y; }
+    R.parts.acc = {};
+    if (P.shades && face.eyeL) {
+      var sh = new THREE.Group(), lens = new THREE.SphereGeometry(1, 16, 10), dark = new THREE.MeshPhongMaterial({ color: 0x0b0d11, shininess: 90, specular: 0x8899aa }), c = (D.headBox[1][1] - D.headBox[0][1]) / 0.36;
+      [face.eyeL, face.eyeR].forEach(function (e) { var l = new THREE.Mesh(lens, dark); l.scale.set(0.036 * c, 0.027 * c, 0.012 * c); l.position.copy(e.position); l.position.z += 0.010 * c; sh.add(l); });
+      var br = new THREE.Mesh(new THREE.BoxGeometry(0.040 * c, 0.007 * c, 0.008 * c), dark); br.position.set(0, face.eyeL.position.y + 0.006 * c, face.eyeL.position.z + 0.016 * c); sh.add(br);
+      bones.Head.add(sh); R.parts.acc.shades = [sh];
     }
-    R.glb = { root: c.root, bones: c.bones, mesh: c.mesh, kind: kind, K: K, M: M };
-    S.count++;
-    sync(R);
-    return true;
+    if (opts.helmet) {   // 이륜차·자전거·킥보드 헬멧
+      var hc = (D.headBox[1][1] - D.headBox[0][1]) / 0.36, hb = new TG.GeoBuilder(), cy = D.headBox[0][1] + 0.215 * hc - G.rest.Head.y, hx = opts.helmet === true ? 0xf2f2f2 : opts.helmet;
+      hb.sphere(0, cy, -0.012 * hc - G.rest.Head.z, 0.176 * hc, 18, 12, hx, 0.98); hb.ellip(0, cy - 0.045 * hc, 0.118 * hc, 0.128 * hc, 0.060 * hc, 0.062 * hc, 14, 8, 0x1a2230, 0);
+      var hm = new THREE.Mesh(hb.build(), new THREE.MeshLambertMaterial({ vertexColors: true })); hm.castShadow = true; bones.Head.add(hm); R.parts.acc.helmet = [hm];
+    }
+    if (P.baton && baton) {   // 신호봉(적색 유도등): 왼손에 쥐고 팔 방향으로 뻗는다. 보이고 숨기는 것은 animate 가 R.parts.baton 으로 한다
+      var C = TG.Character.COLORS, bt = new TG.GeoBuilder(); bt.cylinder(0, -0.05, 0, 0.017, 0.017, 0.12, 8, C.BATON2, false); bt.cylinder(0, 0.07, 0, 0.022, 0.020, 0.38, 10, C.BATON, true); bt.sphere(0, 0.45, 0, 0.021, 8, 6, 0xff6a5e);
+      var nb = new THREE.Mesh(bt.build(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x5a0a06 })), d = new THREE.Vector3(Math.sin(A35), -Math.cos(A35), 0);
+      nb.castShadow = true; nb.visible = false; nb.position.copy(d).multiplyScalar(0.075); nb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); bones.LeftHand.add(nb); R.parts.baton = nb;
+    }
+    R.glb = { root: root, bones: bones, mesh: mesh, kind: kind, K: K, M: M };
+    S.count++; sync(R); return true;
   }
 
-  var qa = new THREE.Quaternion(), qt = new THREE.Quaternion(), qInv = new THREE.Quaternion();
-  var PQ = [];   // 재귀 깊이별 임시 쿼터니언
+  var qt = new THREE.Quaternion(), qInv = new THREE.Quaternion(), PQ = [], ID = new THREE.Quaternion();
   function procQ(R, key, out) {
     var J = R.joints;
     switch (key) {
@@ -283,60 +158,78 @@ TG.Humans = (function () {
     return out.identity();
   }
   function walk(R, bone, parentQ, depth) {
-    var myQ = PQ[depth] || (PQ[depth] = new THREE.Quaternion());
-    var key = MAP[bone.name];
-    if (key) {
-      procQ(R, key, qt);                                          // 코드 리그 관절의 몸 기준 회전
-      if (ALIGN[bone.name]) qt.multiply(ALIGN[bone.name]);        // T포즈 → 차렷 보정
-      qt.multiply(S.restModel[bone.name].q);                      // 모델 공간 목표 = 관절 회전 × 뼈 휴지 방향
-      qInv.copy(parentQ).invert();
-      bone.quaternion.copy(qInv).multiply(qt);
-      myQ.copy(qt);
-    } else {
-      myQ.copy(parentQ).multiply(bone.userData.q0 || (bone.userData.q0 = bone.quaternion.clone()));
-    }
-    var ch = bone.children;
-    for (var i = 0; i < ch.length; i++) if (ch[i].isBone) walk(R, ch[i], myQ, depth + 1);
+    var myQ = PQ[depth] || (PQ[depth] = new THREE.Quaternion()), key = MAP[bone.name];
+    if (key) { procQ(R, key, qt); if (ALIGN[bone.name]) qt.multiply(ALIGN[bone.name]); qInv.copy(parentQ).invert(); bone.quaternion.copy(qInv).multiply(qt); myQ.copy(qt); }
+    else { bone.quaternion.identity(); myQ.copy(parentQ); }
+    var ch = bone.children; for (var i = 0; i < ch.length; i++) if (ch[i].isBone) walk(R, ch[i], myQ, depth + 1);
   }
-  var ID = new THREE.Quaternion();
   function sync(R) {
     if (!R || !R.glb) return;
-    var G = R.glb, K = G.K, M = G.M;
-    // 발바닥을 땅에 맞춘다(다리 배율로 발이 내려간 만큼). 앉은 자세(자전거·이륜차)는 코드 리그 골반 높이에 맞춰 올린다 —
-    // 모델은 머리가 큰 캐릭터형이라 골반이 낮아 안장보다 낮게 앉는다.
-    G.root.position.y = R.poseKind === 'ride' ? (R.hipY || 0.92) - 0.06 - M.hipY * K : -M.minY * K;
-    var ch = G.root.children;
-    for (var i = 0; i < ch.length; i++) {
-      var o = ch[i];
-      if (o.isBone) walk(R, o, ID, 0);
-      else if (o.children) for (var k = 0; k < o.children.length; k++) if (o.children[k].isBone) walk(R, o.children[k], qa.copy(o.quaternion), 1);
-    }
+    var G = R.glb, M = G.M;
+    G.root.position.y = R.poseKind === 'ride' ? (R.hipY || 0.92) - 0.04 - M.hipY * G.K : 0;   // 앉은 자세는 코드 리그 골반 높이에 맞춘다
+    walk(R, G.bones.Hips, ID, 0);
   }
 
-  // 덧입는 것(영아 교실 야광 조끼): 모델이면 **가슴 뼈**에 몸통 크기로 붙인다 — 코드 리그 높이(그룹 좌표)에 두면 머리 큰 모델에서 떠 보인다
+  // 덧입는 야광 조끼(영아 교실): 윗옷의 몸통 부분을 그대로 바깥으로 띄워 만든다 — 몸에 꼭 맞는다
   function vest(R) {
     if (!R || !R.glb) return null;
-    var M = R.glb.M, tb = M.torso, w = tb.max.x - tb.min.x, h = tb.max.y - tb.min.y, d = tb.max.z - tb.min.z;
-    var cx = (tb.min.x + tb.max.x) / 2, cy = (tb.min.y + tb.max.y) / 2, cz = (tb.min.z + tb.max.z) / 2;
-    var g = new THREE.Group();
-    var cylG = new THREE.CylinderGeometry(0.5, 0.5, 1, 20, 1, false);   // (v0.10.185) 상자 → 둥근 조끼
-    var body = new THREE.Mesh(cylG, new THREE.MeshLambertMaterial({ color: 0xffd93d }));
-    body.scale.set(w * 1.34, h * 0.92, d * 1.34); body.position.set(cx, cy - h * 0.04, cz); g.add(body);
-    var bandM = new THREE.MeshBasicMaterial({ color: 0xf2f6ff });
-    for (var b = 0; b < 2; b++) { var band = new THREE.Mesh(cylG, bandM); band.scale.set(w * 1.37, h * 0.10, d * 1.37); band.position.set(cx, cy - h * 0.22 + b * h * 0.28, cz); g.add(band); }
-    pin(R.glb.bones.Chest, g, M.chestBone);
-    return { group: g, body: body };
+    var G = data(KIND[R.glb.kind].data), D = G.D, sh = D.parts.filter(function (p) { return p[0] === 'shirt'; })[0]; if (!sh) return null;
+    var P = G.geo.attributes.position, N = G.geo.attributes.normal, SI = G.geo.attributes.skinIndex, SW = G.geo.attributes.skinWeight, ix = G.geo.index.array, y0 = G.rest.LeftUpLeg.y + 0.04, y1 = G.rest.Neck.y + 0.01, sp = G.rest.Spine, g = new THREE.Group();
+    function shell(off, lo, hi) {
+      var map = {}, pos = [], idx = [], i, k; function ok(v) { return v >= sh[1] && v < sh[1] + sh[2] && P.getY(v) > lo && P.getY(v) < hi && ((SI.getX(v) < 2 && SW.getX(v) > 0.55) || Math.abs(P.getX(v)) < G.rest.LeftArm.x * 0.92); }
+      function id(v) { if (map[v] === undefined) { map[v] = pos.length / 3; pos.push(P.getX(v) + N.getX(v) * off - sp.x, P.getY(v) + N.getY(v) * off - sp.y, P.getZ(v) + N.getZ(v) * off - sp.z); } return map[v]; }
+      for (i = 0; i < ix.length; i += 3) if (ok(ix[i]) && ok(ix[i + 1]) && ok(ix[i + 2])) for (k = 0; k < 3; k++) idx.push(id(ix[i + k]));
+      var b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); b.setIndex(idx); b.computeVertexNormals(); return b;
+    }
+    var body = new THREE.Mesh(shell(0.013, y0, y1), new THREE.MeshLambertMaterial({ color: 0xffd93d, side: THREE.DoubleSide })); body.castShadow = true; g.add(body);
+    var hw = G.rest.LeftArm.x * 0.96, bandM = new THREE.MeshBasicMaterial({ color: 0xf2f6ff, side: THREE.DoubleSide });
+    [0.30, 0.52].forEach(function (f) { var y = y0 + (y1 - y0) * f, bx = 0, bz = 0, i; for (i = sh[1]; i < sh[1] + sh[2]; i++) if (Math.abs(P.getY(i) - y) < 0.03 && SI.getX(i) < 2) { bx = Math.max(bx, Math.min(hw, Math.abs(P.getX(i)))); bz = Math.max(bz, Math.abs(P.getZ(i))); }
+      var c = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.026, 28, 1, true), bandM); c.scale.set(bx + 0.018, 1, bz + 0.018); c.position.set(-sp.x, y - sp.y, -sp.z); g.add(c); });
+    R.glb.bones.Spine.add(g); return { group: g, body: body };
   }
-  // 그룹 좌표로 본 키(우산 높이 등) — 모델이 아니면 null
-  // 입힌 뒤 리그 그룹 배율을 바꾸는 곳(청소년 1.12 · 4세 0.8 · 뒤에 탄 친구 1.3)은 모델 키가 그 배율만큼 같이 커진다 —
-  //  배율은 코드 리그 기준이라 모델에는 맞지 않았다(v0.10.56 실측: 청소년 교실 학생 2.3m). 원하는 실제 키(m)로 다시 맞춘다.
+  // 입힌 뒤 리그 그룹 배율을 바꾸는 곳(청소년 · 4세 · 뒤에 탄 친구)은 모델 키도 같이 커진다 → 원하는 실제 키(m)로 다시 맞춘다
   function fit(R, worldH) {
     if (!R || !R.glb || !(worldH > 0)) return false;
-    var G = R.glb, ws = new THREE.Vector3(); R.group.updateWorldMatrix(true, false); R.group.getWorldScale(ws); var K = worldH / ((ws.y || 1) * G.M.H);   // 부모(자전거에 태운 친구)의 배율까지 본다
-    G.root.scale.setScalar(K); G.K = K; sync(R); return true;
+    var G = R.glb, ws = new THREE.Vector3(), w = KIND[G.kind].wide || 1; R.group.updateWorldMatrix(true, false); R.group.getWorldScale(ws); var K = worldH / ((ws.y || 1) * G.M.H);
+    G.root.scale.set(K * w, K, K * w); G.K = K; G.fitH = worldH; sync(R); return true;
   }
-  function heightLocal(R) { return R && R.glb ? KIND[R.glb.kind].height / (R.group.scale.y || 1) : null; }
+  function heightLocal(R) { return R && R.glb ? (R.glb.fitH || KIND[R.glb.kind].height) / (R.group.scale.y || 1) : null; }
 
-  load();
-  return { state: S, attach: attach, sync: sync, ready: function () { return S.ready; }, kinds: KIND, builds: BUILDS, avatarKind: avatarKind, measure: measure, vest: vest, heightLocal: heightLocal, fit: fit };
+  // ── 행인(폰 성능): 같은 사람을 몸통·팔 둘·다리 둘 다섯 덩이로 나눠 뼈 없이 흔든다 ──
+  function liteParts(name) {
+    var G = data(name); if (!G) return null; if (G.lite) return G.lite;
+    var D = G.D, P = G.geo.attributes.position, N = G.geo.attributes.normal, SI = G.geo.attributes.skinIndex, ix = G.geo.index.array, r = G.rest, out = [[], [], [], [], []], i, k;
+    var OF = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4];   // 뼈 → 덩이(몸통 · 왼팔 · 오른팔 · 왼다리 · 오른다리)
+    var piv = [new THREE.Vector3(), r.LeftArm, r.RightArm, r.LeftUpLeg, r.RightUpLeg], rot = [null, A_L, A_R, null, null];
+    for (i = 0; i < ix.length; i += 3) out[OF[SI.getX(ix[i])]].push(ix[i], ix[i + 1], ix[i + 2]);
+    var v = new THREE.Vector3(), n = new THREE.Vector3();
+    var pc = out.map(function (list, q) {
+      var map = {}, pos = [], nor = [], idx = [], src = [];
+      list.forEach(function (a) { if (map[a] === undefined) { map[a] = src.length; src.push(a); v.fromBufferAttribute(P, a).sub(piv[q]); n.fromBufferAttribute(N, a); if (rot[q]) { v.applyQuaternion(rot[q]); n.applyQuaternion(rot[q]); } pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); } idx.push(map[a]); });
+      if (q === 0) ['eyeL', 'eyeR', 'mouth'].forEach(function (g) {   // 눈·입은 몸통 덩이에 합친다
+        var e = G.groups[g]; if (!e) return; var ep = e.geo.attributes.position, en = e.geo.attributes.normal, b = pos.length / 3; for (k = 0; k < ep.count; k++) { pos.push(ep.getX(k) + e.c[0], ep.getY(k) + e.c[1], ep.getZ(k) + e.c[2]); nor.push(en.getX(k), en.getY(k), en.getZ(k)); src.push([e.geo.attributes.color, k]); }
+        var ei = e.geo.index.array; for (k = 0; k < ei.length; k++) idx.push(ei[k] + b);
+      });
+      return { pos: new THREE.Float32BufferAttribute(pos, 3), nor: new THREE.Float32BufferAttribute(nor, 3), idx: idx, src: src };
+    });
+    return (G.lite = { pc: pc, piv: piv });
+  }
+  function lite(opts) {
+    if (!S.ready) return null;
+    var old = opts.age === 'senior' || opts.hair === 0xd8d8d8, name = opts.age === 'kid' ? (opts.female ? 'p_kf' : 'p_k') : (old ? (opts.female ? 'p_ef' : 'p_em') : (opts.female ? 'p_f' : 'p_m')), L = liteParts(name); if (!L) return null;
+    var key = 'L' + [name, opts.shirt, opts.pants, opts.hair, opts.shoe].join(':'), gs = S.lite[key], G = data(name);
+    if (!gs) {
+      var col = tint(G, { shirt: opts.shirt, pants: opts.pants, hair: old ? undefined : opts.hair, shoe: opts.age === 'kid' ? undefined : opts.shoe });
+      gs = S.lite[key] = L.pc.map(function (p) {
+        var g = new THREE.BufferGeometry(), c = new Float32Array(p.src.length * 3); p.src.forEach(function (a, i) { if (a.length) { c[i * 3] = a[0].getX(a[1]); c[i * 3 + 1] = a[0].getY(a[1]); c[i * 3 + 2] = a[0].getZ(a[1]); } else { c[i * 3] = col[a * 3]; c[i * 3 + 1] = col[a * 3 + 1]; c[i * 3 + 2] = col[a * 3 + 2]; } });
+        g.setAttribute('position', p.pos); g.setAttribute('normal', p.nor); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setIndex(p.idx); return g;
+      });
+    }
+    var grp = new THREE.Group(), m = gs.map(function (g, i) { var x = new THREE.Mesh(g, toon('lite', { vertexColors: true })); x.position.copy(L.piv[i]); if (i === 0) x.castShadow = true; grp.add(x); return x; });
+    m[1].rotation.z = 0.10; m[2].rotation.z = -0.10;
+    return { group: grp, limbs: [m[3], m[4], m[1], m[2]], height: G.D.H };
+  }
+
+  if (!enabled()) fail('?humans=0'); else if (!TG.PEOPLE_DATA || !TG.PEOPLE_DATA.officer) fail('자료 없음'); else { S.ready = true; if (window.console) console.log('[TG] 사람 모델 준비 — ' + Object.keys(TG.PEOPLE_DATA).join(',')); }
+  return { state: S, attach: attach, sync: sync, ready: function () { return S.ready; }, kinds: KIND, builds: BUILDS, avatarKind: avatarKind, measure: measure, vest: vest, heightLocal: heightLocal, fit: fit, lite: lite };
 })();

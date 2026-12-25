@@ -110,7 +110,18 @@
   window.__snd = true;
 
   var ROLE = { off: '#2f6fe0', civ: '#8fa3bf', sus: '#b0563c', vic: '#e6b94a', kid: '#7fd1a0', med: '#f3f3f3' };
-  function person(x, y, role, pose, tt, moving) {
+  /* v0.10.193 막대 인형 → 소유자가 준 그림을 오린 사람(js/patrol-people.js). 그림을 못 읽으면 아래 옛 그림으로 그린다 */
+  var PP = window.TG_PATROL_PEOPLE || null, PIM = null; if (PP) { PIM = new Image(); PIM.src = PP.src; }
+  var PCELL = { civ: [10, 11], sus: [12, 13], vic: [14, 15], kid: [16, 16], med: [10, 11] };
+  function pcell(i, x, y, flip, k, crop) { var w = PP.w / 2 * k, h = PP.h / 2 * k, cr = crop || 1; c.save(); c.translate(x, y); if (flip) c.scale(-1, 1); c.imageSmoothingQuality = 'high'; c.drawImage(PIM, i * PP.w, 0, PP.w, PP.h * cr, -w / 2, -h + 1.5 * k, w, h * cr); c.restore(); }
+  function personPic(x, y, role, pose, moving, dir, n) {
+    var walk = moving || pose === 'walk', k = 1.12, i, b = 0; c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x, y + 1, 13 * k, 3.6, 0, 0, 7); c.fill();
+    if (role === 'off') { i = walk ? Math.floor(T * 7 + n * 3) % 8 : (n % 3 === 1 ? 18 : Math.floor(T * .4 + n) % 2 ? 9 : 8); pcell(i, x, y, dir < 0, k); return; }
+    i = PCELL[role] || PCELL.civ;
+    if (pose === 'sit') { pcell(i[0], x, y + 24, dir < 0, k, .62); c.fillStyle = '#26324a'; rr(x - 15, y - 17, 30, 7, 3); c.fill(); c.fillRect(x - 12, y - 11, 4, 12); c.fillRect(x + 8, y - 11, 4, 12); return; }
+    if (walk) b = -Math.abs(Math.sin(T * 6)) * 2.4; if (pose === 'up') b = -Math.abs(Math.sin(T * 5)) * 2; c.save(); c.translate(x, y + b); c.rotate(walk ? Math.sin(T * 6) * .045 : pose === 'up' ? Math.sin(T * 7) * .05 : Math.sin(T * 1.3 + n) * .012); pcell(pose === 'up' ? i[1] : i[0], 0, 0, dir < 0, k); c.restore(); }
+  function person(x, y, role, pose, tt, moving, dir, n) {
+    if (PIM && PIM.complete && PIM.naturalWidth) { personPic(x, y, role, pose, moving, dir || 1, n || 0); return; }
     var s = role === 'kid' ? .68 : 1, col = ROLE[role] || '#8fa3bf', bob = (moving || pose === 'walk') ? Math.sin(T * 9) * 1.4 : 0;
     c.save(); c.translate(x, y + bob);
     c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0, -bob + 1, 13 * s, 3.5 * s, 0, 0, 7); c.fill();
@@ -138,6 +149,7 @@
   function lying(x, y, cloth) {
     c.save(); c.translate(x, y);
     c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0, 2, 34, 4, 0, 0, 7); c.fill();
+    if (PIM && PIM.complete && PIM.naturalWidth) { if (cloth) { c.beginPath(); c.moveTo(-36, 2); c.quadraticCurveTo(-34, -15, -24, -14); c.quadraticCurveTo(-12, -9, 0, -13); c.quadraticCurveTo(18, -14, 30, -9); c.quadraticCurveTo(37, -7, 37, 2); c.closePath(); c.fillStyle = '#eef1f6'; c.fill(); c.strokeStyle = '#8d97a8'; c.lineWidth = 1.2; c.stroke(); c.beginPath(); c.moveTo(-14, -8); c.quadraticCurveTo(-8, -3, -10, 1); c.moveTo(12, -11); c.quadraticCurveTo(16, -5, 13, 1); c.stroke(); } else { c.translate(35, -9); c.rotate(-Math.PI / 2); pcell(14, 0, 0, false, 1.12); } c.restore(); return; }
     if (cloth) { c.fillStyle = '#f4f4f6'; rr(-34, -14, 68, 14, 6); c.fill(); c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1; c.stroke(); }
     else { c.fillStyle = ROLE.vic; rr(-20, -13, 44, 12, 5); c.fill(); c.strokeStyle = '#26324a'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); c.moveTo(24, -7); c.lineTo(36, -6); c.stroke(); head(-27, -9, 1, 'vic'); }
     c.restore();
@@ -170,8 +182,8 @@
       else if (it[0] === 'LAD') { ladder(it[1], t); }
     });
     // 사람
-    items.forEach(function (it) {
-      if (ROLE[it[0]]) { var o = it[5] || {}, x1 = it[3] === undefined ? it[1] : it[3], y1 = it[4] === undefined ? it[2] : it[4], x = lerp(it[1], x1, mv), y = lerp(it[2], y1, mv), mvg = moving && (it[1] !== x1 || it[2] !== y1); person(x, y, it[0], o.pose || (mvg ? 'walk' : 'stand'), t, mvg); }
+    items.forEach(function (it, n) {
+      if (ROLE[it[0]]) { var o = it[5] || {}, x1 = it[3] === undefined ? it[1] : it[3], y1 = it[4] === undefined ? it[2] : it[4], x = lerp(it[1], x1, mv), y = lerp(it[2], y1, mv), mvg = moving && (it[1] !== x1 || it[2] !== y1); person(x, y, it[0], o.pose || (mvg ? 'walk' : 'stand'), t, mvg, it[5] && it[5].dir || (x1 !== it[1] ? (x1 > it[1] ? 1 : -1) : it[1] > 200 ? -1 : 1), n); }
       else if (it[0] === 'lie') lying(it[1], it[2], (it[3] || {}).cloth && t > .5);
     });
     // 물건·이모지
@@ -180,7 +192,7 @@
     });
     // 말풍선(맨 위)
     items.forEach(function (it) {
-      if (it[0] === 'B') { var o = it[4] || {}, d = o.delay === undefined ? .6 : o.delay; if (t < d) return; var a = clamp((t - d) / .3, 0, 1); bubble(it[1], it[2], it[3], a); }
+      if (it[0] === 'B') { var o = it[4] || {}, d = o.delay === undefined ? .6 : o.delay; if (t < d) return; var a = clamp((t - d) / .3, 0, 1); bubble(it[1], it[2] - (PIM ? 14 : 0), it[3], a); }
     });
     c.restore();
   }

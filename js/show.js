@@ -339,10 +339,10 @@ TG.Show = function (G) {
     var bp = P(Q.rear - 0.55, Q.lat0 - 0.15), hp, u;
     if (cut === 0) { Q.hook.visible = true; Q.hook.position.set(bp.x, Q.deck + 0.2, bp.z); Q.hook.rotation.set(0, h + 0.9, 0); }
     else if (cut === 1) Q.hook.visible = false;
-    else { u = EASE((t - HOOK_CUT[1] - 0.5) / 2.8); hp = P(Q.hole - 0.14 - (1 - u) * 0.95, Q.lat); Q.hook.visible = true; Q.hook.position.set(hp.x, 0.55, hp.z); Q.hook.rotation.set(0, h, (1 - u) * Math.PI * 8); }
+    else { u = EASE((t - HOOK_CUT[1] - 0.5) / 2.8); hp = P(Q.hole - 0.14 - (1 - u) * 0.95, Q.lat); Q.hook.visible = true; Q.hook.position.set(hp.x, HOLE_Y, hp.z); Q.hook.rotation.set(0, h, (1 - u) * Math.PI * 8); }
     // 범퍼 마개: ⓐ 닫힘 → ⓑ 1초 뒤 빠져서 바닥으로 → ⓒ 바닥에 놓여 있다
     var cu = cut === 0 ? 0 : cut === 2 ? 1 : EASE((t - HOOK_CUT[0] - 1) / 1.1), lift = Math.sin(Math.min(1, cu) * Math.PI) * 0.18;
-    var cp = P(Q.hole - 0.02 - cu * 0.12, Q.lat + cu * 0.42); Q.cap.position.set(cp.x, 0.55 + (0.09 - 0.55) * cu + lift, cp.z); Q.cap.rotation.set(-1.3 * cu, 0, 0);
+    var cp = P(Q.hole - 0.02 - cu * 0.12, Q.lat + cu * 0.42); Q.cap.position.set(cp.x, HOLE_Y + (0.09 - HOLE_Y) * cu + lift, cp.z); Q.cap.rotation.set(-1.3 * cu, 0, 0);
     Q.tBox.visible = cut === 0; Q.xMuf.visible = Q.tMuf.visible = cut !== 1;
     Q.tHole.visible = cut === 2 || (cut === 1 && cu > 0.6); Q.tHook.visible = Q.xArm.visible = Q.tArm.visible = cut === 2;
   }
@@ -452,12 +452,13 @@ TG.Show = function (G) {
     }
     var sp = new THREE_.Sprite(XMAT), p = P(back, lat); sp.scale.set(0.42, 0.42, 1); sp.renderOrder = 19; sp.position.set(p.x, y, p.z); S.labels.add(sp); return sp;   // 차체에 가려도 보이게(밑에 있다는 표시)
   }
+  var HOLE_Y = 0.41;
   var HOOK_CUT = [4.2, 7.8, 14];   // 컷이 바뀌는 시각(초) — 한 바퀴 14초
   function hookCut(t) { return t < HOOK_CUT[0] ? 0 : t < HOOK_CUT[1] ? 1 : 2; }
   function hookCam(Q, cut, snap) {
     var portrait = window.innerHeight > window.innerWidth, z = portrait ? 1.3 : 1.15, a, b;
     if (cut === 0) { a = [Q.rear + 2.3, Q.lat0 + 1.5, Q.deck + 1.55]; b = [Q.rear - 0.5, Q.lat0 - 0.1, Q.deck]; }
-    else if (cut === 1) { a = [Q.hole - 1.25, Q.lat + 0.75, 0.95]; b = [Q.hole, Q.lat, 0.55]; }
+    else if (cut === 1) { a = [Q.hole - 1.25, Q.lat + 0.75, 0.86]; b = [Q.hole, Q.lat, 0.46]; }
     else { a = [Q.hole - 2.7, Q.lat + 2.3, 1.55]; b = [Q.hole, Q.lat, 0.5]; }
     var c0 = P(b[0] + (a[0] - b[0]) * z, b[1] + (a[1] - b[1]) * z), c1 = P(b[0], b[1]);
     S.camTo = [c0.x, b[2] + (a[2] - b[2]) * z, c0.z]; S.lookTo = [c1.x, b[2], c1.z]; if (snap) { S.cam = S.camTo.slice(); S.look = S.lookTo.slice(); }
@@ -517,12 +518,14 @@ TG.Show = function (G) {
     }
     if (id === 'hook') {                                       // (v0.10.191) 근접 컷 셋 — ⓐ 트렁크 공구함 ⓑ 범퍼 마개 열기 ⓒ 끝까지 돌려 끼우기
       car = broken(50, l0, 'sedan');
-      var front = 50 - car.len / 2, rear = 50 + car.len / 2, hlat = l0 + car.wid * 0.24, deck = heightOf(car.m) * 0.72;
-      var hole = part(new THREE_.CylinderGeometry(0.09, 0.09, 0.04, 20), 0x07080a), hp = P(front - 0.02, hlat); hole.rotation.x = Math.PI / 2; hole.position.set(hp.x, 0.55, hp.z);
-      var cap = part(new THREE_.BoxGeometry(0.17, 0.17, 0.04), 0x8d6a3b);
+      var front = 50 - car.len / 2, rear = 50 + car.len / 2, hlat = l0 + car.wid * 0.31, deck = heightOf(car.m) * 0.72;
+      // (v0.10.193) 새 차체는 앞이 둥글다 — 범퍼 겉면을 앞에서 쏘아 재어 구멍을 그 자리에 붙인다(전조등 아래 범퍼 높이 HOLE_Y)
+      var ro = P(front - 1.5, hlat); car.m.updateMatrixWorld(true); var hitF = new THREE_.Raycaster(new THREE_.Vector3(ro.x, HOLE_Y, ro.z), new THREE_.Vector3(0, 0, 1), 0, 3).intersectObject(car.m)[0]; if (hitF) front = front - 1.5 + hitF.distance;
+      var hole = part(new THREE_.CylinderGeometry(0.07, 0.07, 0.04, 20), 0x07080a), hp = P(front - 0.012, hlat); hole.rotation.x = Math.PI / 2; hole.position.set(hp.x, HOLE_Y, hp.z);
+      var cap = part(new THREE_.BoxGeometry(0.15, 0.15, 0.03), 0x8d6a3b);
       // ⓐ 뒤: 열린 트렁크 — 어두운 속 · 세운 뚜껑 · 공구함(그 위에 견인고리)
-      block(car.wid * 0.7, 0.02, 1.0, 0x16181c, rear - 0.62, l0, deck + 0.01);
-      var lid = block(car.wid * 0.78, 1.0, 0.05, 0x8d6a3b, rear - 0.98, l0, deck + 0.47); lid.rotation.x = 0.35;
+      block(car.wid * 0.56, 0.02, 0.86, 0x16181c, rear - 0.62, l0, deck + 0.01);
+      var lid = block(car.wid * 0.62, 0.9, 0.05, 0x8d6a3b, rear - 0.98, l0, deck + 0.47); lid.rotation.x = 0.35;
       block(0.56, 0.14, 0.34, 0x30343a, rear - 0.55, l0 - 0.15, deck + 0.08);
       // 걸면 안 되는 부품(그림): 머플러(뒤 아래) · 서스펜션 암(앞바퀴 안쪽)
       var muf = part(new THREE_.CylinderGeometry(0.065, 0.065, 0.42, 12), 0x5a5f66), mp = P(rear - 0.05, l0 - car.wid * 0.28); muf.rotation.x = Math.PI / 2; muf.position.set(mp.x, 0.26, mp.z);
@@ -535,7 +538,7 @@ TG.Show = function (G) {
       hook.scale.setScalar(1.25); hook.rotation.order = 'YXZ'; scene.add(hook); S.live.push(hook);
       S.tow = { kind: 'hook', hole: front, lat: hlat, lat0: l0, rear: rear, deck: deck, hook: hook, cap: cap, cut: -1,
                 xArm: redX(front + 0.9, l0 + car.wid / 2 + 0.12, 0.32), xMuf: redX(rear + 0.25, l0 - car.wid * 0.28, 0.3),
-                tHook: label(T[0], front - 0.75, hlat, 1.12, '#ffcf3f'), tHole: label(T[1], front + 0.1, hlat - 0.85, 0.1, '#9fd0ff'),
+                tHook: label(T[0], front - 0.75, hlat, 1.12, '#ffcf3f'), tHole: label(T[1], front + 0.1, hlat - 0.85, -0.3, '#9fd0ff'),
                 tBox: label(T[2], rear - 0.55, l0 - 0.15, deck + 0.75, '#ffcf3f'), tArm: label(T[3], front + 0.9, l0 + car.wid / 2 + 0.12, 0.78, '#ff6b5a'), tMuf: label(T[4], rear + 0.25, l0 - car.wid * 0.28, 0.82, '#ff6b5a') };
       updateHook();
     }

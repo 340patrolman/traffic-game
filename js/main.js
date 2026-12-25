@@ -1112,10 +1112,12 @@
     function paintAvatar() {
       var av = TG.save.get('avatar', null) || { build: 'std', shades: false };
       document.querySelectorAll('.avpick[data-build]').forEach(function (b) { b.classList.toggle('sel', b.getAttribute('data-build') === (av.build || 'std')); });
+      document.querySelectorAll('.avpick[data-sex]').forEach(function (b) { b.classList.toggle('sel', (b.getAttribute('data-sex') === 'f') === !!av.female); });
       var sh = $('avShades'); if (sh) sh.classList.toggle('sel', !!av.shades);
     }
     document.querySelectorAll('.avpick[data-build]').forEach(function (b) { input.bindTap(b, function () { var av = TG.save.get('avatar', null) || {}; av.build = b.getAttribute('data-build'); TG.save.set('avatar', av); paintAvatar(); }); });
     input.bindTap($('avShades'), function () { var av = TG.save.get('avatar', null) || {}; av.shades = !av.shades; TG.save.set('avatar', av); paintAvatar(); });
+    document.querySelectorAll('.avpick[data-sex]').forEach(function (b) { input.bindTap(b, function () { var av = TG.save.get('avatar', null) || {}; av.female = b.getAttribute('data-sex') === 'f'; TG.save.set('avatar', av); paintAvatar(); }); });
     paintAvatar();
     // 주행 모드: 노멀 / 스포츠(일시정지 메뉴 · N 키)
     var optDr = $('optDrive');
@@ -1595,7 +1597,7 @@
     peds.noJaywalk = kid; traffic.quiet = kid;
     if (kid) peds.clearJaywalkers && peds.clearJaywalkers();
 
-    walker = new TG.Walker(scene, city, terrain, C, { kid: kid }); G.walker = walker;
+    walker = new TG.Walker(scene, city, terrain, C, { kid: kid, model: G.mode === 'tot' ? 'tot' : null }); G.walker = walker;
     if (G.mode === 'tot' && walker.rig && walker.rig.group) { walker.rig.group.scale.setScalar(0.8); if (TG.Humans && TG.Humans.fit) TG.Humans.fit(walker.rig, 1.03); }   // 4세 약 1.03m   // 4세는 더 작고 동글동글하게
     traffic.player = walker; peds.player = walker; peds.walker = walker; traffic.parkedCar = player;   // (v0.10.164) 세워 둔 순찰차(앞차 판정 · 좌회전 포켓 막힘 판정)
     G.timeLeft = C.WALK_SECONDS + (kid ? 120 : 0);

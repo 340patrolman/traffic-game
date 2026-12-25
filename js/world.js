@@ -126,7 +126,7 @@ TG.GeoBuilder.prototype.rbox = function (cx, y0, y1, cz, w, d, rad, color) {
   for (var c = 0; c < 4; c++) for (k = 0; k <= CS; k++) { var a = (c * CS + k) / (4 * CS) * Math.PI * 2, nx = Math.cos(a), ny = Math.sin(a); ring.push([cxs[c][0] + nx * rad, cxs[c][1] + ny * rad, nx, ny]); }
   var z0 = cz - d / 2, z1 = cz + d / 2;
   for (i = 0; i < ring.length; i++) { var r0 = ring[i]; this.pos.push(r0[0], r0[1], z0); this.nor.push(r0[2], r0[3], 0); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); this.pos.push(r0[0], r0[1], z1); this.nor.push(r0[2], r0[3], 0); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); }
-  for (i = 0; i < ring.length; i++) { var b = base + i * 2, b2 = base + ((i + 1) % ring.length) * 2; this.idx.push(b, b + 1, b2 + 1, b, b2 + 1, b2); }
+  for (i = 0; i < ring.length; i++) { var b = base + i * 2, b2 = base + ((i + 1) % ring.length) * 2; this.idx.push(b, b2 + 1, b + 1, b, b2, b2 + 1); }   // (v0.10.191) 감는 방향이 안쪽이라 화물 상자가 속이 뚫려 보였다
   this.n += ring.length * 2;
   for (var e = 0; e < 2; e++) {   // 앞·뒤 면
     var zz = e ? z1 : z0, nz = e ? 1 : -1, cb = this.n; this.pos.push(cx, (y0 + y1) / 2, zz); this.nor.push(0, 0, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);

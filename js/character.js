@@ -205,7 +205,7 @@ TG.Character = (function () {
     if (kid) g.scale.set(0.62, 0.62, 0.62);   // 머리를 크게 한 만큼 전체를 조금 줄여 아이 키를 유지한다
     R.hipY = HIP; R.torsoY = HIP + 0.4;
     // 외부 사람 모델(CC0, humans.js)이 준비돼 있으면 입힌다 — 이 리그는 조종간으로 남고 메시는 숨는다. 없으면 지금 그대로.
-    if (TG.Humans && !opts.noModel) { if (!(opts.model && TG.Humans.attach(R, opts.model))) TG.Humans.attach(R, kind); }   // opts.model: 내 경찰관 변형(humans.js)
+    if (TG.Humans && !opts.noModel) { if (!(opts.model && TG.Humans.attach(R, opts.model, opts))) TG.Humans.attach(R, kind === 'kid' && opts.female ? 'kidf' : kind, kind === 'civilian' ? opts : {}); }   // opts.model: 내 경찰관 변형(humans.js)
     return R;
   }
   function lerp(a, b, k) { return a + (b - a) * k; }
@@ -286,7 +286,8 @@ TG.Character = (function () {
   // ---- 행인용 경량 캐릭터(메시 5개: 몸통+머리, 팔 2, 다리 2 — 폰 성능): 얼굴·머리카락·신발·가방은 같은 품질, 관절은 어깨·엉덩이만 ----
   var liteCache = {};
   function lite(opts) {
-    opts = opts || {}; var key = [opts.shirt, opts.pants, opts.skin, opts.hair, opts.bag ? 1 : 0, opts.hat || 0, opts.female ? 1 : 0, opts.hairStyle || 0].join(':');   // ⚠ 머리 갈래도 열쇠에 넣는다 — 빠지면 갈래가 달라도 같은 형상이 돌아온다
+    opts = opts || {}; var hl = TG.Humans && TG.Humans.lite && TG.Humans.lite(opts); if (hl) return hl;   // 새 사람 모델(v0.10.192)
+    var key = [opts.shirt, opts.pants, opts.skin, opts.hair, opts.bag ? 1 : 0, opts.hat || 0, opts.female ? 1 : 0, opts.hairStyle || 0].join(':');   // ⚠ 머리 갈래도 열쇠에 넣는다 — 빠지면 갈래가 달라도 같은 형상이 돌아온다
     var geo = liteCache[key];
     if (!geo) {
       var skin = opts.skin || C.SKIN, hair = opts.hair || C.HAIR, shirt = opts.shirt || 0x3b6fd1, pants = opts.pants || 0x2b3140, HIP = 0.92;
