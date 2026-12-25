@@ -338,4 +338,4 @@ v0.6 ~ v0.10.147 의 판별 설계·결정·소유자 지시는 **`CLAUDE-HISTOR
 - v0.10.192(2026-12-23) — 🚗 일반 차량 네 종류(승용·해치백·SUV·승합) 차체를 새로 짬(js/carbody.js) · 트럭 짐칸이 뚫려 보이던 것
 - v0.10.193(2026-12-23) — 👮 3D 사람을 전부 새로(js/people-data.js · tools/people-bake.py) · 🏢 지구대 구경 사람은 소유자 그림(js/patrol-people.js) · 복장 규칙
 - v0.10.194(2026-12-25) — 🚓 순찰차 새 차체: 아이오닉5 · 쏘나타 디 엣지(js/patrolcar.js · 도색 값은 맨 위 LIVERY 한 곳) · 순찰차 제동등이 안 켜지던 것 · 제동할 때 바퀴가 땅에 붙어 있게
-- v0.10.195(2026-12-25) — 🚧 유입 조절 보여주기(`?show=inflow` · js/inflow.js 무대): 정지선 앞에서 미리 막기, 현장 네 곳 일곱 장면 · 글은 laws.json show.inflow(field = 소유자 현장 기준)
+- v0.10.195(2026-12-25) — 🚧 유입 조절 보여주기(`?show=inflow` · js/inflow.js 무대): 정지선 앞에서 미리 막기, 현장 네 곳 여덟 장면 · 글은 laws.json show.inflow(field = 소유자 현장 기준)
