@@ -70,6 +70,12 @@
     u.legL.rotation.x = a; u.legR.rotation.x = -a; u.armL.rotation.x = -a * 0.8; u.armR.rotation.x = a * 0.8;
   }
   function lightbar(parent, T) {
+    var pk = parent.userData.patrol;
+    if (pk && TG.PatrolCar) {   // (v0.10.194) 새 순찰차: 지붕 경광등 유리 위에 켜진 빛을 덧씌운다 · 깜빡이는 전조등·후미등 끝
+      var bs = TG.PatrolCar.barLamps(pk), lit = {}; ['R', 'B'].forEach(function (k) { var m = bs[k]; m.material.color.setHex(TG.PatrolCar.BAR[k === 'R' ? 'red' : 'blue'].on).convertSRGBToLinear(); m.scale.set(1.03, 1.12, 1.06); parent.add(m); lit[k] = m; });
+      var hz2 = []; [1, -1].forEach(function (sg) { [true, false].forEach(function (f) { var b = TG.PatrolCar.blinker(pk, sg, f); parent.add(b); hz2.push(b); }); });
+      return { red: lit.R, blue: lit.B, hz: hz2 };
+    }
     function dome(c) { var m = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: c })); m.scale.set(1, 0.42, 0.62); return m; }
     var r = dome(0xff2a1a), b = dome(0x2a6bff), y = 1.46;
     r.position.set(-0.3, y, -0.1); b.position.set(0.3, y, -0.1);

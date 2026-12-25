@@ -478,6 +478,8 @@
       bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.33, metalness: 0.22, envMapIntensity: 0.45 });
       glassMat = new THREE.MeshStandardMaterial({ color: 0x0d141b, transparent: true, opacity: 0.84, depthWrite: false, roughness: 0.05, metalness: 0.0, envMapIntensity: 0.55 });   // 멀리서 보는 차는 실내 상자가 비치면 오히려 거칠어 보인다 — 짙은 유리(위반 장면은 vpic 그림 카드가 맡는다)
     }
+    var pk = TG.PatrolCar ? TG.PatrolCar.kindOf(type) : null;
+    if (pk) { var pg = new THREE.Group(), pm = TG.PatrolCar.build(pk); pg.rotation.order = 'YXZ'; pg.add(pm); pg.userData.T = TG.vehmesh.TYPES[type]; pg.userData.bar = pm.userData.bar; pg.userData.patrol = pk; return pg; }   // (v0.10.194) 새 순찰차
     var m = new THREE.Mesh(TG.vehmesh.build(type, color, false, { noGlass: true }), bodyMat);
     m.castShadow = true; var g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(m);
     var gl = new THREE.Mesh(TG.vehmesh.glass(type), glassMat); gl.userData.glass = true; g.add(gl);

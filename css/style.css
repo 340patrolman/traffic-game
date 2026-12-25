@@ -2237,6 +2237,10 @@ body.showmode #hud,body.showmode #touch,body.showmode #title,body.showmode .over
 /* v0.10.191 🪝 견인 편 끌기 장면의 속도 칸(한도는 laws.json incidentScene.tow.speedKmh) */
 #showUI .sh-speed{position:absolute;left:calc(12px + var(--sa-l));top:calc(64px + var(--sa-t));min-width:148px;padding:7px 12px 9px;border-radius:14px;background:rgba(9,14,26,.86);border:2px solid var(--accent);display:grid;grid-template-columns:auto 1fr;align-items:baseline;column-gap:6px}
 #showUI .sh-speed[hidden]{display:none}
+#showUI .sh-phase{position:absolute;left:calc(12px + var(--sa-l));top:calc(62px + var(--sa-t));padding:7px 14px;border-radius:12px;background:rgba(9,14,26,.86);border:2px solid var(--accent);font-size:17px;font-weight:800;color:var(--accent)}   /* 유입 조절 편: 막기 전 · 놓는 중 · 막은 뒤 */
+#showUI .sh-phase[hidden]{display:none}
+#showUI .sh-phase.a{border-color:#ff6b5a;color:#ff9b8f}
+#showUI .sh-phase.c{border-color:#7ee08f;color:#7ee08f}
 #showUI .sh-speed .k{grid-column:1/-1;font-size:12px;color:#c3cddb;font-weight:700}
 #showUI .sh-speed b{font-size:34px;line-height:1;color:#7ee08f;font-variant-numeric:tabular-nums}
 #showUI .sh-speed .u{font-size:14px;color:#c3cddb}

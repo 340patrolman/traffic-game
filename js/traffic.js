@@ -306,13 +306,14 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     car.wanted = opts.wanted !== undefined ? !!opts.wanted : (!car.isMoto && !car.isBike && !car.isPM && !car.isBus && rng() < 0.02 * (self.wantedBoost || 1));
     var twoW = car.isMoto || car.isBike || car.isPM;
     // 승용·소형 승합·픽업은 유리를 반투명으로 따로 그리고 운전자를 태운다 — 손에 든 휴대전화와 거치대를 밖에서 보고 가려야 한다
-    var see = !twoW && type !== 'bus' && type !== 'truck';
-    var mesh = new THREE.Mesh(TG.vehmesh.build(type, color, false, twoW ? { noRider: true, helmet: car.pmHelmet, two: car.pmTwo } : (see ? { noGlass: true } : null)), bodyMat); mesh.castShadow = true;
+    var patrol = TG.PatrolCar && TG.PatrolCar.kindOf(type);   // (v0.10.194) 순찰차(후미 안전조치 차)는 새 모형 — 유리가 짙어 운전자를 태우지 않는다
+    var see = !twoW && type !== 'bus' && type !== 'truck' && !patrol;
+    var mesh = patrol ? TG.PatrolCar.build(patrol) : new THREE.Mesh(TG.vehmesh.build(type, color, false, twoW ? { noRider: true, helmet: car.pmHelmet, two: car.pmTwo } : (see ? { noGlass: true } : null)), bodyMat); mesh.castShadow = true;
     var g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(mesh);
     if (TG.tex.contactShadow) g.add(TG.tex.contactShadow(T.w * (twoW ? 1.6 : 1.42), T.l * 1.14, twoW ? 0.40 : 0.60));   // 🌑 차 밑 접촉 그림자 — 없으면 차가 떠 보인다
     if (!twoW && car.trait !== 'nolight') {   // 💡 전조등(앞) · 미등(뒤) — 밤에만 보인다
       for (var ls = -1; ls <= 1; ls += 2) {
-        var LMP = TG.CarBody && TG.CarBody.has(type) ? TG.CarBody.lamps(type) : null;   // (v0.10.191) 새 차체는 앞뒤가 둥글어 등 자리를 곡면에서 받는다
+        var LMP = patrol ? TG.PatrolCar.lamps(type) : TG.CarBody && TG.CarBody.has(type) ? TG.CarBody.lamps(type) : null;   // (v0.10.191) 새 차체는 앞뒤가 둥글어 등 자리를 곡면에서 받는다
         var hl = new THREE.Mesh(lampGeo, headLampMat); if (LMP) hl.position.set(ls * LMP.head[0], LMP.head[1], LMP.head[2]); else hl.position.set(ls * T.w * 0.33, 0.66, T.l / 2 + 0.02); g.add(hl);
         var hf = new THREE.Sprite(headFlareMat); hf.scale.set(1.3, 0.8, 1); hf.position.set(hl.position.x, hl.position.y, hl.position.z + 0.10); g.add(hf);
         var tl = new THREE.Mesh(lampGeo, tailLampMat); if (LMP) tl.position.set(ls * LMP.tail[0], LMP.tail[1], LMP.tail[2]); else tl.position.set(ls * T.w * 0.36, 0.78, -T.l / 2 - 0.02); tl.rotation.y = Math.PI; g.add(tl);
@@ -320,7 +321,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     }
     if (!twoW) {   // 제동등 둘(한 묶음 — 켜고 끄기는 visible 하나로)
       var bg = new THREE.Group();
-      for (var bs2 = -1; bs2 <= 1; bs2 += 2) { var bl = new THREE.Mesh(brakeGeo, brakeLampMat); if (TG.CarBody && TG.CarBody.has(type)) { var BLP = TG.CarBody.lamps(type).tail; bl.position.set(bs2 * BLP[0], BLP[1], BLP[2] - 0.01); } else bl.position.set(bs2 * T.w * 0.36, 0.80, -T.l / 2 - 0.03); bl.rotation.y = Math.PI; bg.add(bl); }
+      for (var bs2 = -1; bs2 <= 1; bs2 += 2) { var bl = new THREE.Mesh(brakeGeo, brakeLampMat); if (patrol || (TG.CarBody && TG.CarBody.has(type))) { var BLP = (patrol ? TG.PatrolCar : TG.CarBody).lamps(type).tail; bl.position.set(bs2 * BLP[0], BLP[1], BLP[2] - 0.01); } else bl.position.set(bs2 * T.w * 0.36, 0.80, -T.l / 2 - 0.03); bl.rotation.y = Math.PI; bg.add(bl); }
       bg.visible = false; g.add(bg); car.brakeGroup = bg;
     }
     if (see) {
@@ -360,7 +361,8 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
         g.add(rg.group); car.riders.push(rg);
       }
     }
-    var bl = new THREE.Mesh(new THREE.BoxGeometry(T.w * 0.8, 0.14, 0.06), brakeMat); bl.position.set(0, T.pts[1][1] * 0.82 + 0.08, -T.l / 2 - 0.03); bl.visible = false; g.add(bl); car.brakeLamp = bl;
+    if (patrol) car.patrolBar = mesh.userData.bar;
+    var bl = new THREE.Mesh(new THREE.BoxGeometry(T.w * 0.8, patrol ? 0.05 : 0.14, 0.06), brakeMat); bl.position.set(0, patrol ? TG.PatrolCar.lamps(type).tail[1] : T.pts[1][1] * 0.82 + 0.08, -T.l / 2 - 0.03); bl.visible = false; g.add(bl); car.brakeLamp = bl;
     var sp = new THREE.Sprite(markerMat); sp.scale.set(1.6, 1.6, 1); sp.position.set(0, (T.bus ? 4.2 : 3.2), 0); sp.visible = false; g.add(sp); car.marker = sp;
     // 방향지시등(앞뒤 모서리, 주황) — +x 가 차 왼쪽
     var hy2 = T.pts[1][1] * 0.82 + 0.08; car.blinkL = []; car.blinkR = [];
@@ -600,6 +602,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     if (car.mode === 'incident') {   // 현장 차량: 비상등(양쪽 깜빡이)만 켜고 정지
       var on = ((self.time * 1.4) % 1) < 0.5;
       for (var bi3 = 0; bi3 < car.blinkL.length; bi3++) { car.blinkL[bi3].visible = on; car.blinkR[bi3].visible = on; }
+      if (car.patrolBar) TG.PatrolCar.flash(car.patrolBar, self.time, true);   // 🚓 서 있는 순찰차도 경광등이 번쩍인다
       if (car.beacon) { var fast = ((self.time * 3.4) % 1) < 0.5; car.beacon[0].visible = fast; car.beacon[1].visible = !fast; }
       car.braking = true; car.brakeLamp.visible = true;
       return;

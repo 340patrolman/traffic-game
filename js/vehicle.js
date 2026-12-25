@@ -24,12 +24,12 @@
     var MESH = { sedan: 'police', hsuv: 'phsuv', suv: 'psuv', gsedan: 'pgsedan', flag: 'pflag' };
     var s = this.spec, type = MESH[s.id] || 'police', T = TG.vehmesh.TYPES[type];
     this.T = T;
-    this.body = new THREE.Mesh(TG.vehmesh.build(type, 0xf6f7f9, true), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.33, metalness: 0.22, envMapIntensity: 0.45 }));
+    // (v0.10.194) 쏘나타·아이오닉 5 는 새 순찰차(js/patrolcar.js) — 차체·도색·경광등·등화 자리가 거기서 온다. 나머지 등급은 종전 로프트 그대로
+    var PC = TG.PatrolCar || null, pc = PC ? PC.kindOf(type) : null; this.pc = pc;
+    this.body = pc ? new THREE.Mesh(PC.geometry(pc), PC.material(pc)) : new THREE.Mesh(TG.vehmesh.build(type, 0xf6f7f9, true), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.33, metalness: 0.22, envMapIntensity: 0.45 }));
     this.body.castShadow = true;
     var g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(this.body);
-    // 전기 SUV 순찰차는 실물 사진대로 만든 차체(js/patrolev.js)를 쓴다 — 바퀴·경광등·등화·실내는 아래 공통 코드 그대로
-    var ev = type === 'psuv' && TG.PatrolEV ? TG.PatrolEV : null;
-    if (ev) { this.body.visible = false; var evg = ev.build(); evg.rotation.y = -Math.PI / 2; g.add(evg); this.evBody = evg; }
+    this.sideMir = null; if (pc) { this.sideMir = new THREE.Mesh(PC.mirrorGeometry(pc), PC.material(pc)); this.sideMir.castShadow = true; g.add(this.sideMir); }
     var LAY = TG.vehmesh.layout(T); this.layout = LAY;
     // 차내 시점 실내(추적 시점에서는 숨김)
     this.interior = new THREE.Mesh(TG.vehmesh.interior(T), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, color: 0x6a6f76 }));   // color 는 정점색에 곱해진다(실내는 햇빛 노출을 낮춰 어둡게)
@@ -80,15 +80,16 @@
       df.position.set(sgn * LAY.screen.x, LAY.screen.y, LAY.screen.z + 0.015); df.rotation.y = sgn * 0.30; df.visible = false;
       g.add(dm); g.add(df); this.mirrorMeshes.push(dm, df);
     }
-    var roofY = ev ? ev.ROOF : TG.vehmesh.roofY(T), barY = roofY + 0.15, l = T.l, w = T.w, bz = ev ? 0.05 : -l * 0.04;
+    var roofY = TG.vehmesh.roofY(T), barY = roofY + 0.15, l = T.l, w = T.w, bz = -l * 0.04, BL = pc ? PC.barLamps(pc) : null;
+    if (BL) { roofY = BL.y; barY = BL.y + 0.127; bz = BL.z; }
     // 경광등 바(참고 사진): 낮은 받침 + 적(우)·청(좌) LED 바 + 흰 중앙 모듈 + 앞쪽 카메라 돔. 사이렌 시 좌우 번갈아 스트로브.
     var barBase = new THREE.Mesh(new THREE.BoxGeometry(1.20, 0.05, 0.30), new THREE.MeshLambertMaterial({ color: 0x1a1e24 }));
-    barBase.position.set(0, roofY + 0.085, bz); g.add(barBase);
+    barBase.position.set(0, roofY + 0.085, bz);
     this.barR = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.13, 0.26), new THREE.MeshBasicMaterial({ color: 0x7a1010 }));
     this.barB = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.13, 0.26), new THREE.MeshBasicMaterial({ color: 0x102270 }));
     this.barR.position.set(-0.32, barY, bz); this.barB.position.set(0.32, barY, bz);
-    // 전기 SUV 는 실물 사진대로 — **앞에서 볼 때 왼쪽 청 · 오른쪽 적** = 조수석(−x) 청 · 운전석(+x) 적
-    if (ev) { this.barR.position.x = 0.32; this.barB.position.x = -0.32; }
+    // 새 순찰차 둘은 실물 사진대로 — **앞에서 볼 때 왼쪽 청 · 오른쪽 적** = 조수석(−x) 청 · 운전석(+x) 적(PatrolCar.LIVERY.barDriver 한 곳에서 바꾼다)
+    if (BL) { this.barR = BL.R; this.barB = BL.B; }
     // 🚨 경광등 빛(v0.10.38 · 제미나이 검토 「경광등 빛이 바닥·벽에 번지게」): 지붕 위 점광원 하나가 적·청을 번갈아 비춘다.
     //  **늘 장면에 둔다**(세기만 0) — 켜고 끌 때 빛 개수가 바뀌면 모든 재질이 셰이더를 다시 만들어 화면이 한 번 멈춘다.
     this.sirenLight = new THREE.PointLight(0xff2a1a, 0, 24, 2); this.sirenLight.position.set(0, barY + 0.35, bz); g.add(this.sirenLight);
@@ -100,7 +101,7 @@
     dome.position.set(0, barY + 0.02, bz + 0.22);
     var lens = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 10), new THREE.MeshBasicMaterial({ color: 0x0a0c10 }));
     lens.rotation.x = Math.PI / 2; lens.position.set(0, barY + 0.03, bz + 0.29);
-    g.add(this.barR); g.add(this.barB); g.add(barW); g.add(barTop); g.add(dome); g.add(lens);
+    g.add(this.barR); g.add(this.barB); if (!pc) { g.add(barBase); g.add(barW); g.add(barTop); g.add(dome); g.add(lens); }   // 새 순찰차는 받침·탐조등이 차체에 붙어 있다
     // 핸들(순찰차 사진 참고): 가죽 림(아래가 살짝 평평), 3스포크(크롬 인서트), 둥근 에어백 패드 + 엠블럼, 컬럼 슈라우드. 로컬 z 축이 운전자 쪽, 조향 시 z 축으로 돈다
     this.steer3d = new THREE.Group();
     var rimMat = new THREE.MeshStandardMaterial({ color: 0x111417, roughness: 0.55, metalness: 0.05 }), spokeMat = new THREE.MeshStandardMaterial({ color: 0x1c2027, roughness: 0.5, metalness: 0.1 });
@@ -135,16 +136,19 @@
     var tint = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.92, wsLen * 0.16), new THREE.MeshBasicMaterial({ color: 0x1a2a44, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
     tint.position.set(0, wsLen * 0.42, 0.001); this.windshield.add(tint);
     this.mirrorMeshes.push(this.windshield);
-    var pr = TG.vehmesh.profile(T), topR = pr.top(pr.zr), hy = ev ? 0.88 : Math.min(topR - 0.12, T.belt - 0.15);   // 전기 SUV: 뒤 픽셀 램프 높이
-    this.brakeLamp = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
-    this.brakeLamp.position.set(0, hy, ev ? -2.43 : -l / 2 - 0.02);   // 전기 SUV 는 후면 도색 판(−2.40)보다 뒤에 this.brakeLamp.visible = false; g.add(this.brakeLamp);
-    this.revLamp = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-    this.revLamp.position.set(0, hy - 0.12, ev ? -2.43 : -l / 2 - 0.02); this.revLamp.visible = false; g.add(this.revLamp);
+    var pr = TG.vehmesh.profile(T), topR = pr.top(pr.zr), hy = Math.min(topR - 0.12, T.belt - 0.15);
+    //  ⚠ v0.9.97 부터 「this.brakeLamp … g.add」 가 줄 끝 주석에 먹혀 **내 순찰차의 제동등이 한 번도 켜지지 않았다** — v0.10.194 에서 고침
+    this.brakeLamp = pc ? PC.lampMesh(pc, 'brk', 0xff1206) : new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
+    if (!pc) this.brakeLamp.position.set(0, hy, -l / 2 - 0.02);
+    this.brakeLamp.visible = false; g.add(this.brakeLamp);
+    this.revLamp = pc ? PC.lampMesh(pc, 'rev', 0xffffff) : new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    if (!pc) this.revLamp.position.set(0, hy - 0.12, -l / 2 - 0.02);
+    this.revLamp.visible = false; g.add(this.revLamp);
     // 방향지시등(앞뒤 모서리 4개, 주황). this.signal = 'L'|'R'|null, 0.5초 주기로 깜빡인다. +x 가 왼쪽
     var blinkMat = new THREE.MeshBasicMaterial({ color: 0xffa000 }); this.blinkL = []; this.blinkR = []; this.signal = null; this.sigT = 0;
     [[1, l / 2 + 0.01], [1, -l / 2 - 0.01], [-1, l / 2 + 0.01], [-1, -l / 2 - 0.01]].forEach(function (bp) {
-      var b = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.05), blinkMat);
-      b.position.set(bp[0] * w * 0.40, ev ? (bp[1] > 0 ? 0.80 : 0.90) : hy + 0.10, ev ? (bp[1] > 0 ? 2.43 : -2.43) : bp[1]);   // 전기 SUV: 앞은 전조등 옆, 뒤는 램프 바 끝
+      var b = pc ? PC.blinker(pc, bp[0], bp[1] > 0) : new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.05), blinkMat);
+      if (!pc) b.position.set(bp[0] * w * 0.40, hy + 0.10, bp[1]);
       b.visible = false; g.add(b); (bp[0] > 0 ? this.blinkL : this.blinkR).push(b);
     }, this);
     // 바퀴(앞바퀴 조향)
@@ -152,13 +156,15 @@
     var wgeo = TG.vehmesh.wheelGeo(T.wheelR, !!T.detail), wmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.25, envMapIntensity: 0.5 });   // 림이 빛을 받게(v0.10.35 — Lambert 는 반짝임이 0)
     var pairs = [[-1, 1], [1, 1], [-1, -1], [1, -1]];
     for (var i = 0; i < 4; i++) {
-      var wh = new THREE.Mesh(wgeo, wmat); wh.position.set(pairs[i][0] * (w / 2 - (ev ? 0.10 : 0.15)), T.wheelR, pairs[i][1] * (T.wb ? T.wb / 2 : l * 0.31));   // 축거가 정해진 차(전기 SUV 3.0m)는 그대로
+      var wh = pc ? new THREE.Mesh(PC.wheelGeometry(pc, pairs[i][0]), PC.material(pc)) : new THREE.Mesh(wgeo, wmat);
+      if (pc) { var ax = PC.SPEC[pc]; wh.castShadow = true; wh.position.set(pairs[i][0] * (ax.W / 2 - 0.135), ax.WR, ax.L / 2 - ax.WS[pairs[i][1] > 0 ? 0 : 1]); this.wheelY = ax.WR; }
+      else wh.position.set(pairs[i][0] * (w / 2 - 0.15), T.wheelR, pairs[i][1] * (T.wb ? T.wb / 2 : l * 0.31));   // 축거가 정해진 차는 그대로
       wh.rotation.order = 'YXZ';   // 조향(Y)을 먼저, 구름(X)을 나중에 — XYZ 이면 조향이 구름축에 끌려가 바퀴가 비틀린다
       g.add(wh); this.wheels.push(wh);
     }
     // 도색 데칼(참고 사진 순찰차): 옆면 청색 스우시 띠 + 황색 테두리 + 앞문 엠블럼 + 뒷문 「경찰 POLICE」, 후드 청색 쐐기 + 엠블럼, 트렁크 「112」
     // +x 는 차 왼쪽(운전석). 왼쪽 데칼은 u 가 뒤→앞으로 가며 +z 로 진행, 오른쪽은 글자가 거꾸로 보이지 않게 flip 텍스처.
-    if (!ev) {   // 전기 SUV 는 차체가 제 도색(측면·후면·전면·보닛)을 갖고 있다
+    if (!pc) {   // 새 순찰차는 차체가 제 도색을 갖고 있다
     var decalOpts = { transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
     var decL = new THREE.Mesh(TG.vehmesh.sideDecal(T, 1), new THREE.MeshLambertMaterial(Object.assign({ map: TG.tex.liverySide(true) }, decalOpts)));
     var decR = new THREE.Mesh(TG.vehmesh.sideDecal(T, -1), new THREE.MeshLambertMaterial(Object.assign({ map: TG.tex.liverySide(false) }, decalOpts)));
@@ -175,8 +181,8 @@
     }
     }
     // ---- 승강식 전광판: 경광등 뒤에서 올라와 글자와 화살표를 보여 준다(사고·고장 현장) ----
-    roofY = ev ? ev.ROOF : TG.vehmesh.roofY(T); var sg = new THREE.Group();
-    sg.position.set(0, roofY + 0.06, -l * 0.10);
+    if (!pc) roofY = TG.vehmesh.roofY(T); var sg = new THREE.Group();
+    sg.position.set(0, roofY + 0.06, pc ? bz - 0.30 : -l * 0.10);
     var armMat = new THREE.MeshLambertMaterial({ color: 0x9aa2ab });
     var arms = new THREE.Group();
     for (var ai = -1; ai <= 1; ai += 2) {
@@ -197,6 +203,7 @@
     sg.add(board);
     sg.visible = false; g.add(sg);
     this.sign = { group: sg, board: board, arms: arms, face: face, k: 0, on: false, text: '사고 처리 중', arrow: 'left' };
+    if (pc && TG.tex.contactShadow) { this.under = TG.tex.contactShadow(w * 1.42, l * 1.12, 0.72); this.under.position.y = 0.035; g.add(this.under); }   // 🌑 차 밑 접촉 그림자 — 교통 차량과 같은 것(없으면 순찰차만 떠 보였다)
     this.mesh = g; scene.add(g); this.syncMesh();
 
   };
@@ -359,8 +366,14 @@
     var hL = city.heightAt(this.pos.x + rx2 * 0.9, this.pos.z + rz2 * 0.9, this.y), hR = city.heightAt(this.pos.x - rx2 * 0.9, this.pos.z - rz2 * 0.9, this.y);
     var groundPitch = -Math.atan2(hA - hB, 4), groundRoll = Math.atan2(hR - hL, 1.8);
     var pitchT = TG.clamp(-T.aLong * 0.012, -0.06, 0.07), rollT = TG.clamp(T.aLat * 0.012, -0.08, 0.08);
+    if (this.pc) { pitchT *= 0.6; rollT *= 0.7; }   // 차체 숙임 최대 4도 → 2.4도 (그림만) — 새 차체는 앞 범퍼가 낮아 4도면 땅에 닿는다
     this.pitch += (groundPitch + pitchT - this.pitch) * Math.min(1, dt * 8);
     this.roll += (groundRoll + rollT - this.roll) * Math.min(1, dt * 8);
+    if (this.pc) {   // 서스펜션(그림만 · 물리 무변경): 앞으로 숙이고 옆으로 기우는 것은 차체뿐이고 바퀴는 땅에 붙어 있다 — 종전엔 제동하면 앞바퀴가 땅에 묻히고 뒷바퀴가 떴다
+      this.dynP = (this.dynP || 0) + (pitchT - (this.dynP || 0)) * Math.min(1, dt * 8); this.dynR = (this.dynR || 0) + (rollT - (this.dynR || 0)) * Math.min(1, dt * 8);
+      for (var wi2 = 0; wi2 < 4; wi2++) { var wq = this.wheels[wi2]; wq.position.y = this.wheelY + wq.position.z * this.dynP - wq.position.x * this.dynR; }
+      if (this.under) this.under.rotation.set(-this.dynP, 0, -this.dynR);   // 차 밑 그림자도 땅에 붙어 있게
+    }
     this.brakeLamp.visible = (c.brake > 0 || wantRev) && vF > 0.3;
     this.revLamp.visible = this.gear === 'R';
     this.sigT += dt; var sigOn = (this.signal || this.hazard) && ((this.sigT * 1.6) % 1) < 0.5;   // 비상등(hazard, v0.10.49)은 좌우가 함께
@@ -371,12 +384,12 @@
     if (this.siren) {
       this.sirenPhase += dt * 12;
       var ph = this.sirenPhase % 4, redOn = ph < 1 || (ph >= 2 && ph < 2.5), blueOn = (ph >= 1 && ph < 2) || ph >= 3;   // 더블 플래시 스트로브
-      this.barR.material.color.setHex(redOn ? 0xff2a1a : 0x7a1010); this.barB.material.color.setHex(blueOn ? 0x3a78ff : 0x102270);
+      if (this.pc) TG.PatrolCar.flash(this, this.sirenPhase / 12, true); else { this.barR.material.color.setHex(redOn ? 0xff2a1a : 0x7a1010); this.barB.material.color.setHex(blueOn ? 0x3a78ff : 0x102270); }
       if (this.sirenLight) {   // 밤·비·눈에 또렷하게, 낮에는 살짝(게임 설계값)
         var dim = TG.nightNow ? 3.2 : (TG.wetNow ? 1.6 : 0.5);
         this.sirenLight.color.setHex(redOn ? 0xff2a1a : 0x3a78ff); this.sirenLight.intensity = (redOn || blueOn) ? dim : 0;
       }
-    } else if (this.sirenPhase !== 0) { this.sirenPhase = 0; this.barR.material.color.setHex(0x7a1010); this.barB.material.color.setHex(0x102270); if (this.sirenLight) this.sirenLight.intensity = 0; }
+    } else if (this.sirenPhase !== 0) { this.sirenPhase = 0; if (this.pc) TG.PatrolCar.flash(this, 0, false); else { this.barR.material.color.setHex(0x7a1010); this.barB.material.color.setHex(0x102270); } if (this.sirenLight) this.sirenLight.intensity = 0; }
     this.steer3d.rotation.z = -this.steer * 1.4;   // 핸들 회전(좌회전 +steer → 반시계)
     this.signUpdate(dt);                           // 승강식 전광판
     this.syncMesh();
@@ -414,7 +427,7 @@
     this.interior.visible = c; this.cluster.visible = c; this.nav.visible = c; this.mdt.visible = c; this.steer3d.visible = c;
     for (var i = 0; i < this.mirrorMeshes.length; i++) this.mirrorMeshes[i].visible = c;
     this.brakeLamp.visible = false; this.revLamp.visible = false;
-    if (this.evBody && this.evBody.userData.glass) this.evBody.userData.glass.forEach(function (m) { m.visible = !c; });   // 차내에서는 바깥 유리판을 숨긴다
+    if (this.sideMir) this.sideMir.visible = !c;   // 차내에서는 거울 화면이 달린 게임의 거울이 대신한다
     if (c) { this.drawCluster(); this.drawMDT(); }
   };
   // 디지털 계기판: 왼쪽 큰 속도 숫자 + 위쪽 속도 아크, 가운데 제한속도 표지, 오른쪽 기어·경광등·정지거리·남은 시간

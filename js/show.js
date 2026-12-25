@@ -180,7 +180,8 @@ TG.Show = function (G) {
   }
   // 장면용 차(교통 AI 밖 — 우리가 움직인다). 열쇠마다 한 번만 만들고 다시 쓴다
   function prop(key, type, color) {
-    var m = S.props[key]; if (!m) m = S.props[key] = new THREE_.Mesh(TG.vehmesh.build(type, color, false), new THREE_.MeshLambertMaterial({ vertexColors: true }));
+    var pk = TG.PatrolCar && TG.PatrolCar.kindOf(type), m = S.props[key]; if (!m && pk) { m = S.props[key] = TG.PatrolCar.build(pk); m.rotation.order = 'YXZ'; }
+    if (!m) m = S.props[key] = new THREE_.Mesh(TG.vehmesh.build(type, color, false), new THREE_.MeshLambertMaterial({ vertexColors: true }));
     scene.add(m); S.live.push(m); return m;
   }
   function putCar(m, back, lat, yaw) { var p = P(back, lat); m.position.set(p.x, 0, p.z); m.rotation.y = TG.DIR_HEADING[S.L.d] + (yaw || 0); }
@@ -394,10 +395,10 @@ TG.Show = function (G) {
   function shoulderSpot() { return { back: ARRIVE_BACK - G.player.len / 2 - 3, lat: S.L.half + 0.6 }; }   // 내린 경찰관이 서는 차 흐름 바깥
   // 장면용 차에 비상등(네 귀퉁이 주황) · police 면 지붕 경광등(빨강·파랑 번갈아). S.blink 에 넣으면 깜박이고, 장면이 바뀔 때 치워진다
   function carLights(m, police) {
-    var g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); var bb = g.boundingBox, L = bb.max.z - bb.min.z, W = bb.max.x - bb.min.x, H = bb.max.y;
+    var g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); var bb = g.boundingBox, PT = m.userData.patrol && TG.vehmesh.TYPES.police, L = PT ? PT.l : bb.max.z - bb.min.z, W = PT ? PT.w : bb.max.x - bb.min.x, H = bb.max.y;
     var add = function (w, h, d, color, x, y, z, alt) { var b = new THREE_.Mesh(new THREE_.BoxGeometry(w, h, d), new THREE_.MeshBasicMaterial({ color: color })); b.position.set(x, y, z); b.userData.alt = !!alt; m.add(b); S.blink.push(b); return b; };
     [-1, 1].forEach(function (a) { [-1, 1].forEach(function (c) { add(0.22, 0.16, 0.14, 0xffa51f, c * (W / 2 - 0.2), 0.78, a * (L / 2 + 0.02)); }); });
-    if (police) { add(0.4, 0.12, 0.3, 0xff2a2a, -0.24, H + 0.06, 0, false); add(0.4, 0.12, 0.3, 0x2a6bff, 0.24, H + 0.06, 0, true); }
+    if (police && !m.userData.bar) { add(0.4, 0.12, 0.3, 0xff2a2a, -0.24, H + 0.06, 0, false); add(0.4, 0.12, 0.3, 0x2a6bff, 0.24, H + 0.06, 0, true); }
   }
   // 후미 순찰차(2호차): drive = 뒤에서 달려와 고장차 뒤 38m 에 비스듬히 선다 · 아니면 이미 서 있다
   function tailCar(drive) {
@@ -408,6 +409,7 @@ TG.Show = function (G) {
   function updateTail() {
     var Q = S.tail; if (!Q) return;
     var u = Q.from === TAIL_BACK ? 1 : EASE((S.t - 0.3) / 4.4), back = Q.from + (TAIL_BACK - Q.from) * u, l1 = lane(S.L.n - 2);
+    if (Q.m.userData.bar) TG.PatrolCar.flash(Q.m.userData.bar, S.t, true);
     putCar(Q.m, back, l1 + 0.6 * EASE((u - 0.6) / 0.4), TAIL_YAW * EASE((u - 0.72) / 0.28));
   }
   // 도착: 1호차가 뒤에서 와 고장차 뒤에 서고 → 왼쪽(차도측) 사이드미러로 뒤를 보고 → 차도측 문을 천천히 열고 내린다. 낮은 3인칭
@@ -731,6 +733,45 @@ TG.Show = function (G) {
     }
   }
 
+  // ---------- 🚧 유입 조절 편(v0.10.195) — 무대·차는 js/inflow.js, 글은 laws.json show.inflow. 여기는 이름표·경찰관·카메라 ----------
+  //  P(back, lat) = 무대 교차로 중심에서 「남쪽 back · 동쪽 lat」(교차로 편과 같다)
+  var IO = { x: -6000, z: 0 }, FLAT = { heightAt: function () { return 0; } };   // 지도 밖 빈 자리
+  function placeInflow() { var nd = city.nodes[1] && city.nodes[1][1]; return nd && TG.Inflow ? { i: 1, j: 1, x: IO.x, z0: IO.z, node: nd, d: 1, n: 6, half: 20, up: 0, inflow: true } : null; }
+  // 이름표 자리: [남쪽, 동쪽, 높이, 색, 언제(0 막기 전 · 1 막은 뒤 · 없으면 늘)] — 글은 laws.json labels 순서
+  var RED = '#ff6b5a', GRN = '#7ee08f', BLU = '#9fd0ff', YEL = '#ffcf3f';
+  var ILAB = {
+    rule: [[14, -52, 2.6, YEL, 1], [13.3, -36, 4.6, BLU, 1], [15.4, -47, 0.4, GRN, 1]],
+    shape: [[10.6, -61, 0.6, YEL, 1], [12.6, -26, 0.6, YEL, 1], [15.9, -47, 0.3, GRN, 1], [23, -47, 0.2, BLU, 1]],
+    west: [[24, -92, 2, BLU], [3, 3, 5, RED, 0], [17, -56, 3, YEL, 1], [3, 3, 5, GRN, 'N:green']],
+    signal: [[4, -22, 5.2, GRN, 'go'], [4, -22, 5.2, RED, 'cut']],
+    north: [[-96, -6, 3, BLU], [6, 4, 5, RED, 0], [-60, 3, 3, YEL, 1], [6, 6, 5, GRN, 'N:greenLeft']],
+    store: [[-132, 22, 3, BLU], [-58, 14, 5, RED, 0], [-19, 48, 3, BLU], [-54, 8, 3, YEL, 1], [-88, 18, 3, GRN, 1]],
+    terminal: [[-110, -14, 3, BLU], [2, -4, 4, RED, 0], [-58, -12, 3, YEL, 1], [2, -8, 4, GRN, 'W:green']],
+    end: [[17, -56, 3, YEL, 1]]
+  };
+  function enterInflow(st) {
+    var T = st.labels || [];
+    if (!S.inflow) self.inflow = S.inflow = new TG.Inflow(G, scene, IO.x, IO.z);
+    G.player.mesh.visible = false; officer(false);
+    S.inflow.enter(st.id);
+    S.il = (ILAB[st.id] || []).map(function (a, k) { if (!T[k]) return null; return { m: label(T[k], a[0], a[1], a[2], a[3]), ph: a[4] }; }).filter(Boolean);
+    S.isig = null; if (st.id === 'signal') { S.isig = new THREE_.Sprite(new THREE_.SpriteMaterial({ map: TG.tex.signalHead('red'), depthTest: false, sizeAttenuation: false })); S.isig.scale.set(0.42, 0.118, 1); S.isig.renderOrder = 21; var sp = P(4, -22); S.isig.position.set(sp.x, 11, sp.z); S.labels.add(S.isig); }   // 신호 장면은 신호등을 크게 띄운다
+    S.icop = false; inflowLabels({ ph: 0, t: 0, done: false, sg: { W: 'red' } });
+  }
+  function inflowLabels(R) {
+    S.il.forEach(function (q) { q.m.visible = q.ph === undefined ? true : q.ph === 'go' ? /^green/.test(R.sg.W) : q.ph === 'cut' ? R.sg.W === 'redLeft' || R.sg.W === 'yellowLeft' : q.ph === 0 ? !R.ph : typeof q.ph === 'string' ? !!(R.ph && R.done && R.sg[q.ph.split(':')[0]] === q.ph.split(':')[1]) : !!(R.ph && R.done); });
+    var ph = el && el.querySelector('.sh-phase'); if (!ph) return; var on = S.id !== 'signal' && S.id !== 'end'; ph.hidden = !on;
+    var tx = !R.ph ? '막기 전' : R.done ? '막은 뒤' : '라바콘 놓는 중'; if (on && ph.textContent !== tx) { ph.textContent = tx; ph.className = 'sh-phase ' + (!R.ph ? 'a' : R.done ? 'c' : 'b'); }
+  }
+  function updateInflow(dt) {
+    if (!S.L.inflow || !S.inflow) return;
+    var R = S.inflow.tick(dt), c = S.inflow.cop(); if (!R) return;
+    if (R.looped) { S.icop = false; officer(false); }
+    if (R.ph && !S.icop && c) { S.icop = true; if (!S.officerA && TG.Character && TG.Character.actor) S.officerA = TG.Character.actor(scene, FLAT, 'officer', IO.x, IO.z, 0); towOfficer(c[0][0], c[0][1], c[1][0], c[1][1]); }
+    if (S.isig) S.isig.material.map = TG.tex.signalHead(R.sg.W);
+    inflowLabels(R);
+  }
+
   // ---------- 장면 ----------
   //  base(i): i 번째 장면이 시작할 때의 세상(앞 장면까지의 결과를 한 번에) — 이전·다음 어느 쪽으로 와도 같다
   var ORDER = ['why', 'shield', 'cones', 'two', 'zigzag', 'impact', 'flare', 'out', 'end'];
@@ -743,6 +784,7 @@ TG.Show = function (G) {
     S.pop = null; if (S.hitCar) { scene.remove(S.hitCar.mesh); S.hitCar = null; } if (S.first) S.first.visible = false;
     flares(false); officer(false); clearCones(); clearWinter(); S.avoid2 = undefined;
     if (S.topic === 'junction') { jclear(); enterJunction(st); shot(idx === 0 && !S.started); S.started = true; paint(); if (S.voice) speak(); return; }
+    if (S.topic === 'inflow') { enterInflow(st); shot(true); S.started = true; paint(); if (S.voice) speak(); return; }   // 장면마다 자리가 달라 카메라를 바로 옮긴다
     G.player.mesh.visible = true;
     if (S.topic !== 'rear') { if (S.topic === 'tow') enterTow(st); else enterWinter(st); shot((idx === 0 && !S.started) || S.id === 'hook' || S.lastClose); S.lastClose = S.id === 'hook' || S.id === 'arrive'; if (S.id === 'pull') followTow(false); if (S.id === 'arrive') arriveCam(true); if (S.id === 'hook') hookCam(S.tow, S.tow.cut, true); S.started = true; paint(); if (S.voice) speak(); return; }
     if (at <= 0) patrolAway();
@@ -797,8 +839,13 @@ TG.Show = function (G) {
     place: [[46, -168, 66], [2, -52, 0], 'abs'], capacity: [[30, -142, 30], [6, -90, 0], 'abs'], hand: [[24, -39, 8], [8, -20, 1], 'abs'],
     equal: [[40, -150, 46], [5, -62, 0], 'abs'], upstream: [[44, -290, 56], [4, -168, 0], 'abs'], end: [[25, -37, 7], [9, -20, 1.2], 'abs']
   };
+  // 유입 조절 편(교차로 편과 같은 축)
+  var ISHOTS = {
+    rule: [[34, -60, 13], [13, -41, 0], 'abs'], shape: [[45, -76, 30], [15, -49, 0], 'abs'], west: [[66, -84, 44], [6, -30, 0], 'abs'], signal: [[20, -74, 13], [6, -18, 3.4], 'abs'],
+    north: [[-98, -40, 36], [-32, 0, 0], 'abs'], store: [[-2, -30, 36], [-66, 14, 0], 'abs'], terminal: [[-2, -70, 22], [-32, -4, 0], 'abs'], end: [[70, -70, 60], [4, -20, 0], 'abs']
+  };
   function shot(snap) {
-    var tbl = S.topic === 'winter' ? WSHOTS : S.topic === 'tow' ? TSHOTS : S.topic === 'junction' ? JSHOTS : SHOTS, s = tbl[S.id] || tbl.end, portrait = window.innerHeight > window.innerWidth, k = portrait ? 1.12 : (s[2] === 'near' ? 0.85 : 1.3);   // 가로 화면은 낮아서 더 물러선다
+    var tbl = S.topic === 'winter' ? WSHOTS : S.topic === 'tow' ? TSHOTS : S.topic === 'junction' ? JSHOTS : S.topic === 'inflow' ? ISHOTS : SHOTS, s = tbl[S.id] || tbl.end, portrait = window.innerHeight > window.innerWidth, k = portrait ? 1.12 : (s[2] === 'near' ? 0.85 : 1.3);   // 가로 화면은 낮아서 더 물러선다
     var a = s[0], b = s[1], lb = b[0] + (portrait ? 0 : s[2] === 'near' ? -4 : 14), p = P(b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * (portrait ? 0.62 : 0.85)), q = P(lb, b[1]);
     S.portrait = portrait; S.camTo = [p.x, a[2] * (portrait ? k : 1.18), p.z]; S.lookTo = [q.x, b[2], q.z];
     if (s[2] === 'abs') { var za = portrait ? 1.3 : 1.0, j0 = P(b[0] + (a[0] - b[0]) * za, b[1] + (a[1] - b[1]) * za), j1 = P(b[0], b[1]); S.camTo = [j0.x, b[2] + (a[2] - b[2]) * za, j0.z]; S.lookTo = [j1.x, b[2], j1.z]; }
@@ -817,14 +864,14 @@ TG.Show = function (G) {
     var fov = portrait ? 66 : 52;
     if (S.viewKey !== key || camera.fov !== fov) { S.viewKey = key; camera.fov = fov; camera.aspect = w / h; camera.setViewOffset(w, h, ox, oy, w, h); camera.updateProjectionMatrix(); }
     camera.position.set(S.cam[0], S.cam[1], S.cam[2]); camera.lookAt(S.look[0], S.look[1], S.look[2]);
-    if (G.world && G.world.followSun) { var m = P(60, 8); G.world.followSun(m.x, m.z); }
+    if (G.world && G.world.followSun) { var m = S.L.inflow ? { x: S.lookTo[0], z: S.lookTo[2] } : P(60, 8); G.world.followSun(m.x, m.z); }
   }
 
   // ---------- 설명 칸 ----------
   function esc(t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
   function buildUI() {
     el = document.createElement('div'); el.id = 'showUI';
-    el.innerHTML = '<div class="sh-top"><span class="sh-name"></span><button class="sh-x" aria-label="보여주기 닫기">✕</button></div><div class="sh-speed" hidden aria-live="off"></div>' +
+    el.innerHTML = '<div class="sh-top"><span class="sh-name"></span><button class="sh-x" aria-label="보여주기 닫기">✕</button></div><div class="sh-phase" hidden></div><div class="sh-speed" hidden aria-live="off"></div>' +
       '<div class="sh-sheet" role="region" aria-label="설명"><div class="sh-dots"></div><h2></h2><div class="sh-body" aria-live="polite"></div><div class="sh-end"></div>' +
       '<div class="sh-nav"><button class="sh-prev">◀ 이전</button><button class="sh-voice" aria-pressed="false">🔇 소리</button><button class="sh-next">다음 ▶</button></div></div>';
     document.body.appendChild(el);
@@ -847,7 +894,7 @@ TG.Show = function (G) {
     el.querySelector('.sh-body').classList.toggle('long', (st.text.join('') + (st.field || '')).length > (last && S.topic === 'tow' ? 100 : 150));
     el.querySelector('.sh-body').innerHTML = st.text.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + (st.warn ? '<p class="warn">⚠ ' + (st.warnHead ? esc(st.warnHead) + ' — ' : '') + esc(st.warn) + '</p>' : '') + (st.note ? '<p class="note">' + esc(st.note) + '</p>' : '') + (st.scene ? '<p class="note">🎬 ' + esc(st.scene) + '</p>' : '');
     if (st.field) { var bd = el.querySelector('.sh-body'), fp = document.createElement('p'); fp.className = 'field'; fp.textContent = '🧭 현장 기준 — ' + st.field; bd.insertBefore(fp, bd.firstChild); }
-    el.querySelector('.sh-end').innerHTML = last ? '<a class="sh-do" href="' + S.D.drill + '">' + esc(S.D.drillLabel || '🦺 직접 해보기') + '</a><a class="sh-book" href="' + S.D.back + '">📘 T-Book 으로</a>' + (S.D.more ? '<a class="sh-more" href="' + S.D.more.href + '">' + esc(S.D.more.label) + '</a>' : '') : '';
+    el.querySelector('.sh-end').innerHTML = last ? '<a class="sh-do" href="' + S.D.drill + '">' + esc(S.D.drillLabel || '🦺 직접 해보기') + '</a><a class="sh-book" href="' + S.D.back + '">📘 T-Book 으로</a>' + [].concat(S.D.more || []).map(function (m) { return '<a class="sh-more" href="' + m.href + '">' + esc(m.label) + '</a>'; }).join('') : '';
     el.querySelector('.sh-sheet').classList.toggle('end', last);
     el.querySelector('.sh-sheet').classList.toggle('tall', !!(st.field && st.warn));
     el.querySelector('.sh-prev').disabled = S.i === 0;
@@ -857,7 +904,7 @@ TG.Show = function (G) {
   function speak() {
     var st = S.D.steps[S.i];
     try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { }
-    if (TG.audio.say) TG.audio.say((st.title + '. ' + st.text.join(' ')).replace(/→/g, ', 그다음 ').replace(/~/g, '에서 ').replace(/\+/g, ' 와 '), { kind: 'narrator' });
+    if (TG.audio.say) TG.audio.say((st.title + '. ' + (S.topic === 'inflow' && st.field ? st.field + ' ' : '') + st.text.join(' ')).replace(/→/g, ', 그다음 ').replace(/~/g, '에서 ').replace(/\+/g, ' 와 '), { kind: 'narrator' });
   }
   self.voice = function (on) {
     if (!S) return; S.voice = !!on;
@@ -867,7 +914,7 @@ TG.Show = function (G) {
 
   // ---------- 바깥에서 쓰는 것 ----------
   self.start = function (topic) {
-    var D = data(topic), L = topic === 'junction' ? placeJunction() : place();
+    var D = data(topic), L = topic === 'junction' ? placeJunction() : topic === 'inflow' ? placeInflow() : place();
     if (!D || !L || !G.iscene) return false;
     G.cfg.DESPAWN = 700;   // 보여주기는 한 구간을 멀리까지 본다 — 이 화면을 나가면 새로 고쳐지므로 되돌리지 않는다
     S = { jc: [], jpool: [], jt: [0, 0, 0, 0], jk: [0, 0, 0, 0], topic: topic, D: D, L: L, i: 0, t: 0, cones: [], conePool: [], flares: [], flarePool: [], props: {}, live: [], stuck: [], wallPool: [], blink: [], spawnT: 0, spawnN: 0, voice: false, started: false,
@@ -882,17 +929,17 @@ TG.Show = function (G) {
     TG.audio.setMuted(true);
     buildUI(); enter(0);
     // 첫 장면부터 길에 차가 있게
-    for (var k = 0; k < (L.junction ? 0 : S.maxLane || L.n - 1); k++) { spawnCar(k, 80 + k * 26, winter ? 7 : 12); spawnCar(k, 160 + ((k * 37) % 50), winter ? 7 : 12); }
+    for (var k = 0; k < (L.junction || L.inflow ? 0 : S.maxLane || L.n - 1); k++) { spawnCar(k, 80 + k * 26, winter ? 7 : 12); spawnCar(k, 160 + ((k * 37) % 50), winter ? 7 : 12); }
     return true;
   };
   self.go = function (i) { if (!S) return; enter(TG.clamp(i, 0, S.D.steps.length - 1)); };
-  self.state = function () { return S ? { topic: S.topic, i: S.i, id: S.id, n: S.D.steps.length, cones: S.cones.length, flares: S.flares.length, cars: traffic.cars.length, stuck: S.stuck.length, props: S.live.length, slide: S.slide ? +S.slide.yaw.toFixed(2) : null, t: +S.t.toFixed(1), at: [S.L.i, S.L.j, S.L.z0], hit: S.hitCar ? S.hitCar.hit : null } : null; };
+  self.state = function () { return S ? { topic: S.topic, i: S.i, id: S.id, n: S.D.steps.length, cones: S.cones.length, flares: S.flares.length, cars: traffic.cars.length, stuck: S.stuck.length, props: S.live.length, slide: S.slide ? +S.slide.yaw.toFixed(2) : null, t: +S.t.toFixed(1), at: [S.L.i, S.L.j, S.L.z0], hit: S.hitCar ? S.hitCar.hit : null, inflow: S.inflow ? S.inflow.info() : undefined } : null; };
   self.tick = function (dt) {
     if (!S) return;
     S.t += dt;
     signals.update(dt);
-    if (!S.L.junction && (S.t < dt * 1.5 || (S.sigT = (S.sigT || 0) + dt) > 8)) { S.sigT = 0; signals.set(S.L.node, 'v', 'green'); }
-    updateTraffic(dt); traffic.update(dt, 0); traffic.separate(); holdStuck();
+    if (!S.L.junction && !S.L.inflow && (S.t < dt * 1.5 || (S.sigT = (S.sigT || 0) + dt) > 8)) { S.sigT = 0; signals.set(S.L.node, 'v', 'green'); }
+    if (!S.L.inflow) updateTraffic(dt); traffic.update(dt, 0); traffic.separate(); holdStuck();
     if (S.drive) {
       var u = EASE((S.t - 0.4) / 3.6), b = S.drive.from + (S.drive.to - S.drive.from) * u;
       patrol(b, lane(S.L.n - 1) - 0.4 * u, -0.26 * EASE((u - 0.7) / 0.3), true);
@@ -903,7 +950,7 @@ TG.Show = function (G) {
     if (S.id === 'zigzag' && !S.jit && S.t > 3.2) { S.jit = true; setCones(2, { jitter: true }); while (S.labels.children.length) S.labels.remove(S.labels.children[0]); label('삐뚤빼뚤 — "뭔가 이상하다"', 70, lane(S.L.n - 3), 4.2); }
     updateCones();
     if (S.id === 'impact') updateImpact(dt);
-    updateSlide(dt); updatePair(dt); updateTow(dt); updateJunction(dt);
+    updateSlide(dt); updatePair(dt); updateTow(dt); updateJunction(dt); updateInflow(dt);
     for (var i = 0; i < S.flares.length; i++) { var g = S.flares[i].userData.glow; if (g) { var s = 2.6 * (1 + 0.24 * Math.sin(S.t * 9 + i * 2)); g.scale.set(s, s, 1); } }
     if (S.officer) S.officer.update(dt);
     updateCamera(dt);
