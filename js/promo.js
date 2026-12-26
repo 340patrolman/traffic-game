@@ -155,7 +155,7 @@
     requestAnimationFrame(loop);
     var dt = Math.min(0.05, (now - lastNow) / 1000); lastNow = now;
     if (running && started) update(dt);
-    else { camera.position.set(EAST + 8, 5.5, CZ + 20); camera.lookAt(EAST - 2, 1.2, CZ + 2); actors.kid.update(0.016); actors.officer.update(0.016); signals.update(dt || 0.016); }
+    else if (!started) { camera.position.set(EAST + 8, 5.5, CZ + 20); camera.lookAt(EAST - 2, 1.2, CZ + 2); actors.kid.update(0.016); actors.officer.update(0.016); signals.update(dt || 0.016); }   // (v0.10.198) 시작한 뒤 멈추면 보던 화면 그대로 — 종전은 전경으로 튀어 옆 횡단보도의 빨간불이 크게 보였다
     if (SK) SK.frame(camera);
     renderer.render(scene, camera);
   }
