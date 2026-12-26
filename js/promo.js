@@ -3,14 +3,15 @@
 (function () {
   var C = TG.CONFIG, isTest = /[?&]test=1/.test(location.search), $ = function (id) { return document.getElementById(id); };
   var canvas = $('game'), renderer, scene, camera, city, world, terrain, weather, signals, traffic, peds, player;
-  var actors = {}, t = 0, running = false, started = false, stepIdx = -1, lastNow = 0, loopCount = 0, spoken = {};
-  var N, CX, CZ, EAST, WEST, camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camInit = false, crossT = 0, burstDone = false;
+  var SK = null, actors = {}, t = 0, running = false, started = false, stepIdx = -1, lastNow = 0, loopCount = 0, spoken = {};
+  var N, CX, CZ, EAST, WEST, MZ, camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), camInit = false, crossT = 0, burstDone = false;
 
   function init() {
     renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: isTest });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02;
     scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(58, 1, 0.3, 2600);
+    SK = TG.Skin && TG.Skin.on ? TG.Skin : null; if (SK) SK.open(renderer, scene, camera, false, 'ontouchstart' in window);   // 🖼 사실적인 그림층(v0.10.197)
     city = TG.buildCity(C); world = TG.buildWorld(scene, city, C); terrain = TG.buildTerrain(scene, city, C); city.attachTerrain(terrain);
     weather = new TG.Weather(scene, world, terrain, city, renderer); weather.set('clear');
     signals = new TG.Signals(city, world, C);
@@ -18,11 +19,12 @@
     traffic = new TG.Traffic(scene, city, signals, C, rng); traffic.terrain = terrain;
     peds = new TG.Peds(scene, city, signals, C, rng); traffic.peds = peds; peds.traffic = traffic;
     // 장면: 방배로(x = xs[1]) 를 건너는 횡단보도 — 학교 블록 위 노드(1,2)의 북쪽 접근로. 동쪽 보도 → 서쪽 보도
-    N = city.nodes[1][2]; CX = N.x; CZ = N.z - city.crossNear(N, 0) - 1.75; EAST = CX + city.sideOff('v', 1); WEST = CX - city.sideOff('v', 1);
+    N = city.nodes[1][2]; CX = N.x; CZ = N.z - city.crossNear(N, 0) - 1.75; EAST = CX + city.sideOff('v', 1); WEST = CX - city.sideOff('v', 1); MZ = CZ + 46;
     actors.officer = actor('officer', EAST + 1.6, CZ - 1.7, -Math.PI / 2);   // 어린이 옆(북쪽), 카메라는 남쪽에서 본다
     actors.kid = actor('kid', EAST + 13, CZ, -Math.PI / 2);
-    // 순찰차: 동쪽 보도 옆 갓길에 경광등 켜고 정차
-    player = new TG.PlayerCar(scene, city, C, C.CARS.sedan); player.teleport(CX + city.shoulderOff('v', 1), CZ + 30, Math.PI); player.setSiren(true);
+    // 순찰차: 동쪽 도로 오른쪽 끝(연석에서 0.3m)에 나란히, 횡단보도에서 10m 넘게 떨어져 경광등 켜고 정차.
+    //  (v0.10.197) 소유자 2026-12-26 「도로 우측으로 정차하여」 — 전에는 남쪽 횡단보도 위에 서 있었다
+    player = new TG.PlayerCar(scene, city, C, C.CARS.sedan); player.teleport(CX + city.halfOf('v', 1) - (player.wid || 1.9) / 2 - 0.3, CZ + 58.5, Math.PI); player.setSiren(true);
     traffic.player = actors.officer; peds.player = actors.officer; peds.walker = actors.kid;   // 차량 AI: 어린이는 보행자, 경찰관은 앞의 장애물로 본다
     C.PED_MAX = 10; C.TRAFFIC_MAX = 10;
     resize(); addEventListener('resize', resize);
@@ -31,6 +33,7 @@
     $('btnMute').addEventListener('click', function () { var m = !TG.audio.muted; TG.audio.setMuted(m); $('btnMute').textContent = m ? '🔇 소리 끔' : '🔊 소리'; if (m) try { speechSynthesis.cancel(); } catch (e) {} });
     $('btnFull').addEventListener('click', function () { var d = document.documentElement; try { if (document.fullscreenElement) document.exitFullscreen(); else d.requestFullscreen(); } catch (e) {} });
     $('tap').addEventListener('pointerdown', function () { TG.audio.resume(); $('tap').style.display = 'none'; running = true; started = true; });
+    if (SCENE === 'moto') restart();
     $('card').addEventListener('pointerdown', function () { if (t > STEPS[STEPS.length - 1].at + 3) restart(); });
     if (isTest) { $('tap').style.display = 'none'; running = true; started = true; runTest(); return; }
     requestAnimationFrame(loop);
@@ -59,7 +62,7 @@
       cam: function () { return [[EAST + 4.5, 2.0, CZ - 4.5], [EAST - 0.5, 2.3, CZ + 1.0]]; } },
     { at: 24, step: '⑤ 초록불에 건너요', sub: '뛰지 말고 걸어서, 차를 계속 보면서 건너요', say: '다섯, 초록불에 건너요. 뛰지 말고, 차를 계속 보면서', kid: '초록불이다!',
       on: function () { actors.kid.goTo(WEST - 1.5, CZ); actors.officer.goTo(WEST - 1.0, CZ - 1.7); actors.officer.gesture = 'stop'; actors.kid.hand = 4; actors.kid.lookScan = true;
-        traffic.spawn({ at: { x: CX + C.LANE2_OFF, z: CZ + 34, d: 2, node: city.nodes[1][3] }, v: 8, cruise: 8, straight: true, violator: false, laneIdx: 1, trait: null }); },
+        traffic.spawn({ at: { x: CX + C.LANE2_OFF, z: CZ + 58, d: 2, node: city.nodes[1][3] }, v: 8, cruise: 8, straight: true, violator: false, laneIdx: 1, trait: null }); },
       cam: function (u) { return [[CX - 9, 3.0, CZ - 9 + u * 4], [CX - u * 8, 1.0, CZ + 1]]; } },
     { at: 36, step: '잘했어요!', sub: '이렇게 건너면 안전해요 — 서울경찰이 함께합니다', say: '참 잘했어요! 오늘도 안전하게, 서울경찰이 함께합니다',
       on: function () { actors.officer.gesture = 'wave'; actors.kid.lookScan = false; actors.kid.hand = 0; actors.officer.face(Math.PI / 2); actors.kid.face(Math.PI / 2); },
@@ -71,29 +74,32 @@
   // ---- 장면 2: 이륜차 보도 통행 — 보도로 달려오는 오토바이를 경찰관이 세운다(?scene=moto). 카드 뒤에 자동으로 이어진다 ----
   var moto = null, MOTO_STEPS = [
     { at: 0, step: '', sub: '보도는 사람이 걷는 길이에요', say: '보도는 사람이 걷는 길. 이륜차가 보도로 달리면 안 돼요',
-      on: function () { actors.kid.goTo(EAST + 2.6, CZ + 4.0); actors.officer.goTo(EAST + 1.0, CZ - 6); actors.officer.gesture = null;
-        moto = traffic.spawn({ at: { x: CX + C.LANE2_OFF, z: CZ + 70, d: 2, node: city.nodes[1][3] }, v: 6, cruise: 6, straight: true, violator: false, laneIdx: 1, type: 'moto' }); if (moto) { moto.edgeRider = true; moto.edgeOff = 6.0; moto.edgeT = 0; } },
+      // (v0.10.197) 경찰관과 어린이는 **보도 위**에 선다. 전에는 어린이가 교차 도로의 차도에, 오토바이가 횡단보도 한가운데에 서 있었다.
+      on: function () { actors.kid.goTo(EAST + 0.6, MZ - 1.1); actors.officer.goTo(EAST + 1.0, MZ + 0.6); actors.officer.gesture = null; },
       cam: function () { return null; } },
-    { at: 6, step: '🛵 보도로 달리는 이륜차', sub: '오토바이가 보도로 올라와 달려요 — 사람들이 위험해요', say: '보도로 올라온 오토바이. 걷는 사람들이 위험해요', on: function () { actors.officer.face(0); actors.kid.face(0); actors.officer.lookScan = false; }, cam: function () { return null; } },
+    { at: 6, step: '🛵 보도로 달리는 이륜차', sub: '오토바이가 보도로 올라와 달려요 — 사람들이 위험해요', say: '보도로 올라온 오토바이. 걷는 사람들이 위험해요', on: function () {
+        moto = traffic.spawn({ at: { x: CX + C.LANE2_OFF, z: CZ + 80, d: 2, node: city.nodes[1][3] }, v: 5.2, cruise: 5.2, straight: true, violator: false, laneIdx: 1, type: 'moto' });
+        if (moto) { moto.edgeRider = true; moto.edgeOff = EAST - CX - C.LANE2_OFF; moto.edgeT = 0; }   // 보도 가운데로 올라와 달린다
+        actors.officer.face(0); actors.kid.face(0); actors.officer.lookScan = false; }, cam: function () { return null; } },
     { at: 11, step: '✋ 정지!', sub: '교통경찰관이 수신호로 세워요', say: '정지! 교통경찰관이 손을 들어 세웁니다',   // 이륜차·킥보드는 단속 대상이다 — 어린이 칭찬 말투를 쓰지 않는다
-      on: function () { actors.officer.gesture = 'stop'; if (moto) { moto.edgeRider = false; moto.cruise = 0; moto.speedK = 0; moto.violation = { type: 'motorcycle', t: traffic.time, node: null, seen: true }; } }, cam: function () { return null; } },
-    { at: 17, step: '이륜차는 차도 우측으로', sub: '이륜차 보도 통행은 위반입니다 — 차도 우측 가장자리로 (도로교통법 제13조)', say: '이륜차 보도 통행은 위반입니다. 차도 우측 가장자리로 통행하십시오', on: function () { actors.officer.gesture = 'go'; }, cam: function () { return null; } },
+      on: function () { actors.officer.gesture = 'stop'; if (moto) { moto.cruise = 0; moto.speedK = 0; moto.violation = { type: 'motorcycle', t: traffic.time, node: null, seen: true }; if (moto.marker) moto.marker.visible = true; } }, cam: function () { return null; } },
+    { at: 17, step: '이륜차는 차도 우측으로', sub: '이륜차 보도 통행은 위반입니다 — 차도 우측 가장자리로 (도로교통법 제13조)', say: '이륜차 보도 통행은 위반입니다. 차도 우측 가장자리로 통행하십시오', on: function () { actors.officer.gesture = 'go'; if (moto) { moto.edgeRider = false; moto.cruise = 2.6; moto.speedK = 1; } }, cam: function () { return null; } },
     { at: 21, step: '자전거·킥보드는 내려서 끕니다', sub: '횡단보도에서는 내려서 끌거나 들고 걸어야 보행자입니다 (도로교통법 제13조의2 제6항)', say: '자전거와 킥보드는 횡단보도에서 내려서 끌고 걸어야 보행자가 됩니다', on: function () {}, cam: function () { return null; } },
     { at: 26, step: '', sub: '', say: null, card: true, on: function () { $('card').style.display = 'flex'; actors.officer.gesture = null; if (moto) { traffic.setYield(moto, false); moto.cruise = 6; moto.speedK = 1; } }, cam: function () { return null; } },
   ];
   var SCENE = /[?&]scene=moto/.test(location.search) ? 'moto' : 'cross', LOOP_AT = 50;
   function motoCam(u) {
-    var O = actors.officer.pos, M = moto ? moto.pos : { x: EAST + 0.5, z: CZ + 30 };
-    if (stepIdx <= 0) return [[EAST + 7, 4.0, CZ + 8], [EAST + 1, 1.2, CZ - 12]];
-    if (stepIdx === 1) return [[M.x + 4, 2.2, M.z + 6], [M.x, 1.0, M.z]];
-    if (stepIdx === 2) return [[O.x - 4.5, 1.8, O.z + 3.5], [(O.x + M.x) / 2, 1.1, (O.z + M.z) / 2]];
-    if (stepIdx === 3) return [[O.x + 5, 2.4, O.z + 4], [M.x, 1.0, M.z]];
+    var O = actors.officer.pos, M = moto ? moto.pos : { x: EAST, z: MZ + 30 };
+    if (stepIdx <= 0) return [[CX + 5.5 - u, 2.6, MZ + 7.5 - u * 2], [EAST + 0.4, 1.1, MZ - 0.5]];
+    if (stepIdx === 1) return [[CX + 3.5, 2.3, M.z + 7], [EAST - 0.6, 1.1, M.z - 5]];
+    if (stepIdx === 2) return [[CX + 5.8, 1.9, O.z - 1.5], [EAST, 1.1, (O.z + M.z) / 2 + 0.6]];
+    if (stepIdx === 3) return [[CX + 1.5, 2.6, O.z - 5], [(O.x + M.x) / 2, 1.0, (O.z + M.z) / 2]];
     return [[CX + 6, 12 + u * 6, CZ + 26 + u * 6], [CX, 1, CZ]];
   }
   function restart() {
     t = 0; stepIdx = -1; spoken = {}; loopCount++; burstDone = false; moto = null; $('card').style.display = 'none';
-    actors.kid.pos.x = EAST + 13; actors.kid.pos.z = CZ; actors.kid.heading = -Math.PI / 2; actors.kid.target = null; actors.kid.hand = 0; actors.kid.lookScan = false;
-    actors.officer.pos.x = EAST + 1.6; actors.officer.pos.z = CZ - 1.7; actors.officer.heading = -Math.PI / 2; actors.officer.target = null; actors.officer.gesture = null;
+    var mt = SCENE === 'moto'; actors.kid.pos.x = EAST + (mt ? 0.8 : 13); actors.kid.pos.z = mt ? MZ + 1.6 : CZ; actors.kid.heading = -Math.PI / 2; actors.kid.target = null; actors.kid.hand = 0; actors.kid.lookScan = false;
+    actors.officer.pos.x = EAST + (mt ? 0.9 : 1.6); actors.officer.pos.z = mt ? MZ + 3.6 : CZ - 1.7; actors.officer.heading = -Math.PI / 2; actors.officer.target = null; actors.officer.gesture = null;
     while (traffic.cars.length) traffic.remove(traffic.cars[0]);
     camInit = false;
   }
@@ -146,6 +152,7 @@
     var dt = Math.min(0.05, (now - lastNow) / 1000); lastNow = now;
     if (running && started) update(dt);
     else { camera.position.set(EAST + 8, 5.5, CZ + 20); camera.lookAt(EAST - 2, 1.2, CZ + 2); actors.kid.update(0.016); actors.officer.update(0.016); signals.update(dt || 0.016); }
+    if (SK) SK.frame(camera);
     renderer.render(scene, camera);
   }
   function runTest() {
@@ -160,6 +167,6 @@
     } catch (e) { errs.push('HARNESS ' + e.message + '\n' + (e.stack || '')); }
     var pre = document.createElement('pre'); pre.id = 'VOUT'; pre.textContent = R.join('\n') + '\nERRORS(' + errs.length + '): ' + errs.join(' | '); document.body.appendChild(pre);
   }
-  TG.promo = { get t() { return t; }, actors: actors, steps: STEPS, restart: restart, jump: function (sec) { restart(); for (var i = 0; i < sec * 30; i++) update(1 / 30); }, get camera() { return camera; } };
+  TG.promo = { get t() { return t; }, actors: actors, steps: STEPS, restart: restart, jump: function (sec) { restart(); for (var i = 0; i < sec * 30; i++) update(1 / 30); }, get camera() { return camera; }, moto: function () { return moto; }, car: function () { return player; }, city: function () { return city; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

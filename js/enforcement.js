@@ -220,7 +220,7 @@ TG.Enforcement = function (game) {
     self.target = car; self.state = 'yielding'; sirenOffT = 0; warnT = 0; notifyT = 0; warnedOnce = false; nearT = 0; if (game.stopcam) game.stopcam.resetSignal();
     game.traffic.setYield(car, true);
     // 📏 v0.10.15 — 전에는 안내문 둘을 연달아 띄워 앞의 것을 스스로 덮었다. 앰프 자막만 남기고 절차는 💭 안내 줄로.
-    if (onFoot()) { TG.audio.alert(); TG.audio.pa('앞 차량, 우측 가장자리에 정차하세요. 수신호입니다'); game.hud.notice('📢 앞 차량, 우측 가장자리에 정차하세요', 'info', 2600); game.hud.hint('운전석 옆(3m 안)으로 걸어가면 고지 완료'); }
+    if (onFoot()) { TG.audio.alert(); TG.audio.pa('앞 차량, 우측 가장자리에 정차하세요. 수신호입니다'); game.hud.notice('📢 앞 차량, 우측 가장자리에 정차하세요', 'info', 2600); game.hud.hint('보도 쪽 창 옆(3m 안)으로 걸어가면 고지 완료'); }
     else { TG.audio.alert(); TG.audio.pa('앞 차량, 우측 가장자리에 정차하십시오'); game.hud.notice('📢 앞 차량, 우측 가장자리에 정차하십시오', 'info', 2600); game.hud.hint('대상 뒤 갓길에 안전하게 서면 고지 완료'); }
     game.hud.setTarget('정차 유도 중');
   }
@@ -234,14 +234,14 @@ TG.Enforcement = function (game) {
     if (scn || onFoot() || !TG.Character || !game.scene) return false;
     var pl = me(); if (!pl) return false;
     var pf = [Math.sin(pl.heading), Math.cos(pl.heading)], plx = -pf[1], plz = pf[0];
-    var sx = pl.pos.x - plx * (pl.wid / 2 + 0.55), sz = pl.pos.z - plz * (pl.wid / 2 + 0.55);   // 운전석(왼쪽) 문 옆
+    var sx = pl.pos.x + plx * (pl.wid / 2 + 0.55), sz = pl.pos.z + plz * (pl.wid / 2 + 0.55);   // 보도 쪽(오른쪽) 문 옆
     var cf = [Math.sin(car.heading), Math.cos(car.heading)], clx = -cf[1], clz = cf[0];
-    // 운전석 창 옆, **0.8m 뒤**(정면·진행경로에 서지 않는다)
-    var tx = car.pos.x - cf[0] * 0.8 - clx * (car.wid / 2 + 0.85), tz = car.pos.z - cf[1] * 0.8 - clz * (car.wid / 2 + 0.85);
+    // 보도 쪽 창 옆, **0.8m 뒤**(정면·진행경로에 서지 않는다)
+    var tx = car.pos.x - cf[0] * 0.8 + clx * (car.wid / 2 + 0.85), tz = car.pos.z - cf[1] * 0.8 + clz * (car.wid / 2 + 0.85);
     var a = TG.Character.actor(game.scene, game.terrain, 'officer', sx, sz, pl.heading);
     scn = { car: car, a: a, t: 0, phase: 'go', sx: sx, sz: sz, tx: tx, tz: tz };
     a.goTo(tx, tz, 1.35);
-    game.hud.setTarget('🚶 하차 — 운전석 약간 뒤 측면으로 접근합니다');
+    game.hud.setTarget('🚶 하차 — 보도 쪽 창 약간 뒤로 접근합니다');
     game.hud.hint('차 흐름을 등지지 않는다 · 정면·진행경로에 서지 않는다');
     return true;
   }
@@ -328,7 +328,7 @@ TG.Enforcement = function (game) {
       if (!onFoot()) { if (!pl.siren) { sirenOffT += dt; if (sirenOffT > 3) { cancel('경광등을 꺼서 정차 유도가 취소되었습니다'); game.hud.setTarget(null); return; } } else sirenOffT = 0; }
       var c2 = self.target;
       if (c2.mode === 'stopped') {
-        if (self.state !== 'stopped' && self.state !== 'await') { self.state = 'stopped'; game.hud.setTarget(onFoot() ? '대상 정차 — 운전석 옆(3m 안)으로 가세요' : '대상 정차 — 그 뒤 우측 가장자리에 정차하세요'); }
+        if (self.state !== 'stopped' && self.state !== 'await') { self.state = 'stopped'; game.hud.setTarget(onFoot() ? '대상 정차 — 보도 쪽 창 옆(3m 안)으로 가세요' : '대상 정차 — 그 뒤 우측 가장자리에 정차하세요'); }
         if (onFoot()) {
           // 소유자 지시(2026-09-16): 「하차하고 단속되는 장면을 간단하게 만들어서 그냥 진행만 되게. 복잡할 필요 없을 듯.」
           // 순찰차에서 내렸으면(afoot) 걸어간 거리를 재지 않는다 — 내리는 순간부터 2초 뒤 고지가 끝난다.
@@ -339,7 +339,10 @@ TG.Enforcement = function (game) {
             if (notifyT <= 0) { notifyT = 0; completePullover(c2); self.target = null; }
             return;
           }
-          if (distToTarget() < 3.6 && pl.telemetry.speed < 0.5) { completePullover(c2); self.target = null; }
+          if (distToTarget() < 3.6 && pl.telemetry.speed < 0.5) {   // (v0.10.197) 차가 지나는 쪽이 아니라 보도 쪽에 서야 고지한다 — 소유자 2026-12-26 「안전을 위해 도로 우측으로」
+            var rf = [Math.sin(c2.heading), Math.cos(c2.heading)], sideR = -(pl.pos.x - c2.pos.x) * rf[1] + (pl.pos.z - c2.pos.z) * rf[0];
+            if (sideR > 0.3) { completePullover(c2); self.target = null; } else if ((warnT -= dt) <= 0) { warnT = 3; game.hud.hint('차로 쪽은 위험해요 — 보도 쪽 창 옆으로 돌아가 서세요'); }
+          }
           return;
         }
         if (pl.telemetry.speed < 0.3) {
