@@ -390,7 +390,7 @@
   var DRILL_KO = { crash: '🚗 사고 차 바로 빼기 연습', tow: '🪝 견인고리·견인줄 연습', scene: '🚧 사고 현장 후방 안전조치 연습', junction: '🚦 교차로 근무', highway: '🛣 고속도로 사고 연습' };
   // (v0.10.170 부터 견인도 같다) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
   function drillParam() { var m = /[?&]drill=(tow|scene|crash|junction|highway)/.exec(location.search); if (m && m[1] !== 'highway' && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
-  function autoParam() { var m = /[?&]auto=(practice|enforce|scene)(&|$)/.exec(location.search); return m ? m[1] : null; }   // 🤖 오토 모드 바로 열기
+  function autoParam() { var m = /[?&]auto=(learn|practice|enforce|scene)(&|$)/.exec(location.search); return m ? m[1] : null; }   // 🤖 오토 모드 바로 열기
   // 📽 보여주기 주소 — ?show=crash|rear|winter|tow|junction|inflow|talk(말 주고받기 · js/talk.js) · &play=1 이 없는 ?drill=scene·tow·junction 도 같은 것(T-Book 단추)
   function showParam() { var m = /[?&]show=(crash|rear|winter|tow|junction|inflow|talk)(&|$)/.exec(location.search); if (m) return m[1]; var d = /[?&]drill=(scene|crash|tow|junction)(&|$)/.exec(location.search); return d && !/[?&]play=1/.test(location.search) ? (d[1] === 'scene' ? 'rear' : d[1]) : null; }
   G.startShow = function (topic) {
@@ -594,7 +594,11 @@
       var ok = function () { $('clsCopy').textContent = '✅ 복사됨'; setTimeout(function () { $('clsCopy').textContent = '📋 주소 복사'; }, 1600); };
       try { navigator.clipboard.writeText(u).then(ok, function () { window.prompt('주소', u); }); } catch (e) { window.prompt('주소', u); } });
     if ($('btnClassHub')) input.bindTap($('btnClassHub'), function () { if (G.classLv) G.classLv.hub(); });   // 🎖 교실 성장판(세 교실 레벨 · 남은 미션)
-    input.bindTap($('btnStart'), function () { var simOn = !!(TG.mode && TG.mode.sim); applyMode(G.campaign && !simOn ? G.campaign.mode() : 'patrol'); G.chapterNext = !!G.campaign && !simOn; start(settings.car); });   // 출근하기 = 캠페인 지금 장(대개 순찰 근무)   // 🚓 출근하기 = 늘 순찰 근무(다른 근무는 훈련소 서랍에서 한 번에 시작)
+    // 🎬 운전 고르기(v0.10.201) — 소유자 「게임 운전도 되도록이면 조작은 자동운전으로」: 처음 값은 자동. 직접 운전을 고르면 전과 같다(캠페인 지금 장)
+    var driveNow = function () { return TG.save.get('drive', 'auto') === 'self' ? 'self' : 'auto'; }, paintDrive = function () { var d = driveNow(); [].forEach.call(document.querySelectorAll('.drpick'), function (b) { b.classList.toggle('sel', b.getAttribute('data-drive') === d); }); var sm = $('btnStart').querySelector('small'); if (d === 'auto' && sm) sm.textContent = '운전은 자동 · 시범 보고 직접 단속과 사고 조치'; else if (G.campaign) G.campaign.paint(); };
+    G.paintDrive = paintDrive;
+    [].forEach.call(document.querySelectorAll('.drpick'), function (b) { input.bindTap(b, function () { TG.save.set('drive', b.getAttribute('data-drive')); paintDrive(); TG.audio.ui && TG.audio.ui(); }); });
+    input.bindTap($('btnStart'), function () { if (driveNow() === 'auto' && !(TG.mode && TG.mode.sim)) { TG.audio.resume(); G.startAuto('learn'); return; } var simOn = !!(TG.mode && TG.mode.sim); applyMode(G.campaign && !simOn ? G.campaign.mode() : 'patrol'); G.chapterNext = !!G.campaign && !simOn; start(settings.car); });   // 출근하기 = 캠페인 지금 장(대개 순찰 근무)   // 🚓 출근하기 = 늘 순찰 근무(다른 근무는 훈련소 서랍에서 한 번에 시작)
     // 타이틀: 인트로 다시 보기(홍보용으로 인트로만 보여 줄 때 쓴다)
     var lnkI = $('lnkIntroAgain');
     if (lnkI) lnkI.addEventListener('click', function (e) { e.preventDefault(); if (G.state === 'title') startIntro(); });
@@ -2657,6 +2661,7 @@
   //  scene = 밤 · 한 개 차로를 차지한 사고 → 순찰차 방패 · 무전 · 라바콘 **2개 차로** · 불꽃신호기
   // 길잡이 글은 laws.json incidentScene(T-Book 문구)에서 읽는다. 연습 동안에는 사건 감독·112 신고·사건 사슬·다른 현장·첫 출근 길잡이를 쉬게 한다.
   // 🤖 첫 화면 단추·주소(?auto=enforce|scene) — 순찰 근무를 열고 오토를 켠다
+  G.toTitle = function () { if (player) player.setSiren(false); TG.audio.setSiren(false); if (TG.audio.stopDutyScore) TG.audio.stopDutyScore(0.6); G.setHazard && G.setHazard(false); hud.hideEnd(); showTitle(); };
   G.startAuto = function (kind) {
     hud.showTouch(true); start(settings.car, 'patrol');
     if (G.dispatch) G.dispatch.nextT = 1e9;
@@ -2967,7 +2972,7 @@
       if (layers && car.violation && car.violation.node) layers.mark(car.violation.node, car.violation.type === 'pedestrian' ? 'near' : car.violation.type === 'signal' ? 'red' : 'brake');
       var name = { buslane: '버스전용차로 위반', pedestrian: '보행자 보호의무 위반(횡단보도)', signal: '신호위반' }[car.violation.type] || (enforcement && enforcement.nameOf ? enforcement.nameOf(car.violation.type) : car.violation.type);
       (car.violation.also || []).forEach(function (a) { name += ' + ' + (enforcement && enforcement.nameOf ? enforcement.nameOf(a) : a); });   // 함께 위반(킥보드 2인 탑승 + 인명보호장구 미착용)
-      if (G.auto && G.auto.practice()) name = '살펴보세요';   // 🎓 연습 오토: 어떤 위반인지는 사람이 판단한다
+      if (G.auto && G.auto.mine()) name = '살펴보세요';   // 🎓 연습 오토: 어떤 위반인지는 사람이 판단한다
       hud.notice('위반 의심: ' + name, 'alert', 3200); hud.flash(); TG.audio.shutter(); G.punch = 1; if (G.cinema) G.cinema.lockOn(car, name); if (G.metrics) G.metrics.ev('violationSeen');   // 위반 포착: 카메라 셔터·플래시·줌 펀치 TG.audio.alert(); if (G.stats) G.stats.witnessed++;
     }
   }

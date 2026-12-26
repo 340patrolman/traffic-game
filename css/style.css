@@ -2400,3 +2400,38 @@ body:not(.ingame) #autoPanel,body.showmode #autoPanel,body.replaying #autoPanel{
 #title .todaylink:active{transform:scale(.98)}
 /* v0.10.189 🏢 지구대 업무 구경 입구 — 오늘의 출동과 같은 줄 모양, 색만 청색 */
 #title .patrollink{margin-top:6px;color:#cfe3ff;background:linear-gradient(90deg,rgba(47,140,255,.18),rgba(80,120,255,.14));border-color:rgba(120,170,255,.5)}
+/* 🎬 자동운전 근무(v0.10.201) — 걸음표와 차례 카드 · 첫 화면 운전 고르기 */
+.drivesel{display:flex;gap:6px;justify-content:center;margin:0 auto 10px;width:min(100%,360px)}
+.drpick{flex:1;min-height:44px;border-radius:14px;border:1.5px solid rgba(255,255,255,.28);background:rgba(255,255,255,.07);color:#dfe8f6;font-size:15px;font-weight:800;pointer-events:auto}
+.drpick.sel{background:#fff;color:#123a7a;border-color:#fff}
+#lesson{position:fixed;left:50%;top:calc(12px + var(--sa-t));transform:translateX(-50%);z-index:31;width:min(56vw,620px);padding:8px 10px 9px;border-radius:16px;background:rgba(10,18,34,.80);border:1.5px solid rgba(120,180,255,.55);color:#fff;pointer-events:none}
+#lesson.mine{border-color:rgba(255,211,90,.85)}
+#lesson[hidden],#lessonCard[hidden]{display:none}
+#lesson .ls-t{display:flex;align-items:center;gap:8px;font-size:15px}
+#lesson .ls-t i{font-style:normal;font-weight:900;font-size:13px;padding:3px 9px;border-radius:9px;background:#2f8cff}
+#lesson.mine .ls-t i{background:#ffd35a;color:#2a1c00}
+#lesson .ls-t b{font-weight:900}
+#lesson .ls-t span{margin-left:auto;font-size:12.5px;font-weight:800;opacity:.75}
+#lesson ol{display:flex;gap:5px;margin:7px 0 0;padding:0;list-style:none;overflow-x:auto;scrollbar-width:none}
+#lesson ol::-webkit-scrollbar{display:none}
+#lesson li{flex:0 0 auto;padding:4px 9px;border-radius:9px;background:rgba(255,255,255,.10);font-size:12.5px;font-weight:700;white-space:nowrap;opacity:.72}
+#lesson li.ok{background:rgba(63,191,127,.30);opacity:1}
+#lesson li.now{background:#fff;color:#10203c;opacity:1}
+body.portrait #lesson{top:calc(var(--sa-t) + var(--hudh,64px) + 8px);width:94vw}
+body.learning #autoRow{display:none}
+body.portrait.learning .notice,body.portrait.learning #hint{top:calc(var(--sa-t) + var(--hudh,64px) + 92px)}
+body.learning:not(.portrait) .notice{top:calc(92px + var(--sa-t))}
+#lessonCard{position:fixed;left:50%;top:44%;transform:translate(-50%,-50%);z-index:33;min-width:min(78vw,360px);max-width:92vw;padding:20px 26px 18px;border-radius:24px;text-align:center;color:#fff;background:linear-gradient(160deg,rgba(24,74,160,.94),rgba(10,26,64,.94));border:2px solid rgba(150,200,255,.75);box-shadow:0 18px 60px rgba(0,0,0,.45);animation:lsin .45s cubic-bezier(.2,1.3,.4,1) both;pointer-events:none}
+#lessonCard.mine,#lessonCard.go{background:linear-gradient(160deg,rgba(255,196,60,.97),rgba(255,140,40,.96));border-color:#fff1c4;color:#2a1600}
+#lessonCard.end{pointer-events:auto}
+#lessonCard small{display:block;font-size:16px;font-weight:800}
+#lessonCard b{display:block;margin:4px 0;font-size:32px;font-weight:900;word-break:keep-all}
+#lessonCard b s{text-decoration:none;opacity:.25;filter:grayscale(1)}
+#lessonCard p{margin:4px 0 0;font-size:14.5px;font-weight:700;opacity:.92;word-break:keep-all}
+#lessonCard p.gd{margin:0 0 10px;padding-bottom:10px;border-bottom:1.5px solid rgba(255,255,255,.35);font-size:16px;opacity:1}
+#lessonCard ul{list-style:none;margin:8px 0 12px;padding:0;font-size:16px;font-weight:800;line-height:1.7}
+#lessonCard .ls-b{display:flex;gap:8px;justify-content:center}
+#lessonCard button{flex:1;min-height:50px;border:0;border-radius:15px;font-size:17px;font-weight:900;background:#ffd35a;color:#2a1c00}
+#lessonCard button+button{background:rgba(255,255,255,.16);color:#fff}
+@keyframes lsin{from{opacity:0;transform:translate(-50%,-38%) scale(.86)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@media (prefers-reduced-motion:reduce){#lessonCard{animation:none}}

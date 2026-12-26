@@ -125,7 +125,7 @@ TG.Campaign = function (game) {
       box.innerHTML = '<b>📖 서초, 1년 · ' + ACTS[c.act] + ' · ' + c.month + ' 「' + c.title + '」</b>' +
         '<span>' + c.rule + ' — 목표: ' + c.goals.map(function (g) { return g.t; }).join(' · ') + '</span><div class="cc-dots">' + dots + '</div>';
     }
-    if (bs) { var sm = bs.querySelector('small'); if (sm) sm.textContent = c ? (c.month + ' · ' + (c.mode === 'duty' ? '교차로 근무' : '순찰 근무') + ' 한 판') : '순찰 근무 한 판 · 5분'; }
+    if (bs) { var sm = bs.querySelector('small'); if (sm) sm.textContent = c ? (c.month + ' · ' + (c.mode === 'duty' ? '교차로 근무' : '순찰 근무') + ' 한 판') : '순찰 근무 한 판 · 5분'; if (sm && TG.save.get('drive', 'auto') !== 'self') sm.textContent = '운전은 자동 · 시범 보고 직접 단속과 사고 조치'; }
   };
   function todayKo() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + '일월화수목금토'[d.getDay()] + ') ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
   // 근무 시작(출근하기로 연 판만)
