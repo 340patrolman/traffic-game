@@ -5,7 +5,8 @@ TG.poleAudit = {
   real: function (st) {
     var C = { SW: [-400, 400], SE: [400, 400], NE: [400, -400], NW: [-400, -400] }, polys = Object.keys(st.EDGE).map(function (k) { return [C[k]].concat(st.EDGE[k]); }), bad = [];
     function inside(P, x, z) { var c = false, i, j; for (i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > z) !== (P[j][1] > z) && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; }
-    st.poles.forEach(function (p) { for (var a = 0; a < 8; a++) { var x = p[0] + Math.cos(a * Math.PI / 4) * p[2], z = p[1] + Math.sin(a * Math.PI / 4) * p[2]; if (!polys.some(function (P) { return inside(P, x, z); })) { bad.push(p); return; } } });
+    st.poles.forEach(function (p) { if (p[3] === 'pier') return;   // 고가 기둥은 중앙 황색 안전지대 안에 있다(실제로 거기 선다)
+      for (var a = 0; a < 8; a++) { var x = p[0] + Math.cos(a * Math.PI / 4) * p[2], z = p[1] + Math.sin(a * Math.PI / 4) * p[2]; if (!polys.some(function (P) { return inside(P, x, z); })) { bad.push(p); return; } } });
     return bad;
   },
   scene: function (root, isRoad, isWalk, poles) {

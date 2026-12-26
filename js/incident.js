@@ -9,6 +9,11 @@
 //
 // 게임에서 하는 일: 🚧 단추(K) 한 번 = 한 개 차로 차단(라바콘 3중). 필요한 만큼 더 누르면 다차로 차단.
 // 밤·비·눈이면 마지막에 🔥 불꽃신호기 점화까지 해야 안전조치가 끝난다.
+//
+// (v0.10.198) **교통사고는 먼저 빼고, 못 뺄 때만 막는다** — 소유자 현장 기준(2026-12-26) 「교통사고시 블랙박스 유무 확인후 필요시 사진촬영후
+//  즉시 안전과 소통을 위해 가차로로 이동해야해 즉 이동이 빨리 될때는 조치를 하고 안될시만 라바콘으로 안전조치하는것이야」.
+//  같은 🚧 단추(K)가 차례로 바뀐다: 📹 블랙박스 확인 → 📸 사진(블랙박스가 없을 때) → ↗ 가차로 이동 → (못 움직이는 차만) 🚧 라바콘 → 🔥 불꽃.
+//  글은 laws.json incidentScene.order. 블랙박스가 있을 비율·움직일 수 있는 비율·옮기는 빠르기와 거리는 게임 설계값.
 TG.IncidentScene = function (game) {
   var self = this, city = game.city, scene = game.scene;
   var S = null;   // { car, node, d, axis, idx, lanes, closed, cones:[], flares:[], group }
@@ -66,6 +71,106 @@ TG.IncidentScene = function (game) {
     s.scale.set(2.6, 2.6, 1); s.position.set(0, 0.75, 0); m.add(s); m.userData.glow = s;
     return m;
   }
+
+  // ---------- 사고 차 순서: 블랙박스 → 필요하면 사진 → 가차로 이동 (v0.10.198) ----------
+  function omsg(k) { var L = laws(), o = L && L.order && L.order.msgs; return (o && o[k]) || ''; }
+  self.orderMsg = omsg;
+  var MV = null;   // 가차로로 옮기는 중 { car, cars:[…], t }
+  function partOf(car) { return game.traffic.cars.filter(function (c) { return c.crashPart && c.crashOf === car; }); }
+  // 지금 순서에서 할 일 — 'bb' | 'photo' | 'move' | 'moving' | 'moved' | 'block'(라바콘 흐름으로)
+  self.orderOf = function (car) {
+    var i = car && car.incident; if (!i || i.kind !== 'crash') return 'block';
+    if (!i.asked) return 'bb';
+    if (!i.bb && !i.photo) return 'photo';
+    if (!i.tried) return 'move';
+    if (!i.canMove) return 'block';
+    return i.moved ? 'moved' : 'moving';
+  };
+  self.orderAct = function (car) {
+    var k = self.orderOf(car), i = car.incident;
+    if (k === 'bb' || k === 'photo' || k === 'move') openView(car);
+    if (k === 'bb') { i.asked = true; return { step: k, bb: !!i.bb }; }
+    if (k === 'photo') { i.photo = true; markWheels(car); return { step: k }; }
+    if (k === 'move') { i.tried = true; if (i.canMove) startMove(car); return { step: k, canMove: !!i.canMove, why: i.cant || 0 }; }
+    return { step: k };
+  };
+  // 바퀴 자리 표시(노란 스프레이) — 차를 옮기기 전에 위치를 남긴다
+  function markWheels(car) {
+    if (!S || S.car !== car) begin(car);
+    var gb = new TG.GeoBuilder(), y = (car.y || 0) + 0.12;
+    [car].concat(partOf(car)).forEach(function (c) {
+      var f = [Math.sin(c.heading), Math.cos(c.heading)], r = [-f[1], f[0]], a = c.len / 2 + 0.12, b = c.wid / 2 + 0.12;
+      [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (w) {
+        var px = c.pos.x + f[0] * a * w[0] + r[0] * b * w[1], pz = c.pos.z + f[1] * a * w[0] + r[1] * b * w[1];
+        gb.box(px - r[0] * 0.28 * w[1], y, pz - r[1] * 0.28 * w[1], 0.7, 0.02, 0.12, 0xffe11f, { rotY: c.heading });
+        gb.box(px - f[0] * 0.28 * w[0], y, pz - f[1] * 0.28 * w[0], 0.12, 0.02, 0.7, 0xffe11f, { rotY: c.heading });
+      });
+    });
+    var m = new THREE.Mesh(gb.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
+    if (S && S.car === car) { if (!S.group) { S.group = new THREE.Group(); scene.add(S.group); } S.group.add(m); }
+    else { scene.add(m); LOOSE.push(m); }
+  }
+  var LOOSE = [];   // 격자 밖(고속도로) 현장의 표시
+  // 가차로(길 오른쪽 가장자리)까지 옆으로 갈 거리
+  function edgeShift(car) {
+    var fr = city.frameAt(car.pos.x, car.pos.z, car.heading);
+    if (!fr || !fr.shoulder) return 3.4;
+    var side = fr.kind === 'grid' ? fr.shoulder : fr.shoulder - 0.3;
+    return TG.clamp(side - Math.abs(fr.lateral), 0, 8);
+  }
+  function startMove(car) {
+    var h = TG.headingToDir ? car.heading : 0, fr = frameOf(car); if (fr) h = TG.DIR_HEADING[fr.d];
+    var f = [Math.sin(h), Math.cos(h)], r = [-f[1], f[0]], list = [car].concat(partOf(car)), lead = null;
+    MV = { car: car, t: 0, h: h, cars: [] };
+    list.forEach(function (c, k) {
+      var along = (c.pos.x - car.pos.x) * f[0] + (c.pos.z - car.pos.z) * f[1], go = k === 0 ? 11 : lead - (car.len + c.len) / 2 - 1.6 - along;
+      if (k === 0) lead = 11;
+      MV.cars.push({ c: c, x: c.pos.x, z: c.pos.z, h0: TG.wrapAngle(c.heading - h), L: Math.max(5, go), lat: edgeShift(c), s: 0, v: 0, wait: 0.4 + k * 1.5 });
+    });
+    MV.f = f; MV.r = r;
+  }
+  function moveTick(dt) {
+    if (!MV) return;
+    MV.t += dt; var busy = false;
+    MV.cars.forEach(function (q) {
+      if (q.wait > 0) { q.wait -= dt; busy = true; return; }
+      if (q.s >= q.L - 0.02 || game.traffic.cars.indexOf(q.c) < 0) return;
+      busy = true;
+      var left = q.L - q.s; q.v = Math.min(q.v + 1.1 * dt, 2.8, Math.sqrt(2 * 1.2 * left) + 0.08); q.s = Math.min(q.L, q.s + q.v * dt);
+      var u = q.s / q.L, e = u * u * (3 - 2 * u), de = 6 * u * (1 - u) / q.L, lt = q.lat * e;
+      q.c.pos.x = q.x + MV.f[0] * q.s + MV.r[0] * lt; q.c.pos.z = q.z + MV.f[1] * q.s + MV.r[1] * lt;
+      var k0 = Math.max(0, 1 - q.s / 3);   // 부딪힌 채 틀어진 방향은 처음 3m 에서 풀린다
+      q.c.heading = TG.wrapAngle(MV.h - Math.atan(q.lat * de) * (1 - k0) + q.h0 * k0);
+      if (q.c.mesh) game.traffic.settle(q.c, q.c.y);
+    });
+    if (busy && MV.t < 25) return;
+    var car = MV.car, last = MV.cars[MV.cars.length - 1].c, tri = car.incident && car.incident.props && car.incident.props[0];
+    if (tri) { tri.position.x = last.pos.x - MV.f[0] * (last.len / 2 + 9); tri.position.z = last.pos.z - MV.f[1] * (last.len / 2 + 9); }   // 삼각대도 가차로로
+    if (car.incident) car.incident.moved = true;
+    MV = null;
+    if (self.onMoved) self.onMoved(car);
+  }
+
+  // 📷 현장 화면 — 순찰차는 30~50m 뒤에 서 있어 블랙박스·사진·이동이 점처럼 작게 보였다. 순서를 밟는 동안만 사고 차 뒤 위에서 본다.
+  //  순찰차가 움직이면 바로 원래 시점으로. (카메라 자리·시간은 게임 설계값)
+  var VIEW = null;
+  function openView(car) { var h = car.heading, fr = frameOf(car); if (fr) h = TG.DIR_HEADING[fr.d]; if (!VIEW || VIEW.car !== car) VIEW = { car: car, x: car.pos.x, z: car.pos.z, y: car.y || 0, h: h, k: 0 }; VIEW.hold = 6; }
+  self.viewing = function () { return !!VIEW; };
+  function viewTick(dt) {
+    if (!VIEW) return;
+    var pl = game.player, od = VIEW.car.incident ? self.orderOf(VIEW.car) : 'x';
+    if (od === 'moving') VIEW.hold = 2.6; else VIEW.hold -= dt;
+    VIEW.k = Math.min(1, VIEW.k + dt / 0.7);
+    if (VIEW.hold <= 0 || !pl || pl.speedKmh() > 3 || od === 'block' && VIEW.hold < 3 || game.traffic.cars.indexOf(VIEW.car) < 0) VIEW = null;
+  }
+  self.apply = function (camera) {
+    if (!VIEW || (game.show && game.state === 'show')) return false;
+    var V = VIEW, f = [Math.sin(V.h), Math.cos(V.h)], r = [-f[1], f[0]], e = V.k * V.k * (3 - 2 * V.k), tall = window.innerHeight > window.innerWidth, b = (tall ? 19 : 15) + 5 * (1 - e), up = (tall ? 9 : 6.2) + 1.5 * (1 - e);
+    camera.position.set(V.x - f[0] * b - r[0] * 4.5, V.y + up, V.z - f[1] * b - r[1] * 4.5);
+    if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); }
+    camera.lookAt(V.x + f[0] * 4 + r[0] * 1.2, V.y + (tall ? -1.5 : 0.4), V.z + f[1] * 4 + r[1] * 1.2);
+    return true;
+  };
 
   // 차로 하나를 막는다. 라바콘은 **현장 뒤 100m 까지**, 3중(50·100·150m 감각)으로 놓는다.
   self.closeLane = function (car) {
@@ -127,7 +232,12 @@ TG.IncidentScene = function (game) {
 
   // 지금 무엇을 해야 하는가 — HUD 단추 이름과 다음 할 일
   self.next = function (car) {
-    var st = (S && S.car === car) ? S : null, lanes = st ? st.lanes : null;
+    var st = (S && S.car === car) ? S : null, lanes = st ? st.lanes : null, od = self.orderOf(car);
+    if (od === 'bb') return { step: 'bb', ico: '📹', short: '블박 확인', label: '📹 블랙박스', need: 0, closed: 0, hint: omsg('bb') };
+    if (od === 'photo') return { step: 'photo', ico: '📸', short: '사진', label: '📸 사진', need: 0, closed: 0, hint: omsg('photo') };
+    if (od === 'move') return { step: 'move', ico: '↗', short: '가차로', label: '↗ 가차로로', need: 0, closed: 0, hint: omsg('move') };
+    if (od === 'moving') return { step: 'moving', ico: '↗', short: '옮기는 중', label: '↗ 옮기는 중', need: 0, closed: 0, hint: omsg('moving') };
+    if (od === 'moved') return { step: 'done', ico: '✅', short: '완료', label: '✅ 완료', need: 0, closed: 0, hint: omsg('moved') };
     if (!st) { var fr = frameOf(car); lanes = fr ? fr.lanes : 2; return { step: 'cone', label: '🚧 라바콘', need: needOf(lanes), closed: 0, hint: msg('cone') }; }
     if (st.closed < st.need) return { step: 'cone', label: '🚧 라바콘', need: st.need, closed: st.closed, hint: st.closed ? msg('coneMore') : msg('cone') };
     if (dark() && !st.flares.length) return { step: 'flare', label: '🔥 불꽃', need: st.need, closed: st.closed, hint: msg('flare') };
@@ -138,6 +248,8 @@ TG.IncidentScene = function (game) {
   self.ready = function (car) {
     if (!car || !car.incident) return false;
     if (car.incident.kind !== 'crash') return true;
+    var od = self.orderOf(car); if (od !== 'block') return od === 'moved';   // 옮겼으면 끝 — 라바콘은 못 옮길 때만
+    if (!frameOf(car)) return true;   // 격자 밖(고속도로)에서는 라바콘 차단을 그리지 못한다 — 순찰차 방패와 무전으로 지킨다
     var st = (S && S.car === car) ? S : null;
     if (!st || st.closed < st.need) return false;
     if (dark() && !st.flares.length) return false;
@@ -177,7 +289,7 @@ TG.IncidentScene = function (game) {
     var f = TG.DIR_VEC[S.d], r = [-f[1], f[0]], made = [];
     for (var i = 0; i < kinds.length; i++) {
       // 현장 **앞쪽** 갓길에 차례로 세운다(뒤는 순찰차 방패 자리다 — 겹치면 둘 다 못 본다)
-      var off = city.shoulderOff(S.axis, S.idx) - 0.6, ahead = 16 + i * 9, cx, cz;
+      var off = city.shoulderOff(S.axis, S.idx) - 0.6, ahead = (crash ? 19 : 16) + i * 9, cx, cz;   // 사고 차가 가차로로 11m 앞까지 빠진다(v0.10.198)
       if (S.axis === 'v') { cx = S.center + r[0] * off; cz = car.pos.z + f[1] * ahead; }
       else { cz = S.center + r[1] * off; cx = car.pos.x + f[0] * ahead; }
       var c = game.traffic.spawnResponder(kinds[i], { x: cx, z: cz, heading: TG.DIR_HEADING[S.d] });
@@ -302,6 +414,7 @@ TG.IncidentScene = function (game) {
   };
   self.towDone = function () { if (TOW && TOW.car) TOW.car.towing = false; self.towCut(); TOW = null; };
   self.update = function (dt) {
+    moveTick(dt); viewTick(dt);
     if (!S) return;
     // 🚑 부른 차가 도착한다 — 무전 뒤 8~14초(게임 설계값). 즉시 나타나면 무전이 뜻을 잃는다.
     if (S.respT > 0) {
@@ -321,7 +434,7 @@ TG.IncidentScene = function (game) {
   };
 
   self.clear = function () {
-    self.towDone();
+    self.towDone(); MV = null; VIEW = null; LOOSE.forEach(function (m) { scene.remove(m); }); LOOSE = [];
     if (S && S.group) { scene.remove(S.group); }
     if (game.traffic && game.traffic.control) game.traffic.control.zones = [];
     S = null;

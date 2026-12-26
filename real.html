@@ -12,7 +12,7 @@
   .hud { position: fixed; z-index: 3; }
   #topc { left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(92vw, 560px); pointer-events: none; }
   #hint { background: rgba(255,255,255,.93); padding: 10px 18px; border-radius: 14px; font-size: 17px; font-weight: 700; line-height: 1.35; text-align: center; opacity: 0; transition: opacity .25s; box-shadow: 0 2px 12px rgba(10,30,50,.18); word-break: keep-all; }
-  .chips { display: flex; gap: 6px; } .chip { background: rgba(16,32,46,.72); color: #fff; font-size: 13px; font-weight: 700; padding: 5px 11px; border-radius: 99px; display: flex; align-items: center; gap: 6px; }
+  .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; } .chip { white-space: nowrap; background: rgba(16,32,46,.72); color: #fff; font-size: 13px; font-weight: 700; padding: 5px 11px; border-radius: 99px; display: flex; align-items: center; gap: 6px; }
   .chip.ok { background: rgba(22,120,66,.88); } .chip.warn { background: rgba(196,60,30,.92); }
   .lamp { width: 11px; height: 11px; border-radius: 50%; background: #555; } .lamp.r { background: #ff4a3d; } .lamp.y { background: #ffc531; } .lamp.g { background: #37e08b; }
   #side { right: calc(10px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
@@ -29,50 +29,55 @@
   #end { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: .4s; background: rgba(10,24,36,.28); } #end.on { opacity: 1; pointer-events: auto; } .card { background: rgba(255,255,255,.96); border-radius: 22px; padding: 24px 26px; width: min(86vw, 420px); max-height: 88vh; overflow: auto; box-sizing: border-box; box-shadow: 0 12px 44px rgba(0,0,0,.32); } .card h2 { margin: 0 0 8px; font-size: 24px; } .card p { margin: 0 0 14px; font-size: 16px; line-height: 1.5; word-break: keep-all; } .card table { width: 100%; border-collapse: collapse; font-size: 15px; } .card th { font-size: 13px; color: #5a6b78; text-align: right; padding: 4px 0; } .card td { padding: 9px 0; border-top: 1px solid #dde5ea; text-align: right; } .card td:first-child { text-align: left; } .card td b { font-size: 19px; color: #0f6b41; } .card small { display: block; margin-top: 8px; color: #5a6b78; font-size: 12px; } .st { color: #f2a900; margin-left: 6px; } .st i { color: #d5dce1; font-style: normal; } .row { display: flex; gap: 10px; margin-top: 18px; } .row button { flex: 1; padding: 15px 0; border-radius: 14px; font-size: 17px; font-weight: 800; background: #0f4fa8; color: #fff; } .row .sub { background: #e4ebf0; color: #10202e; }
   #load { position: fixed; inset: 0; background: linear-gradient(#9cc4e6, #e9f1f6); z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: opacity .6s; text-align: center; } #load.off { opacity: 0; pointer-events: none; } #load h1 { font-size: 26px; margin: 0; } #load p { margin: 0; font-size: 15px; } .tr { width: 200px; height: 6px; border-radius: 3px; background: rgba(16,32,46,.16); overflow: hidden; } #bar { height: 100%; width: 12%; background: #0f4fa8; transition: width .3s; }
   #title { left: 0; right: 0; bottom: calc(12vh + env(safe-area-inset-bottom)); text-align: center; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.55); pointer-events: none; opacity: 0; transition: opacity .6s; } body[data-mode=none] #title.on { opacity: 1; } #title h1 { margin: 0; font-size: clamp(26px, 6vw, 44px); } #title p { margin: 6px 0 0; font-size: 16px; font-weight: 600; } #title small { display: inline-block; margin-top: 14px; font-size: 14px; background: rgba(16,32,46,.6); padding: 7px 14px; border-radius: 99px; }
+  #sites { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 12px 0; } #sites a { pointer-events: none; color: #fff; text-decoration: none; font-size: 14px; font-weight: 700; padding: 10px 14px; border-radius: 12px; background: rgba(16,32,46,.55); text-shadow: none; } body[data-mode=none] #title.on #sites a { pointer-events: auto; } #sites a.on { background: #ffcf33; color: #10202e; }
   .cr { position: fixed; right: 8px; bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 9px; color: rgba(255,255,255,.8); text-shadow: 0 0 3px #000; pointer-events: none; z-index: 1; }
   .key { display: none; } @media (hover: hover) and (pointer: fine) { #stick, #ped { display: none !important; } .key { display: inline; opacity: .7; font-size: .8em; } }
   @media (min-width: 640px) { body[data-mode=signal] #act { bottom: calc(46px + env(safe-area-inset-bottom)); } }
   @media (max-height: 460px) { #hint { font-size: 15px; padding: 7px 14px; } #toast { top: 92px; } #stick { width: 112px; height: 112px; bottom: 16px; } #knob { left: 26px; top: 26px; } #hands { bottom: 14px; } #hands button { height: 62px; } #act { bottom: 24px; } #ped { bottom: 14px; } body[data-mode=signal] #act { bottom: calc(124px + env(safe-area-inset-bottom)); left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; padding: 12px 18px; background: rgba(255,255,255,.9); } body[data-mode=drive] #act { bottom: 24px; right: 210px; } body[data-mode=signal] #act { bottom: 26px; } }
-  @media (max-width: 480px) { #topc { top: calc(58px + env(safe-area-inset-top)); } #side { flex-direction: row; } #toast { top: calc(150px + env(safe-area-inset-top)); } #hint { font-size: 16px; } }
+  @media (max-width: 480px) { #topc { top: calc(58px + env(safe-area-inset-top)); } #side { flex-direction: row; } #toast { top: calc(182px + env(safe-area-inset-top)); } #hint { font-size: 16px; } }
 </style>
 </head>
 <body data-mode="none">
 <canvas id="c"></canvas>
-<div class="hud" id="topc"><div id="hint"></div><div class="chips"><div class="chip g"><span id="sg" class="lamp"></span>직진 신호</div><div class="chip g w">라바콘 <span id="cnt">0 / 17</span></div><div class="chip g w ok" id="safe">안전</div><div class="chip g s" id="room"><span>건너편 자리</span><i></i><i></i><i></i></div></div></div>
+<div class="hud" id="topc"><div id="hint"></div><div class="chips"><div class="chip g"><span id="sg" class="lamp"></span><span id="sgName">직진 신호</span></div><div class="chip g w">라바콘 <span id="cnt">0 / 17</span></div><div class="chip g w ok" id="safe">안전</div><div class="chip g s" id="room"><span id="roomName">건너편 자리</span><i></i><i></i><i></i></div></div></div>
 <div class="hud g" id="side"><button id="bTop">위에서 보기<span class="key"> V</span></button><button id="bSnd">소리 끄기</button><button id="bOut">나가기</button></div>
 <div class="hud g m" id="stick"><div id="knob"></div></div>
 <div class="hud g d" id="ped" ><button id="brk">멈춤</button><button id="gas">가기</button></div>
 <button class="hud g" id="act"></button>
 <div class="hud g s" id="hands"><button id="hStop">✋ 세우기<span class="key"> 1</span></button><button id="hGo">👉 보내기<span class="key"> 2</span></button></div>
-<div class="hud on" id="title"><h1>서울성모병원사거리</h1><p>퇴근길 교차로, 꼬리물기를 막아라</p><small>눌러서 시작</small></div>
+<div class="hud on" id="title"><h1 id="tName">서울성모병원사거리</h1><p id="tSub">퇴근길 교차로, 꼬리물기를 막아라</p><small>눌러서 시작</small><nav id="sites" aria-label="근무 자리 고르기"></nav></div>
 <div id="toast"></div><div id="arr" style="display:none"><b></b><span></span></div>
 <div class="cr">건물 자리 © OpenStreetMap contributors · 외벽·상가·신호 시간은 그림</div>
 <div id="flash"></div><div id="fade"></div><div id="end"><div class="card"></div></div>
 <div id="load"><h1>실제처럼 근무</h1><p id="msg">교차로를 짓는 중이에요</p><div class="tr"><div id="bar"></div></div></div>
 <script src="lib/three.min.js"></script>
 <script src="data/units.js"></script>
-<script src="js/config.js?v=0.10.197"></script>
-<script src="js/rng.js?v=0.10.197"></script>
-<script src="js/save.js?v=0.10.197"></script>
-<script src="js/emblem.js?v=0.10.197"></script>
-<script src="js/textures.js?v=0.10.197"></script>
-<script src="js/world.js?v=0.10.197"></script>
-<script src="js/carbody.js?v=0.10.197"></script>
-<script src="js/vehmesh.js?v=0.10.197"></script>
-<script src="js/patrolcar.js?v=0.10.197"></script>
-<script src="js/people-data.js?v=0.10.197"></script>
-<script src="js/humans.js?v=0.10.197"></script>
-<script src="js/character.js?v=0.10.197"></script>
-<script src="js/real-data.js?v=0.10.197"></script>
-<script src="js/real-look.js?v=0.10.197"></script>
-<script src="js/real-kit.js?v=0.10.197"></script>
-<script src="js/real-stage.js?v=0.10.197"></script>
-<script src="js/real-start.js?v=0.10.197"></script>
-<script src="js/real-flow.js?v=0.10.197"></script>
-<script src="js/real-cars.js?v=0.10.197"></script>
-<script src="js/real-people.js?v=0.10.197"></script>
-<script src="js/real-duty.js?v=0.10.197"></script>
-<script src="js/real-ui.js?v=0.10.197"></script>
+<script src="js/config.js?v=0.10.198"></script>
+<script src="js/rng.js?v=0.10.198"></script>
+<script src="js/save.js?v=0.10.198"></script>
+<script src="js/emblem.js?v=0.10.198"></script>
+<script src="js/textures.js?v=0.10.198"></script>
+<script src="js/world.js?v=0.10.198"></script>
+<script src="js/carbody.js?v=0.10.198"></script>
+<script src="js/vehmesh.js?v=0.10.198"></script>
+<script src="js/patrolcar.js?v=0.10.198"></script>
+<script src="js/people-data.js?v=0.10.198"></script>
+<script src="js/humans.js?v=0.10.198"></script>
+<script src="js/character.js?v=0.10.198"></script>
+<script src="js/real-data.js?v=0.10.198"></script>
+<script src="js/real-look.js?v=0.10.198"></script>
+<script src="js/real-kit.js?v=0.10.198"></script>
+<script src="js/real-stage.js?v=0.10.198"></script>
+<script src="js/real-start.js?v=0.10.198"></script>
+<script src="js/real-flow.js?v=0.10.198"></script>
+<script src="js/real-cars.js?v=0.10.198"></script>
+<script src="js/real-people.js?v=0.10.198"></script>
+<script src="js/real-duty.js?v=0.10.198"></script>
+<script src="js/real-data-gt.js?v=0.10.198"></script>
+<script src="js/real-sites.js?v=0.10.198"></script>
+<script src="js/real-starts.js?v=0.10.198"></script>
+<script src="js/real-site-duty.js?v=0.10.198"></script>
+<script src="js/real-ui.js?v=0.10.198"></script>
 <script>TG.RealUI.boot();</script>
 </body>
 </html>
