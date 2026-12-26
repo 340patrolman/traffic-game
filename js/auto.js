@@ -103,7 +103,7 @@
     }
     function learnNext() {   // 한 일이 끝나고 다시 순찰을 시작할 때
       var L = st.L; if (!L || !L.dealt) return; L.dealt = false; var got = st.cases > L.c0 || st.scenes > L.s0;
-      if (!got) { if (++L.tries < 3) return; }   // 놓쳤으면 같은 일을 다시 놓는다
+      if (!got) { if (++L.tries < 3) { stageOut(); return; } }   // 놓쳤으면 같은 일을 다시 놓는다
       L.tries = 0;
       if (st.demo) { var s = seen(); s[LESSON[L.list[L.i]][1]] = 1; TG.save.set('learnSeen', s); st.demo = false; L.step = 0; card('mine'); return; }
       L.done.push({ id: L.list[L.i], ok: got && (LESSON[L.list[L.i]][1] === 'crash' || LESSON[L.list[L.i]][1] === 'broken' || st.right > L.r0) }); learnAdvance();
@@ -113,7 +113,36 @@
       var L = st.L; if (++L.i >= L.list.length) { L.i = L.list.length - 1; TG.save.set('learnShift', (TG.save.get('learnShift', 0) | 0) + 1); card('end'); return; }
       learnSet(false); L.card.kind = st.demo ? 'demo' : 'go'; L.card.good = L.done[L.done.length - 1];
     }
-    function card(kind) { st.L.card = { kind: kind, t: 0 }; lessonPaint(true); }
+    function card(kind) { st.L.card = { kind: kind, t: 0 }; if (kind !== 'end') stageOut(); lessonPaint(true); }
+    /* 🎬 일마다 무대를 옮긴다: 화면이 잠깐 어두워진 사이 순찰차를 「교차로를 막 지난 긴 길」 로 — 신호와 지도 끝을 기다리지 않고 바로 일이 시작된다.
+       놓칠 때마다 다시 달려 찾던 시간(한 가지에 1~2분)을 없앤다. 자리를 못 찾으면 달리던 곳에서 그대로 한다 */
+    function stageOut() { var f = $('lessonFade'); st.L.stage = 0.42; if (f) f.classList.add('on'); }
+    function stageTick(dt) {
+      var L = st.L; if (!L || !(L.stage > 0)) return false; L.stage -= dt; if (L.stage > 0) return true;
+      L.stage = 0; if (st.phase === 'patrol') stageMove(); var f = $('lessonFade'); if (f) f.classList.remove('on'); return false;
+    }
+    function stageMove() {
+      var pl = G.player, list = [], xs = city.xs, zs = city.zs, need = LESSON[st.L.list[st.L.i]][1] === 'enf' ? 2 : 3;
+      function add(axis, i, a, b, dir) {   // a = 막 지난 교차로 · b = 앞 교차로(같은 길)
+        var N = axis === 'v' ? city.nodes[i] && city.nodes[i][a] : city.nodes[a] && city.nodes[a][i], M = axis === 'v' ? city.nodes[i] && city.nodes[i][b] : city.nodes[b] && city.nodes[b][i]; if (!N || !M) return;
+        var n = city.lanesOf(axis, i); if (n < need) return; var len = Math.abs(axis === 'v' ? M.z - N.z : M.x - N.x); if (len < 60) return;
+        var f = TG.DIR_VEC[dir], r = [-f[1], f[0]], off = city.laneOff(axis, i, n > 2 ? 1 : 0), go = city.crossHalf(N, dir) + 9, x = N.x + f[0] * go + (axis === 'v' ? r[0] * off : 0), z = N.z + f[1] * go + (axis === 'h' ? r[1] * off : 0);
+        if (!city.nodeAhead(M.x + f[0] * 25, M.z + f[1] * 25, dir, 0) && len < 170) return;   // 한 블록 더 있어야 넉넉하다
+        if (city.frameAt(x, z, TG.DIR_HEADING[dir]).school) return;
+        list.push({ x: x, z: z, d: dir, N: M, axis: axis, w: Math.min(len, 260) + n * 14 - Math.hypot(x - pl.pos.x, z - pl.pos.z) * 0.12 + (G.traffic.rng ? 0 : Math.random() * 40) });
+      }
+      for (var i = 0; i < xs.length; i++) for (var j = 0; j + 1 < zs.length; j++) { add('v', i, j, j + 1, 0); add('v', i, j + 1, j, 2); }
+      for (var k = 0; k < zs.length; k++) for (var m = 0; m + 1 < xs.length; m++) { add('h', k, m, m + 1, 1); add('h', k, m + 1, m, 3); }
+      list = list.filter(function (q) { return !st.L.last || Math.hypot(q.x - st.L.last.x, q.z - st.L.last.z) > 30; }).sort(function (a, b) { return b.w - a.w; });
+      for (var t = 0; t < Math.min(6, list.length); t++) {
+        var q = list[t], h = TG.DIR_HEADING[q.d], f2 = TG.DIR_VEC[q.d];
+        for (var c = G.traffic.cars.length - 1; c >= 0; c--) { var o = G.traffic.cars[c], dx = o.pos.x - q.x, dz = o.pos.z - q.z, al = dx * f2[0] + dz * f2[1], la = Math.abs(-dx * f2[1] + dz * f2[0]); if (o !== G.enforcement.target && !o.incident && al > -24 && al < 62 && la < 13 && dot(o, h) > 0.5) G.traffic.remove(o); }
+        pl.teleport(q.x, q.z, h); pl.vF = 8; pl.vx = f2[0] * 8; pl.vz = f2[1] * 8; if (pl.resync) pl.resync(); st.v = 8;
+        var p = G.traffic.makePilot(pl, undefined, { straight: true }); if (!p) continue;
+        p.v = 8; st.pilot = p; st.stall = st.hold = 0; st.L.last = { x: q.x, z: q.z }; if (G.signals.set) G.signals.set(q.N, q.axis, 'green'); if (G.camSnap) G.camSnap(); return true;
+      }
+      return false;
+    }
     // 지금 몇째 걸음인가
     function lessonStep() {
       var L = st.L, k = LESSON[L.list[L.i]][1], ph = st.phase, c = st.car;
@@ -125,7 +154,7 @@
       var nx = G.iscene ? G.iscene.next(c) : { step: 'done' }; return nx.step === 'bb' ? 3 : nx.step === 'photo' ? 4 : nx.check ? 6 : nx.step === 'done' ? 7 : 5;
     }
     var lsKey = '';
-    function lessonHide() { lsKey = ''; var a = $('lesson'), b = $('lessonCard'); if (a) a.hidden = true; if (b) b.hidden = true; document.body.classList.remove('learning'); }
+    function lessonHide() { lsKey = ''; var a = $('lesson'), b = $('lessonCard'); if (a) a.hidden = true; if (b) b.hidden = true; document.body.classList.remove('learning'); var f = $('lessonFade'); if (f) f.classList.remove('on'); }
     function lessonPaint(force) {
       var a = $('lesson'), b = $('lessonCard'); if (!a || !b) return; if (!st || !st.L) { if (!a.hidden || !b.hidden) lessonHide(); return; }
       var L = st.L, id = L.list[L.i], T = LESSON[id], S = STEPS[T[1]], C = L.card, step = L.step = Math.max(L.step, L.dealt ? lessonStep() : 0);
@@ -411,7 +440,7 @@
         return;
       }
       if (!prac && !learn) return;
-      if (st.want) { if (!inList(st.want) || st.want._autoDone || st.wantT > 20) { st.want = null; st.cool = 1; if (learn) st.L.dealt = false; } return; }
+      if (st.want) { if (!inList(st.want) || st.want._autoDone || st.wantT > (learn ? 11 : 20)) { if (learn && inList(st.want) && st.want.directed) G.traffic.remove(st.want); st.want = null; st.cool = 1; if (learn) { st.L.dealt = false; stageOut(); } } return; }
       if (st.pilot.v < 1.5) return;   // 서 있는 동안에는 놓지 않는다 — 놓을 자리가 안 나 상황을 건너뛰게 된다
       deal();
     }
@@ -470,13 +499,14 @@
         var b = document.querySelector('#ticketOptions .opt[data-id="' + q.id + '"]');
         if (b) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
         else { self.off('이 판단은 직접 해 주세요'); }
-      } else if (q.answered && q.t > 5.5) {
-        st.drunk = q.id === 'drunk';
-        setPhase('chase'); st.crumbs = []; st.retreat = false; st.v = Math.max(0, G.player.vF || 0);
-        G.hud.closeTicketNow();
-        if (G.enforcement.state === 'idle' || G.enforcement.state === 'release') { st.cases++; endCase(null); }   // 위반 없음·주차 채증·영상 단속
-      }
+      } else if (q.answered && q.t > 4) { G.hud.closeTicketNow(); autoDone(); }
     };
+    // 오토가 답한 뒤 이어 몬다 — 결과 창이 4.5초 뒤 저절로 닫혀 먼저 풀려도 같은 길로(v0.10.201 · 전에는 그때 단속을 놓고 다시 순찰했다)
+    function autoDone() {
+      var E = G.enforcement, q = st.quiz || {};
+      if (q.answered && E.target && (E.state === 'yielding' || E.state === 'stopped' || E.state === 'await')) { st.car = E.target; st.drunk = q.id === 'drunk'; st.crumbs = []; st.retreat = false; st.still = 0; st.v = Math.max(0, G.player.vF || 0); setPhase('chase'); return; }
+      st.cases++; endCase(null);   // 위반 없음·주차 채증·영상 단속
+    }
 
     // 정차 유도: 대상이 지나간 자취를 따라가다가, 서면 그 뒤 같은 가로 자리에 선다
     function chase(dt) {
@@ -696,9 +726,10 @@
       if (!st) return false;
       var ph = st.phase, wait = mine() && (ph === 'quiz' || ph === 'exit' || ph === 'swork' || ph === 'sclear' || ph === 'back');   // 🎓 서서 기다리는 동안의 제동은 수동으로 치지 않는다
       if (Math.abs(inp.steer || 0) > 0.35 || (inp.throttle || 0) > 0.3 || (!wait && ((inp.brake || 0) > 0.3 || (inp.reverse || 0) > 0))) { self.off('수동 전환'); return false; }
+      if (st.L && st.L.stage > 0) { hold(dt); stageTick(dt); return true; }
       if (ph === 'patrol') { pilotStep(dt); if (st) patrol(dt); }
       else if (ph === 'spot') { pilotStep(dt); if (st && st.pt > (mine() ? 2.2 : st.kind === 'learn' ? 2.6 : 1.4)) openQuiz(); }
-      else if (ph === 'quiz') { hold(dt); if (G.enforcement.state !== 'quiz') { if (mine()) quizDone(); else endCase(null); } }
+      else if (ph === 'quiz') { hold(dt); if (G.enforcement.state !== 'quiz') { if (mine()) quizDone(); else autoDone(); } }
       else if (ph === 'chase') chase(dt);
       else if (ph === 'exit') caseExit(dt);
       else if (ph === 'merge') merge(dt);

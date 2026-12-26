@@ -20,6 +20,7 @@ var TILES = 'tg-tiles';
 // 네트워크 우선(새 버전 반영), 실패하면 캐시(오프라인)
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
+  if (/\.mp4(\?|$)/.test(e.request.url)) return;   // 예고편 영상(v0.10.201)은 브라우저가 조각으로 받는다 — 보관함에 넣지 않는다(못 받으면 전의 인트로가 나온다)
   if (e.request.url.indexOf('/data/base/t/') >= 0) {
     e.respondWith(caches.open(TILES).then(function (c) { return c.match(e.request).then(function (hit) { return hit || fetch(e.request).then(function (res) { if (res.ok) c.put(e.request, res.clone()); return res; }); }); }));
     return;

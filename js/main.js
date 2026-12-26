@@ -311,6 +311,7 @@
       terrain.skyMesh.position.set(camera.position.x, 0, camera.position.z);
       if (terrain.cloudMesh) { terrain.cloudMesh.matrixAutoUpdate = true; terrain.cloudMesh.userData.noTile = true; terrain.cloudMesh.position.set(camera.position.x - 300, 0, camera.position.z - 100); }
     }
+    if (G.cine && G.cine.live) return;   // 🎬 예고편이 화면을 덮고 있다 — 뒤의 3D 는 그리지 않는다
     if (!(pano.on && G.state === 'play')) { if (G.bloom && G.bloom.on) G.bloom.render(scene, camera); else renderer.render(scene, camera); return; }   // ✨ 고화질이면 빛 번짐
     camC.position.copy(camera.position); camC.quaternion.copy(camera.quaternion);
     camL.position.copy(camera.position); camL.quaternion.copy(camera.quaternion).premultiply(qL);
@@ -458,7 +459,7 @@
     if (TG.Intro) {
       G.state = 'intro'; intro.t = 0; intro.done = false;
       hud.hideTitle(); hud.hideEnd(); hud.showHud(false); hud.showTouch(false);   // 타이틀에서 「다시 보기」로 들어올 수도 있다. 인트로 동안 조작판을 숨긴다
-      cine = new TG.Intro(G); G.cine = cine; cine.start();
+      cine = TG.Trailer && !G.trailerBad && TG.Trailer.ok() ? new TG.Trailer(G) : new TG.Intro(G); G.cine = cine; cine.start();   // 🎬 예고편(v0.10.201) — 못 트는 기기는 전의 인트로
       TG.audio.setSiren(false);
       return;
     }
@@ -2661,6 +2662,7 @@
   //  scene = 밤 · 한 개 차로를 차지한 사고 → 순찰차 방패 · 무전 · 라바콘 **2개 차로** · 불꽃신호기
   // 길잡이 글은 laws.json incidentScene(T-Book 문구)에서 읽는다. 연습 동안에는 사건 감독·112 신고·사건 사슬·다른 현장·첫 출근 길잡이를 쉬게 한다.
   // 🤖 첫 화면 단추·주소(?auto=enforce|scene) — 순찰 근무를 열고 오토를 켠다
+  G.camSnap = function () { camInit = false; };   // 순찰차를 다른 길로 옮긴 직후 — 카메라가 날아가지 않게
   G.toTitle = function () { if (player) player.setSiren(false); TG.audio.setSiren(false); if (TG.audio.stopDutyScore) TG.audio.stopDutyScore(0.6); G.setHazard && G.setHazard(false); hud.hideEnd(); showTitle(); };
   G.startAuto = function (kind) {
     hud.showTouch(true); start(settings.car, 'patrol');
@@ -3738,7 +3740,8 @@
       if (cine) {
         var alive = cine.update(dt); intro.t = cine.t;
         player.update(0.0001);
-        if (!alive) endIntro();
+        if (alive === 'old') { G.trailerBad = true; cine.dispose(); startIntro(); }   // 영상이 안 열린다 → 전의 인트로
+        else if (!alive) endIntro();
       } else {
         intro.t += dt;
         if (!intro.theme && TG.audio.running) intro.theme = TG.audio.introTheme(intro.t);
