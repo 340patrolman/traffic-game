@@ -29,7 +29,11 @@ TG.SafeFilm = function (cv, UI, o) {
     hand: [-0.10, -0.42, -0.12, -0.10, 0.42, -0.12], hup: [-2.92, -0.10, -0.10, -0.10, 0.42, -0.12]
   };
   var XA = new T3.Vector3(1, 0, 0);
-  function man(key, kind, opt) { var k = key + '|' + kind; if (pool[k]) return pool[k]; var m = PP.make(kind, opt || {}); m.ex = 0; m.exv = [0, 0, 0, 0, 0, 0]; m.key = key; pool[k] = m; m.show(false); return m; }
+  function man(key, kind, opt) { var k = key + '|' + kind; if (pool[k]) return pool[k]; var m = PP.make(kind, opt || {}); m.ex = 0; m.exv = [0, 0, 0, 0, 0, 0]; m.key = key; pool[k] = m; kid(m, kind, opt || {}); m.show(false); return m; }
+  // 아이 얼굴(js/kid-face.js). 청소년은 머리를 조금 작게
+  function kid(m, kind, opt) { var kd = opt.model && TG.Humans.kinds[opt.model] ? opt.model : kind === 'kid' && opt.female ? 'kidf' : kind, i = TG.Humans.kinds[kd], d = i && i.data; if (!TG.KidFace || !d || !/^(kid|kidf|tot|totf|p_k|p_kf)$/.test(d)) return; m.pk = kd; TG.KidFace.dress(m, { L: L, data: TG.PEOPLE_DATA[d], girl: /f$/.test(d), tot: /^tot/.test(d), size: /^teen/.test(kd) ? 0.88 : 1, hair: kd === 'teenf' ? 'bob' : null, style: o.face }); }
+  var FE = { oh: 'oh', wave: 'big', clap: 'big', raise: 'smile', hup: 'big', thumb: 'smile' };
+  function mood2(m) { if (!m.kf) return; var s = C && C.sub, e = FE[m.xact] || 'smile'; if (s && s.who && m.def && s.who === m.def.name && ct < 0.35 + s.t.length * 0.11) e = 'talk'; m.kf.set(e); m.kf.tick(wall); }
   function extra(m, dt, t) {
     var e = EX[m.xact], on = e ? 1 : 0; if (!e) { if (m.snap) m.ex = 0; m.snap = false; } m.ex += (on - m.ex) * (m.snap ? 1 : Math.min(1, Math.abs(dt) * 7)); if (m.ex < 0.01) return; if (e) { var tr = [e[0], e[1], e[2], e[3], e[4], e[5]]; if (m.xact === 'wave') { tr[1] += 0.30 * Math.sin(t * 9); tr[2] += 0.15 * Math.sin(t * 9 + 1); } if (m.xact === 'clap') { var q = 0.16 * Math.sin(t * 16); tr[1] += q; tr[4] -= q; } m.two = e[3] !== null && e[3] !== undefined; for (var i = 0; i < 6; i++) if (tr[i] !== null && tr[i] !== undefined) m.exv[i] += (tr[i] - m.exv[i]) * Math.min(1, Math.abs(dt) * 11 + (m.ex < 0.1 || m.snap ? 1 : 0)); } m.snap = false;
     var J = m.R.joints, k = m.ex, X = m.exv; J.shR.rotation.set(mix(J.shR.rotation.x, X[0], k), J.shR.rotation.y * (1 - k), mix(J.shR.rotation.z, X[1], k)); J.elR.rotation.set(mix(J.elR.rotation.x, X[2], k), 0, 0); if (m.two) { J.shL.rotation.set(mix(J.shL.rotation.x, X[3], k), J.shL.rotation.y * (1 - k), mix(J.shL.rotation.z, X[4], k)); J.elL.rotation.set(mix(J.elL.rotation.x, X[5], k), 0, 0); }
@@ -150,7 +154,7 @@ TG.SafeFilm = function (cv, UI, o) {
   };
   function draw(dt, dT) {
     var all = [], k; for (k in cars) if (!cars[k].def.patrol) all.push(cars[k]); (self.extraCars || []).forEach(function (c) { all.push(c); }); RC.update(all, cam); for (k in patrol) patrol[k].sync(wall);
-    var d = cl(Math.abs(dT), 0, 0.06), far; for (k in pool) { var m = pool[k]; if (!m.g.visible) continue; } PP.update(Math.max(d, dt * 0.25), wall, cam); for (k in pool) if (pool[k].g.visible) { extra(pool[k], Math.max(d, dt * 0.35), wall); if (pool[k].cyc !== undefined) cyclist(pool[k]); } if (self.after) self.after(dt, dT);
+    var d = cl(Math.abs(dT), 0, 0.06), far; for (k in pool) { var m = pool[k]; if (!m.g.visible) continue; } PP.update(Math.max(d, dt * 0.25), wall, cam); for (k in pool) if (pool[k].g.visible) { extra(pool[k], Math.max(d, dt * 0.35), wall); if (pool[k].cyc !== undefined) cyclist(pool[k]); mood2(pool[k]); } if (self.after) self.after(dt, dT);
     if (L.U.rNight.value > 0.3) lights.update(all.concat(Object.keys(patrol).map(function (p) { return patrol[p]; }).filter(function (p) { return p.g.visible; }))); if (fall) fall.update(dt); var c = C && C.foc ? acts[C.foc] || cars[C.foc] : null; if (c) L.focus(c.x, c.z); else { V.set(0, 0, -1).applyQuaternion(cam.quaternion); L.focus(cam.position.x + V.x * 14, cam.position.z + V.z * 14); } L.render(dt);
   }
   self.still = function (dt) { draw(dt, dt); };
