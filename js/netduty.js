@@ -114,7 +114,7 @@
     var rear = LAWS && LAWS.show && LAWS.show.rear.steps, tow = LAWS && LAWS.show && LAWS.show.tow.steps, st = null, from = '';
     function find(arr, k) { for (var i = 0; arr && i < arr.length; i++) if (arr[i].id === k) return arr[i]; return null; }
     var h = '';
-    if (id === 'dispatch') h = '<h4>🚓 출동 — 자율주행</h4><p>신고를 받고 현장으로 갑니다. 순찰차는 신호·앞차·정지선에 맞춰 스스로 달립니다 — 운전이 아니라 <b>근무</b>를 보는 연습입니다.</p><div class="src">이 화면의 안내 · 핸들을 잡으면 자율주행이 풀립니다</div>';
+    if (id === 'dispatch') h = '<h4>🚓 출동 — 자율주행</h4><p>신고를 받고 현장으로 갑니다. 순찰차는 신호·앞차·정지선에 맞춰 스스로 달립니다 — 운전이 아니라 <b>근무</b>를 보는 연습입니다.</p>' + (LAWS && LAWS.incidentScene && LAWS.incidentScene.order ? '<p class="n">현장 기준 — 사고 차는 ' + LAWS.incidentScene.order.rule + ' 이 현장의 차는 스스로 움직이지 못해 라바콘으로 막고 견인줄로 끌어냅니다.</p>' : '') + '<div class="src">이 화면의 안내 · 핸들을 잡으면 자율주행이 풀립니다</div>';
     else {
       var key = id.split(':')[1], pool = id.indexOf('rear:') === 0 ? rear : tow; st = find(pool, key); from = id.indexOf('rear:') === 0 ? '후방 안전조치' : '견인고리·견인줄';
       if (!st) return;

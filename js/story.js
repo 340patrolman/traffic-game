@@ -234,7 +234,7 @@ TG.Story = function (game) {
       var sp = st.place;
       var kindS = (st.spec && st.spec.spot && st.spec.spot.kind) || 'broken';
       st.incident = sp ? G.traffic.spawnIncident(kindS, { x: sp.x, z: sp.z, heading: sp.heading }) : null;
-      notice(kindS === 'crash' ? '🚧 사고 현장 — 경광등을 켜고 현장 뒤에 세워 차로를 막는다' : '🚧 고장차량 발견 — 경광등을 켜고 현장 뒤에 세워 안전조치', 'warn', 4600);
+      notice(kindS === 'crash' ? '🚧 사고 현장 — 경광등을 켜고 현장 뒤에 선다 · 블랙박스 확인 → 필요하면 사진 → 바로 가차로로' : '🚧 고장차량 발견 — 경광등을 켜고 현장 뒤에 세워 안전조치', 'warn', 4600);
     } else if (s.k === 'radio') {
       notice('📋 ' + s.goal, 'alert', 2600);
       if (G.hud && G.hud.hintNow) G.hud.hintNow('📡 무전 단추(T)로 조회한다');
@@ -273,7 +273,7 @@ TG.Story = function (game) {
     st.held = [];
   }
   // 순환 고속도로 위 현장 자리 — 연결로(ic)가 본선에 붙는 곳에서 진행 방향(dir: south = +z 부산방향 · east = +x 잠실방향)으로 ahead 칸(−면 못 미쳐서).
-  //  고장차는 갓길, 사고차는 바깥 차로(사고 차량은 차로 위에 보존 — T-Book).
+  //  고장차는 갓길, 사고차는 바깥 차로에서 시작한다(움직일 수 있으면 블랙박스·사진 뒤 바로 가차로 — 소유자 2026-12-26 · 못 움직이면 T-Book 대로 차로를 막아 보존).
   function hwSpot(sp) {
     sp = sp || { ic: 'E', dir: 'south', ahead: 10, kind: 'broken', label: '경부고속도로 서초IC 부산방향' };
     var T = G.traffic && G.traffic.terrain; if (!T || !T.ring || !T.conns) return null;

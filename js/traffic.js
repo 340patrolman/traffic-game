@@ -363,12 +363,13 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       }
     }
     if (patrol) car.patrolBar = mesh.userData.bar;
-    var bl = new THREE.Mesh(new THREE.BoxGeometry(T.w * 0.8, patrol ? 0.05 : 0.14, 0.06), brakeMat); bl.position.set(0, patrol ? TG.PatrolCar.lamps(type).tail[1] : T.pts[1][1] * 0.82 + 0.08, -T.l / 2 - 0.03); bl.visible = false; g.add(bl); car.brakeLamp = bl;
+    var round = patrol || (TG.CarBody && TG.CarBody.has(type)) ? (patrol ? TG.PatrolCar : TG.CarBody).lamps(type) : null;   // (v0.10.198) 둥근 새 차체에서는 네모 제동등·깜빡이가 범퍼 밖에 떠 보였다 — 등 자리에 붙인다
+    var bl = round && !patrol ? new THREE.Object3D() : new THREE.Mesh(new THREE.BoxGeometry(T.w * 0.8, patrol ? 0.05 : 0.14, 0.06), brakeMat); bl.position.set(0, patrol ? TG.PatrolCar.lamps(type).tail[1] : T.pts[1][1] * 0.82 + 0.08, -T.l / 2 - 0.03); bl.visible = false; g.add(bl); car.brakeLamp = bl;
     var sp = new THREE.Sprite(markerMat); sp.scale.set(1.6, 1.6, 1); sp.position.set(0, (T.bus ? 4.2 : 3.2), 0); sp.visible = false; g.add(sp); car.marker = sp;
     // 방향지시등(앞뒤 모서리, 주황) — +x 가 차 왼쪽
     var hy2 = T.pts[1][1] * 0.82 + 0.08; car.blinkL = []; car.blinkR = [];
     [[1, T.l / 2 + 0.02], [1, -T.l / 2 - 0.02], [-1, T.l / 2 + 0.02], [-1, -T.l / 2 - 0.02]].forEach(function (bp) {
-      var b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 0.05), blinkMat); b.position.set(bp[0] * T.w * 0.40, hy2 + 0.06, bp[1]); b.visible = false; g.add(b); (bp[0] > 0 ? car.blinkL : car.blinkR).push(b);
+      var b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 0.05), blinkMat); if (round) { var rl = bp[1] > 0 ? round.head : round.tail; b.scale.set(0.8, 0.9, 1); b.position.set(bp[0] * rl[0], rl[1] + (bp[1] > 0 ? 0 : -0.1), rl[2] - (patrol && bp[1] > 0 ? 0.24 : 0)); } else b.position.set(bp[0] * T.w * 0.40, hy2 + 0.06, bp[1]); b.visible = false; g.add(b); (bp[0] > 0 ? car.blinkL : car.blinkR).push(b);
     });
     // 🚑 긴급차량 경광등 — 지붕 받침 위 적·청 램프(경찰차와 같은 자리). 현장에 서 있는 동안 깜빡인다.
     if (T.emer) {
@@ -538,7 +539,8 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       var fr = city.frameAt(x, z, pl.heading); if (fr.kind !== 'grid') return null;
       d = TG.headingToDir(pl.heading); var f = TG.DIR_VEC[d], r = [-f[1], f[0]];
       var rd = city.roadOf({ i: fr.idx, j: fr.idx, x: x, z: z }, d);
-      // **사고 차량은 갓길로 밀지 않는다** — T-Book 「견인차 도착 전 사고차량은 1개 차로 폐쇄 상태로 보존」
+      // 사고 차량은 **부딪힌 차로 위에서** 시작한다. (v0.10.198) 블랙박스 확인 → 필요하면 사진 → 움직일 수 있으면 바로 가차로(소유자 2026-12-26).
+      // 못 움직이는 차만 종전대로 차로를 막고 지킨다 — T-Book 「견인차 도착 전 사고차량은 1개 차로 폐쇄 상태로 보존」
       // 「무리한 갓길 이동 시 2차 사고 + 증거 훼손 위험」. 고장차(broken)는 종전대로 갓길에 세운다.
       var off = kind === 'crash' ? city.laneOff(fr.axis, fr.idx, city.lanesOf(fr.axis, fr.idx) - 1)
                                  : city.shoulderOff(fr.axis, fr.idx) - 0.6;
@@ -556,14 +558,23 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       // 상대 차량: **현장 표식(incident)은 달지 않는다.** 둘 다 달면 무전은 한 대에 걸리고 처리 판정은 다른 대를 보아
       // 안전조치를 다 해도 끝나지 않는다(검증에서 잡았다). 치울 때는 crashPart 로 같이 지운다.
       var other = place('hatch', -fx * 5.4 * 0.9 + 0.9, -fz * 5.4 * 0.9 + 0.9, hd0 + 0.35);
-      other.incident = null; other.crashPart = true;
+      other.incident = null; other.crashPart = true; other.crashOf = made[0];
+      // 블랙박스가 있는가 · 움직일 수 있는가(비율은 게임 설계값). 연습·보여주기는 at.bb / at.canMove 로 정해 준다.
+      var ci = made[0].incident; ci.bb = at && at.bb !== undefined ? !!at.bb : Math.random() < 0.7;
+      ci.canMove = at && at.canMove !== undefined ? !!at.canMove : Math.random() < 0.65; ci.cant = Math.floor(Math.random() * 3);
     }
     else place(rng() < 0.3 ? 'truck' : 'sedan', 0, 0, hd0);
     // 안전삼각대 + 라바콘(뒤 10m·18m)
     if (!incidentGroup) { incidentGroup = new THREE.Group(); scene.add(incidentGroup); }
     var gb = new TG.GeoBuilder();
-    gb.box(0, 0.42, 0, 0.72, 0.06, 0.05, 0xd7262b, {}); gb.box(-0.3, 0.24, 0, 0.06, 0.42, 0.05, 0xd7262b, { rotY: 0 }); gb.box(0.3, 0.24, 0, 0.06, 0.42, 0.05, 0xd7262b, {});
-    gb.box(0, 0.03, 0, 0.8, 0.06, 0.2, 0xe8e8e8, {});
+    // (v0.10.198) 안전삼각대는 이름대로 세모 — 종전은 네모 문틀 모양이었다
+    gb.box(0, 0.03, 0, 0.5, 0.05, 0.16, 0x2a2e33, {});
+    [[[-0.34, 0.1], [0.34, 0.1]], [[0.34, 0.1], [0, 0.68]], [[0, 0.68], [-0.34, 0.1]]].forEach(function (e) {
+      var a = e[0], b = e[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / L * 0.045, ny = (b[0] - a[0]) / L * 0.045;
+      var A = [a[0] + nx, a[1] + ny], B = [b[0] + nx, b[1] + ny], C2 = [b[0] - nx, b[1] - ny], D = [a[0] - nx, a[1] - ny];
+      gb.quad([D[0], D[1], 0.02], [C2[0], C2[1], 0.02], [B[0], B[1], 0.02], [A[0], A[1], 0.02], [0, 0, 1], 0xe0242a, null);
+      gb.quad([A[0], A[1], -0.02], [B[0], B[1], -0.02], [C2[0], C2[1], -0.02], [D[0], D[1], -0.02], [0, 0, -1], 0xe0242a, null);
+    });
     var tri = new THREE.Mesh(gb.build(), bodyMat); tri.position.set(spot.x - fx * 11, 0, spot.z - fz * 11); tri.rotation.y = hd0; incidentGroup.add(tri);
     for (var k = 1; kind !== 'crash' && k <= 2; k++) {   // 사고 현장의 라바콘은 경찰관이 놓는다(🚧 단추) — 미리 깔지 않는다
       var cb = new TG.GeoBuilder(); cb.cylinder(0, 0, 0, 0.26, 0.06, 0.72, 8, 0xff7a00, true); cb.box(0, 0.02, 0, 0.5, 0.04, 0.5, 0x2a2e33, {}); cb.cylinder(0, 0.34, 0, 0.16, 0.13, 0.1, 8, 0xf2f2f2, false);

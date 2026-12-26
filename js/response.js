@@ -45,7 +45,7 @@ TG.Response = function (game) {
     var near = null, bd = 45;
     game.traffic.cars.forEach(function (c) {
       if (!c.incident || c.incident.handled) return;
-      var d = Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z);
+      var d = Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z) - (c.incident.tried ? 17 : 0);   // 가차로로 11m 앞까지 빠져도 같은 현장이다(v0.10.198)
       if (d < bd) { bd = d; near = c; }
     });
     if (near !== inc.car) { inc.car = near; inc.t = 0; if (near) { inc.notice = 0; } }
@@ -85,6 +85,7 @@ TG.Response = function (game) {
       if (pl.setSign) { pl.setSign(false); inc.signOn = false; }
       game.addScore(S.incident, null); game.stats.incidents = (game.stats.incidents || 0) + 1; if (game.story && game.story.onIncident) game.story.onIncident(near);
       // 순찰차 방패(후방 30~50m · 약 15도)로 섰으면 가점 — T-Book 「순찰차를 방패로」
+      if (near.incident.moved) game.stats.movedOut = (game.stats.movedOut || 0) + 1;   // 가차로로 바로 뺀 사고(v0.10.198)
       if (crash && sc && shield && shield.ok) { game.addScore(S.sceneShield || 10, null); game.stats.shields = (game.stats.shields || 0) + 1; }
       game.hud.notice('✅ ' + kindTxt + ' 안전조치 완료 (+' + S.incident + ')', 'good', 2600);
       game.hud.pop('✅ +' + S.incident, 'good'); TG.audio.jingle(3);
@@ -98,7 +99,8 @@ TG.Response = function (game) {
       game.hud.hint((L2 && L2.shield && L2.shield.how) || '현장 후방 30~50m 에 비스듬히 세워 순찰차를 방패로');
     } else if (crash && sc && near.radioed && !safe && inc.notice < 5.6) {
       var nx = sc.next(near);
-      game.hud.hint((nx.step === 'flare' ? '🔥 ' : '🚧 ') + (nx.hint || '') + ' (' + nx.closed + '/' + nx.need + ' 차로)');
+      if (nx.ico) game.hud.hint(nx.ico + ' ' + (nx.hint || ''));
+      else game.hud.hint((nx.step === 'flare' ? '🔥 ' : '🚧 ') + (nx.hint || '') + ' (' + nx.closed + '/' + nx.need + ' 차로)');
     }
 
   }
