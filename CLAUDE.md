@@ -346,3 +346,4 @@ v0.6 ~ v0.10.147 의 판별 설계·결정·소유자 지시는 **`CLAUDE-HISTOR
 - v0.10.200(2026-12-26) — 🎬 오늘의 출동(today.html · js/today3d.js)과 지구대 업무 구경(patrol.html · js/patrol3d.js)을 사실적인 화면으로(판단·글·장면표는 그대로, 못 여는 기기·`?2d=1` 은 2D) · 🌙 고속도로 밤 사고 `real.html?site=highway&t=night`(불꽃신호기 3개) · 🚧 라바콘 개수 = 보유량(순찰차 한 대 15개) × 차 속도 ÷ 100(js/cone-rule.js, 유입 조절 17개는 제외) · 날씨·소품 묶음 js/real-mood.js
 - v0.10.202(2026-12-26) — 🎬 교통안전 홍보(promo.html)를 보고·고르고·되감는 이야기 여덟 편으로(js/safe-*.js · 점검 tools/safe-audit.js · 옛 다섯 약속은 promo5.html) · 👧 아이 얼굴 새로(js/kid-face.js · 얼굴 고르는 곳은 `K.style` 한 곳) · 어린이·영아·자전거 교실에도
 - v0.10.203(2026-12-26) — 🎬 교통안전 이야기: 첫 편 그늘이 새까맣던 것(js/real-look.js setSky 두 번 굽기) · 낮에 남던 앞등 빛 · 3D 못 여는 기기 안내
+- v0.10.204(2026-12-26) — 🎬 시작 화면 예고편(js/trailer.js · media/intro-l·p.mp4, 못 틀면 전의 js/intro.js · `?intro=old`) · 🤖 출근하기 = 자동운전 근무(js/auto.js `learn` · 처음 하는 일은 시범 → 직접 · 근무 셋), 직접 운전은 첫 화면에서 고름(tg_drive) · 단속 정차는 대상 뒤 8~10m 에 나란히·연석 0.3m, 폭이 줄어드는 자리에서 길 한가운데 서지 않게
