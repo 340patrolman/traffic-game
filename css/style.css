@@ -800,7 +800,7 @@ body.chasing #chaseHud{display:block}
 #chaseHud .ch-why{font-size:11px;font-weight:700;color:#ffb9b9;opacity:.92;text-align:right;word-break:keep-all}
 #chaseHud .ch-bar{position:relative;height:17px;margin-top:7px;border-radius:9px;overflow:hidden;
   background:linear-gradient(90deg,#6b2020 0 15%,#1f4a2b 15% 70%,#2b3140 70% 100%)}
-#chaseHud .ch-zone{position:absolute;left:15%;width:55%;top:0;bottom:0;border-left:1px solid rgba(255,255,255,.35);border-right:1px solid rgba(255,255,255,.35)}
+#chaseHud .ch-zone{position:absolute;left:37.5%;width:27.5%;top:0;bottom:0;border-left:1px solid rgba(255,255,255,.35);border-right:1px solid rgba(255,255,255,.35)}
 #chaseHud .ch-mark{position:absolute;top:-2px;width:5px;height:21px;border-radius:3px;background:#fff;box-shadow:0 0 8px rgba(255,255,255,.8);transform:translateX(-50%);transition:left .08s linear}
 #chaseHud .ch-mark.near{background:#ff5a5a}
 #chaseHud .ch-mark.far{background:#a9b3c6}
@@ -2407,6 +2407,7 @@ body:not(.ingame) #autoPanel,body.showmode #autoPanel,body.replaying #autoPanel{
 #lesson{position:fixed;left:50%;top:calc(12px + var(--sa-t));transform:translateX(-50%);z-index:31;width:min(56vw,620px);padding:8px 10px 9px;border-radius:16px;background:rgba(10,18,34,.80);border:1.5px solid rgba(120,180,255,.55);color:#fff;pointer-events:none}
 #lesson.mine{border-color:rgba(255,211,90,.85)}
 #lesson[hidden],#lessonCard[hidden]{display:none}
+body.menu-paused #lessonCard:not(.end){display:none}
 #lesson .ls-t{display:flex;align-items:center;gap:8px;font-size:15px}
 #lesson .ls-t i{font-style:normal;font-weight:900;font-size:13px;padding:3px 9px;border-radius:9px;background:#2f8cff}
 #lesson.mine .ls-t i{background:#ffd35a;color:#2a1c00}

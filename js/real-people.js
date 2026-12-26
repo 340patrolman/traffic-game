@@ -16,7 +16,7 @@ TG.RealPeople = function (L) {
     if (!G) throw new Error('사람 자료 없음');
     G.root.traverse(function (q) { if (!q.isMesh) return; if (q.isSkinnedMesh) { if (q === G.mesh) { q.material = skinM; q.castShadow = q.receiveShadow = true; } else q.visible = false; } else { if (q === R.parts.baton) { q.material = propM; return; } q.material = q.material.map ? labM(q.material) : faceM; me.face.push(q); } });
     var B = this.B = G.bones, r = G.M.rest, K = G.K * (R.group.scale.y || 1); this.K = K;   /* 아이는 묶음이 0.62배라 다리 길이도 그만큼(전에는 빠뜨려 아이 발이 크게 미끄러졌다) */  this.a = r.LeftUpLeg.distanceTo(r.LeftLeg) * K; this.b = r.LeftLeg.distanceTo(r.LeftFoot) * K; this.hip = r.LeftUpLeg.y * K; this.ank = r.LeftFoot.y * K; this.gait = new TG.Gait(this.a, this.b, this.hip, this.ank, Math.abs(r.LeftUpLeg.x) * K); this.gait.ph = this.ph; if (B.Head) B.Head.scale.set(0.86, 0.90, 0.92);
-    if (R.parts.eyes) R.parts.eyes.forEach(function (e) { e.scale.setScalar(0.78); });
+    if (R.parts.eyes) R.parts.eyes.forEach(function (e) { if (e.scale && e.scale.setScalar) e.scale.setScalar(0.78); });
     if (R.parts.baton) R.parts.baton.visible = false; S.add(this.g); list.push(this);
   }
   // 걸음(발 자리·엉덩이 높이·두 마디 역운동학)은 js/gait.js — 게임·교실 사람과 같은 것(2026-12-26)
