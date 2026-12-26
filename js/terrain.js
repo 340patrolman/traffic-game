@@ -736,6 +736,30 @@ TG.buildTerrain = function (scene, city, cfg) {
     if (wx > FLAT.x0 && wx < FLAT.x1 && wz > FLAT.z0 && wz < FLAT.z1 && hh > -0.8) col = rgb(0x7a9c58);   // 도시 땅(위 FLAT — 정밀 지도에서 도시 절반이 들판 색이었다)
     tc.push(col[0], col[1], col[2]);
   }
+  // (v0.10.199) 땅은 20~30m 칸을 곧게 잇는다 — 길이 오목하게 내려앉는 자리에서는 두 꼭짓점을 이은 땅이 노면 위로 비어져 나와 차로에 풀밭이 얼룩졌다(올림픽대로·경부 다리 앞).
+  //  노면 아래 7cm 로 눌릴 때까지 그 칸의 꼭짓점을 낮춘다. 올리는 일은 없다.
+  (function () {
+    var fixed = 0, worst = 0;
+    for (var pass = 0; pass < 4; pass++) {
+      var hit = 0;
+      links.forEach(function (L) {
+        for (var i = 0; i < L.N; i++) {
+          var p = L.P(i); if (p.bridge && p.y > 3) continue;
+          for (var s = -4; s <= 4; s++) {
+            var o = p.half * s / 4, x = p.x + p.rx * o, z = p.z + p.rz * o, gx = (x - X0) / TS, gz = (z - Z0) / TS, ix = Math.floor(gx), iz = Math.floor(gz);
+            if (ix < 0 || iz < 0 || ix >= NX - 1 || iz >= NZ - 1) continue;
+            var u = gx - ix, v = gz - iz, a = iz * NX + ix, b = a + 1, c = a + NX, d = c + 1, tri = u + v <= 1 ? [a, b, c] : [b, c, d], w = u + v <= 1 ? [1 - u - v, u, v] : [1 - v, 1 - u, u + v - 1];
+            var h = tp[tri[0] * 3 + 1] * w[0] + tp[tri[1] * 3 + 1] * w[1] + tp[tri[2] * 3 + 1] * w[2], ex = h - (p.y + (p.bk || 0) * o - 0.07);
+            if (ex <= 0.002) continue;
+            hit++; if (!pass && ex > worst) worst = ex;
+            var q = w[0] * w[0] + w[1] * w[1] + w[2] * w[2]; for (var k = 0; k < 3; k++) tp[tri[k] * 3 + 1] -= ex * w[k] / q;   // 가까운 꼭짓점을 더 많이
+          }
+        }
+      });
+      if (!pass) fixed = hit; if (!hit) break;
+    }
+    TG.earthFix = { hits: fixed, worst: worst, left: hit };
+  })();
   for (var iz2 = 0; iz2 < NZ - 1; iz2++) for (var ix2 = 0; ix2 < NX - 1; ix2++) { var a0 = iz2 * NX + ix2, b0 = a0 + 1, c0 = a0 + NX, d0 = c0 + 1; ti.push(a0, c0, b0, b0, c0, d0); }
   tg.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); tg.setIndex(ti); tg.computeVertexNormals();
   var SK = TG.Skin && TG.Skin.on ? TG.Skin : null; mesh(tg, SK ? SK.earth() : lambertVC, false, true);

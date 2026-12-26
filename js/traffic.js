@@ -184,8 +184,8 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       if (L.closed && rt.dirA) {
         for (var e = 0; e < L.exitsA.length; e++) {
           var ex = L.exitsA[e];
-          if (i === ex.decideIndex && !car.isBus && !car.stayRing && rng() < 0.35) rt.pendingExit = ex;
-          if (rt.pendingExit === ex && i === ex.atIndex) { car.route = rt = { link: ex.link, dirA: true, i: 0, lane: 0, lanePrev: latOnNew(car, ex.link, 0, true), blend: 0 }; L = ex.link; i = 0; N = L.N; break; }
+          if (i === ex.decideIndex && !car.isBus && !car.stayRing && !hwExitShut(L, ex.atIndex) && rng() < 0.35) rt.pendingExit = ex;
+          if (rt.pendingExit === ex && i === ex.atIndex && !hwExitShut(L, ex.atIndex)) { car.route = rt = { link: ex.link, dirA: true, i: 0, lane: 0, lanePrev: latOnNew(car, ex.link, 0, true), blend: 0 }; L = ex.link; i = 0; N = L.N; break; }
         }
       }
       if (atEnd) {
@@ -206,6 +206,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       if (L.closed && L.kind === 'highway' && !rt.merge) {
         var bNow = busOnPt(L, p);
         if (rt.busSec === undefined) rt.busSec = bNow;
+        else if (rt.busSec !== bNow && hwZones()) rt.busSec = bNow;   // 앞에 막은 차로가 있으면 차로를 다시 고르지 않는다(v0.10.199)
         else if (rt.busSec !== bNow) {
           rt.busSec = bNow;
           var nLn = self.terrain.laneOffsets(L.pts[0]).length, want = rt.lane;
@@ -233,6 +234,93 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   function laneOffsetOf(car, L, lane, rt) {
     var offs = self.terrain.laneOffsets(L.pts[0]), target = offs[Math.min(lane, offs.length - 1)];
     if (rt && rt.lanePrev !== null && rt.lanePrev !== undefined && rt.blend !== undefined && rt.blend < 1) return TG.lerp(rt.lanePrev, target, rt.blend);
+    return target;
+  }
+  // ---------- 🛣 고속도로 차로 차단(v0.10.199) — js/incident.js 가 control.zones 에 { hw, link, u, sg, lane, from, soft, slow } 로 넣는다 ----------
+  // 그 구역까지 남은 거리(현장 기준, m). 지났으면 음수
+  function hwToZone(Z, L, dirA, i) { if (Z.link !== L || Z.sg !== (dirA ? 1 : -1)) return null; var d = (Z.u - i) * Z.sg; if (L.closed) { d = ((d % L.N) + L.N) % L.N; if (d > L.N / 2) d -= L.N; } return d * cfg.LINK_STEP; }
+  function hwZones() { var Z = self.control && self.control.zones; return Z && Z.length ? Z : null; }
+  function hwOpenLane(L, dirA, i, lane) { var zs = hwZones(); if (zs) zs.forEach(function (Z) { if (!Z.hw) return; var d = hwToZone(Z, L, dirA, i); if (d !== null && d > -14 && d < Z.from + 30) lane = Math.min(lane, Math.max(0, Z.lane - 1)); }); return lane; }
+  // 현장 뒤쪽 먼 곳(맨 뒤 라바콘에서 150~270m 더 뒤)에서 새 차가 들어온다
+  var hwFeedT = 0;
+  function hwFeed() {
+    var zs = hwZones(); if (!zs || !zs.some(function (Z) { return Z.hw; }) || self.time < hwFeedT) return null;
+    var far = null; zs.forEach(function (Z) { if (Z.hw && (!far || Z.from > far.from)) far = Z; }); if (!far) return null;
+    var n = 0; cars.forEach(function (c) { if (!c.route || c.route.link !== far.link || c.mode !== 'drive') return; var lp = c.path[c.idx] && c.path[c.idx].lp; if (!lp || lp.link !== far.link) return; var d = hwToZone(far, far.link, c.route.dirA, lp.i); if (d !== null && d > 0) n++; });
+    if (n >= 14) return null;
+    hwFeedT = self.time + 1.5 + rng() * 1.2;
+    var N = far.link.N, i = Math.round(far.u - far.sg * (far.from + 150 + rng() * 120) / cfg.LINK_STEP);
+    return { link: far.link, i: far.link.closed ? ((i % N) + N) % N : TG.clamp(i, 1, N - 2), dirA: far.sg > 0 };
+  }
+  function hwAhead(c) { var zs = hwZones(), lp = c.path[c.idx] && c.path[c.idx].lp; if (!zs || !lp || !c.route || lp.link !== c.route.link) return false; for (var i = 0; i < zs.length; i++) if (zs[i].hw) { var d = hwToZone(zs[i], lp.link, c.route.dirA, lp.i); if (d !== null && d > -60) return true; } return false; }
+  function hwExitShut(L, at) { var zs = hwZones(); if (!zs) return false; return zs.some(function (Z) { if (!Z.hw || Z.soft || Z.sg !== 1) return false; var d = hwToZone(Z, L, true, at); return d !== null && d > -14 && d < Z.from + 130; }); }
+  // 옆 차로가 비었는가 — 앞은 차 길이만큼, 뒤는 빨리 오는 차가 늦출 거리까지
+  function hwRoom(car, off, fx, fz) {
+    var cur = car.path[car.idx], lp = cur && cur.lp; if (!lp) return false;
+    var sg = car.route.dirA ? 1 : -1, tx = lp.tx * sg, tz = lp.tz * sg;
+    for (var i = 0; i < cars.length; i++) {
+      var o = cars[i]; if (o === car) continue;
+      var dx = o.pos.x - car.pos.x, dz = o.pos.z - car.pos.z, a = dx * tx + dz * tz; if (a > 40 || a < -70) continue;
+      var lat = ((o.pos.x - lp.x) * lp.rx + (o.pos.z - lp.z) * lp.rz) * sg; if (Math.abs(lat - off) > 2.3) continue;
+      var hl = (o.len + car.len) / 2;
+      if (a >= 0 ? a < hl + 2.5 + Math.max(0, car.v - o.v) * 1.6 : -a < hl + 3 + Math.max(0, o.v - car.v) * 2.4) return false;
+    }
+    var pl = self.player;
+    if (pl) { var px = pl.pos.x - car.pos.x, pz = pl.pos.z - car.pos.z, pa = px * tx + pz * tz, pt = ((pl.pos.x - lp.x) * lp.rx + (pl.pos.z - lp.z) * lp.rz) * sg; if (Math.abs(pt - off) < 2.4 && pa > -14 && pa < 16) return false; }
+    return true;
+  }
+  // 막히기 전에 한 차로씩 왼쪽으로. 돌려주는 값 = 속도 한도
+  function hwZoneDrive(car, dt, target, fx, fz) {
+    var zs = hwZones(), rt = car.route; car.wantIn = null; if (!zs || !rt || !rt.link) return target;
+    if (rt.link.kind === 'onramp' && rt.link.nextA && hwExitShut(rt.link.nextA.link, rt.link.nextA.index)) {   // 막은 구간으로 들어오는 진입로는 본선 앞에서 잠시 기다린다
+      var OL = rt.link, RL = OL.nextA.link; if (OL.gore === undefined) { OL.gore = OL.N - 1; for (var gi = 0; gi < OL.N; gi++) { var gp = OL.pts[gi], gm = 1e9; for (var gk = OL.nextA.index - 60; gk <= OL.nextA.index; gk++) { var rp = RL.P(gk); gm = Math.min(gm, Math.hypot(rp.x - gp.x, rp.z - gp.z)); } if (gm < cfg.HW_HALF + 3) { OL.gore = gi; break; } } }
+      var op = car.path[car.idx] && car.path[car.idx].lp; if (op && op.link === OL) { var gd = (OL.gore - op.i) * cfg.LINK_STEP - car.len / 2; if (gd > -6) { car.inZone = true; target = Math.min(target, stopProfile(Math.max(0, gd), 1.8)); } }
+      return target;
+    }
+    if (rt.link.kind !== 'highway') return target;
+    var cur = car.path[car.idx], lp = cur && cur.lp; if (!lp || lp.link !== rt.link) return target;
+    if (car.hwMerge > 0) car.hwMerge -= dt;
+    for (var zi = 0; zi < zs.length; zi++) {
+      var Z = zs[zi]; if (!Z.hw) continue;
+      var d = hwToZone(Z, rt.link, rt.dirA, lp.i); if (d === null || d < -16 || d > Z.from + 420) continue;
+      if (d < Z.from + 380) car.inZone = true;
+      // 맨 뒤 라바콘까지는 미리 부드럽게 줄이고, 곁을 지나는 동안은 서행
+      var pre = Math.max(0, d - Z.from - 40); target = Math.min(target, Math.sqrt(Z.slow * Z.slow + 2 * 0.9 * pre));
+      if (rt.lane < Z.lane || rt.merge && rt.blend < 1) continue;
+      if (car.hwAt === undefined) car.hwAt = 60 + (car.id * 37 % 10) * 24;   // 사람마다 옮기는 때가 다르다
+      if (car.hwMerge > 0) continue;
+      if (d < Z.from + car.hwAt) {
+        var to = rt.lane - 1, offs = self.terrain.laneOffsets(rt.link.pts[0]);
+        car.signal = 'L'; car.signalT = 1.2; car.wantIn = to; car.wantOff = offs[to];
+        if (hwRoom(car, offs[to], fx, fz)) {
+          // 앞쪽 경로를 잘라 다시 잇는다 — 지금 가로 자리에서 72m 에 걸쳐 옆 차로로
+          var ci = car.idx + 1, cp = car.path[ci];
+          if (cp && cp.lp && cp.link === rt.link) {
+            car.path.length = ci + 1; rt.i = cp.lp.i + (rt.dirA ? 1 : -1); if (rt.link.closed) rt.i = ((rt.i % rt.link.N) + rt.link.N) % rt.link.N;
+            rt.lanePrev = cp.off; rt.blend = car.v < 2.5 ? 0.74 : car.v < 7 ? 0.45 : 0.06; rt.lane = to; rt.pendingExit = null; appendLink(car, 30);
+            car.hwMerge = car.v < 2.5 ? 7 : 3.2; car.hwMoved = true;   // 라바콘을 피해 옮긴 것은 차로 위반이 아니다
+            car.wantIn = null; car.signalT = 3; continue;
+          }
+        }
+        // 아직 못 옮겼으면 사선이 시작되기 전에 선다 — 라바콘을 밀고 들어가지 않는다
+        var lim = d - Z.from - car.len / 2 - 4; if (d > Z.from - 30) target = Math.min(target, stopProfile(Math.max(0, lim), 1.8)); else {   // 이미 막은 차로 안 — 서행하고, 앞에 선 차·순찰차에는 빠져나갈 자리를 남기고 선다
+          target = Math.min(target, 4);
+          var ls = leadOf(car, fx, fz); if (ls && ls.v < 1) target = Math.min(target, stopProfile(ls.along - (car.len + ls.len) / 2 - 11, 1.8));
+        }
+      }
+    }
+    // 옆에서 내 차로로 들어오는 중인 차 — 차체가 다 들어오기 전부터 앞차로 보고 간격을 연다
+    for (var m = 0; m < cars.length; m++) {
+      var w = cars[m]; if (w === car || !(w.hwMerge > 0) || !w.route || w.route.link !== rt.link || w.route.dirA !== rt.dirA || w.route.lane !== rt.lane) continue;
+      var wx = (w.pos.x - car.pos.x) * fx + (w.pos.z - car.pos.z) * fz; if (wx <= 0 || wx > 90 || (car.hwMerge > 0 && wx < 0.5)) continue;
+      target = Math.min(target, Math.sqrt(w.v * w.v + 2 * 2.6 * Math.max(0, wx - (w.len + car.len) / 2 - 4)));
+    }
+    // 끼어들려는 차에게 한 대씩 틈을 내준다
+    if (car.wantIn === null) for (var k = 0; k < cars.length; k++) {
+      var o = cars[k]; if (o === car || o.wantIn === null || o.wantIn === undefined || o.wantIn !== rt.lane || !o.route || o.route.link !== rt.link || o.route.dirA !== rt.dirA) continue;
+      var ox = (o.pos.x - car.pos.x) * fx + (o.pos.z - car.pos.z) * fz, need = (o.len + car.len) / 2 + 4;
+      if (ox > need * 0.55 && ox < need + 26) target = Math.min(target, Math.max(ox < need + 2 ? 0 : 2.5, o.v * 0.9 + (ox - need - 3) * 0.35));
+    }
     return target;
   }
   function cruiseFor(car, kind) {
@@ -394,6 +482,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   function spawn(opts) {
     opts = opts || {};
     var pl = self.player, T = self.terrain;
+    if (!opts.at && !opts.atLink && !opts.type) { var fd = hwFeed(); if (fd) { opts = Object.assign({}, opts, { atLink: fd, hwFeed: true }); } }   // 고속도로 현장 뒤로는 차가 계속 온다(v0.10.199) — 전체 대수는 그대로
     for (var attempt = 0; attempt < 14; attempt++) {
       var onLink = pl && T && (city.frameAt(pl.pos.x, pl.pos.z, pl.heading).kind === 'link');
       var useLink = T && !opts.at && !opts.atLink && (onLink ? rng() < 0.85 : rng() < 0.12), car;
@@ -409,11 +498,13 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
         if (L.kind === 'highway') lane = (opts.lane !== undefined) ? opts.lane
           : (isBus || isCargoT) ? (busP ? (isBus ? 0 : 1 + Math.floor(rng() * Math.max(1, nHW - 1))) : cargoLane({ laneViolator: lvRoll }, nHW))   // 지정차로(별표9) · 전용차로 있는 경부는 버스만 1차로
           : (rng() < cfg.BUSLANE_VIOLATOR_RATE && busP ? 0 : 1 + Math.floor(rng() * 2));
+        if (L.kind === 'highway' && opts.lane === undefined) lane = hwOpenLane(L, dirA, i, lane);   // 막은 차로 위에서는 나타나지 않는다(v0.10.199)
         var offs = T.laneOffsets(p), off = offs[Math.min(lane, offs.length - 1)], x = p.x + p.rx * off * sgn, z = p.z + p.rz * off * sgn;
         if (pl && !opts.atLink) { var dist = Math.hypot(x - pl.pos.x, z - pl.pos.z); if (dist < cfg.SPAWN_MIN || dist > cfg.SPAWN_MAX * 3.2) continue; var pfl = pl.forward(), ahl = (x - pl.pos.x) * pfl[0] + (z - pl.pos.z) * pfl[1]; if (ahl > 0 && dist < 140 && Math.abs((x - pl.pos.x) * -pfl[1] + (z - pl.pos.z) * pfl[0]) < dist * 0.9) continue; }   // 플레이어 앞 시야(140m) 안에서 불쑥 나타나지 않게
         if (tooClose(x, z)) continue;
         car = makeCar(type, x, z, heading, { violator: opts.violator, straight: opts.straight, cruise: opts.cruise, busLaneViolator: lane === 0 && !isBus && busP, stayRing: opts.stayRing, trait: opts.trait, noLicense: opts.noLicense, laneViolator: lvRoll, mount: opts.mount });
         car.route = { link: L, dirA: dirA, i: i, lane: lane, lanePrev: null };
+        if (opts.hwFeed) car.hwFeed = true;
         appendLink(car, 30);
         car.v = opts.v !== undefined ? opts.v : cruiseFor(car, p.kind) * 0.8;
         return car;
@@ -538,12 +629,28 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     c.y = y; c.pitch = p; c.mesh.position.set(c.pos.x, y, c.pos.z); c.mesh.rotation.set(p, c.heading, 0);
   }
   this.settle = settle;
+  function onHighway(x, z, h) { var fr = city.frameAt(x, z, h); return !!(fr && fr.kind === 'link' && fr.link && fr.link.kind === 'highway'); }
+  // 고속도로 앞쪽 130~200m — 램프가 붙는 자리는 피한다(그 자리에서는 라바콘 줄이 진출입로와 엇갈린다)
+  function hwAheadSpot(fr, kind) {
+    var L = fr.link, sg = fr.dirA ? 1 : -1, T = self.terrain, offs = T.laneOffsets(L.pts[0]);
+    for (var k = 32; k <= 68; k += 6) {
+      var i = fr.i + sg * k; if (!L.closed && (i < 20 || i > L.N - 20)) return null;
+      if (sg > 0 && L.exitsA.some(function (ex) { var d = Math.abs((((ex.atIndex - i) % L.N) + L.N * 1.5) % L.N - L.N / 2); return d < 26; })) continue;
+      var p = L.P(i), off = kind === 'crash' ? offs[offs.length - 1] : T.shoulderOf(p);
+      return { x: p.x + p.rx * off * sg, z: p.z + p.rz * off * sg, y: p.y, heading: Math.atan2(p.tx * sg, p.tz * sg) };
+    }
+    return null;
+  }
   this.spawnIncident = function (kind, at) {
     var pl = self.player; if (!pl && !at) return null;
     var spot = at, node = null, d = 0;
     if (!spot) {   // 플레이어 앞 70~110m, 진행 방향 도로의 갓길
       var pf = pl.forward(), dd = 70 + rng() * 40, x = pl.pos.x + pf[0] * dd, z = pl.pos.z + pf[1] * dd;
-      var fr = city.frameAt(x, z, pl.heading); if (fr.kind !== 'grid') return null;
+      var fr = city.frameAt(x, z, pl.heading);
+      if (fr.kind === 'link' && fr.link && fr.link.kind === 'highway' && fr.dirA !== undefined) { spot = hwAheadSpot(fr, kind); if (!spot) return null; }   // 🛣 고속도로에서도 난다(v0.10.199) — 더 멀리 앞에
+      else if (fr.kind !== 'grid') return null;
+    }
+    if (!spot) {
       d = TG.headingToDir(pl.heading); var f = TG.DIR_VEC[d], r = [-f[1], f[0]];
       var rd = city.roadOf({ i: fr.idx, j: fr.idx, x: x, z: z }, d);
       // 사고 차량은 **부딪힌 차로 위에서** 시작한다. (v0.10.198) 블랙박스 확인 → 필요하면 사진 → 움직일 수 있으면 바로 가차로(소유자 2026-12-26).
@@ -568,7 +675,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       other.incident = null; other.crashPart = true; other.crashOf = made[0];
       // 블랙박스가 있는가 · 움직일 수 있는가(비율은 게임 설계값). 연습·보여주기는 at.bb / at.canMove 로 정해 준다.
       var ci = made[0].incident; ci.bb = at && at.bb !== undefined ? !!at.bb : Math.random() < 0.7;
-      ci.canMove = at && at.canMove !== undefined ? !!at.canMove : !city.inGridArea(spot.x, spot.z) || Math.random() < 0.65;   // 고속도로·연결로는 라바콘 차단을 아직 그리지 못해 옮길 수 있는 사고만 낸다
+      ci.canMove = at && at.canMove !== undefined ? !!at.canMove : !(city.inGridArea(spot.x, spot.z) || onHighway(spot.x, spot.z, spot.heading || 0)) || Math.random() < 0.65;   // 차로가 하나뿐인 연결로에서는 막을 옆 차로가 없어 옮길 수 있는 사고만 낸다(고속도로는 v0.10.199 부터 라바콘으로 막는다)
       ci.cant = Math.floor(Math.random() * 3);
     }
     else place(rng() < 0.3 ? 'truck' : 'sedan', 0, 0, hd0);
@@ -780,13 +887,13 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     // 전용차로·지정차로 판정은 **차가 실제로 달리는 링크(car.route.link)** 로 한다. 위치로 잡은 프레임(cur)은 램프가 본선 포장 안을 지날 때
     // 본선을 돌려준다 — 그러면 램프 위 0번 차로를 본선 1차로로 읽어 **준법 차량을 위반으로 기록**했다(v0.9.45 검증 2회차에서 잡힘).
     var lpNow = car.path[car.idx] && car.path[car.idx].lp, busNow = !!(car.route && car.route.link && busOnPt(car.route.link, lpNow || car.route.link.pts[0])), busPhysNow = !!(car.route && car.route.link && busPt(car.route.link, lpNow || car.route.link.pts[0]));   // (v0.10.144) 지금 자리 기준 · (v0.10.146) busNow = 시행 중(위반 기록) / busPhysNow = 그려진 자리(경부는 지정차로를 판정하지 않는다)
-    if (onLink && cur.kind === 'highway' && car.route && car.route.link && busNow && !car.route.merge && car.route.lane === 0 && !car.isBus && car.mode === 'drive') {
+    if (onLink && cur.kind === 'highway' && car.route && car.route.link && busNow && !car.hwMoved && !car.inZone && !car.route.merge && car.route.lane === 0 && !car.isBus && car.mode === 'drive') {
       if (self.witness(car)) { car.busLaneT += dt; if (car.busLaneT > cfg.BUSLANE_WITNESS_SEC && !car.violation) { self.stats.violations++; flag(car, 'buslane', null, true); } }
     } else car.busLaneT = 0;
     // 지정차로 위반: 버스전용차로가 없는 고속도로(올림픽대로·순환 본선)에서 화물·대형승합이 왼쪽 차로(편도 4차로면 1·2차로)로 달린다.
     // 경부고속도로(전용차로 있음)는 소유자 지시대로 판정하지 않는다.
     var RLn = car.route && car.route.link;
-    if (onLink && RLn && RLn.kind === 'highway' && !busPhysNow && !car.route.merge && (car.isCargo || car.isBus) && car.mode === 'drive' &&
+    if (onLink && RLn && RLn.kind === 'highway' && !busPhysNow && !car.hwMoved && !car.inZone && !car.route.merge && (car.isCargo || car.isBus) && car.mode === 'drive' &&
         car.route.lane < minCargoLane(RLn.nLanes || (RLn.nLanes = self.terrain.laneOffsets(RLn.pts[0]).length))) {
       if (self.witness(car)) { car.laneT += dt; if (car.laneT > cfg.LANE_WITNESS_SEC && !car.violation) { self.stats.violations++; flag(car, 'lane', null, true); } }
     } else car.laneT = 0;
@@ -877,6 +984,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     // T-Book 「라바콘 3중 설치 → 정체유발 후방차량 감속」 · 「불꽃신호기 사선 배치로 차로를 점진 차단, 후속 차량을 감속」.
     // **지정차로·맨우측 규칙보다 뒤에 둔다** — 차단이 우선이다(앞에 두면 화물·버스가 매 프레임 막힌 차로로 되돌아갔다).
     car.inZone = false;
+    if (onLink && car.mode === 'drive' && !car.pilot) target = hwZoneDrive(car, dt, target, fx, fz);
     if (!onLink && ap && car.mode === 'drive' && self.control && self.control.zones && self.control.zones.length) {
       var rdZ0 = city.roadOf(ap.node, ap.d);   // 경로점(ap)에는 축·번호가 없다 — 노드와 방향으로 도로를 읽는다
       for (var zi = 0; zi < self.control.zones.length; zi++) {
@@ -1017,6 +1125,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       var gap = lead.along - (car.len / 2 + lead.len / 2), want = car.trait === 'tailgate' ? 1.2 + car.v * 0.42 : 2.5 + car.v * cfg.AI_FOLLOW_SEC;
       car.tgClose = car.trait === 'tailgate' && car.v > 6 && lead.v > 4 && gap < car.v * 0.75; car.tgGap = gap;   // 간격은 확대 보기 장면 글이 읽는다(v0.10.51)   // 0.75초 안쪽으로 붙어 달린다
       if (gap < want) target = Math.min(target, Math.max(0, lead.v - (want - gap) * 0.9));
+      if (car.hwMerge > 0 && lead.v < 0.5 && gap > 2.2) target = Math.max(target, 2.4);   // 막은 차로에 선 차 옆으로 빠져나가는 중(v0.10.199)
       if (gap < 1.5) { target = 0; emergency = true; }
       // 경적: 앞차가 서서 안 움직이면(3~6초) 성질 급한 운전자가 짧게 울린다(플레이어 근처만 들린다)
       if (lead.v < 0.4 && car.v < 0.4 && gap < 4) { car.hornT = (car.hornT || 0) + dt; if (car.hornT > (car.hornAt || (car.hornAt = 3 + rng() * 4))) { car.hornT = 0; car.hornAt = 6 + rng() * 6; if (!self.quiet && self.player && Math.hypot(car.pos.x - self.player.pos.x, car.pos.z - self.player.pos.z) < 45 && rng() < 0.5) TG.audio.horn(rng() < 0.3); } } else car.hornT = 0;
@@ -1226,9 +1335,10 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   };
 
   var spawnT = 0;
-  this.resetSpawn = function () { spawnT = 0; nextId = 1; self.time = 0; pkBlk = { t: -1, m: {}, until: {} }; };   // 🧪 시뮬레이션: 근무 시작마다 스폰 시계·차 번호·시계를 처음으로(차 번호로 화물 차로를 가른다 — 안 되돌리면 판마다 차로가 달라졌다)
+  this.resetSpawn = function () { spawnT = 0; nextId = 1; self.time = 0; hwFeedT = 0; pkBlk = { t: -1, m: {}, until: {} }; };   // 🧪 시뮬레이션: 근무 시작마다 스폰 시계·차 번호·시계를 처음으로(차 번호로 화물 차로를 가른다 — 안 되돌리면 판마다 차로가 달라졌다)
   this.update = function (dt, budget) {
     self.time += dt; spawnT -= dt;
+    var hz = hwZones(); if (hz && hz.some(function (Z) { return Z.hw; })) { var st9 = 0; cars.forEach(function (c) { if (c.mode === 'incident') st9++; }); budget = Math.max(budget, 18) + st9; }   // 🛣 고속도로 현장 — 서 있는 차는 대수에서 뺀다
     if (spawnT <= 0) { spawnT = 0.5; if (cars.length < budget) spawn(); }
     for (var i = 0; i < cars.length; i++) drive(cars[i], dt);
     for (var pk = cars.length - 1; pk >= 0; pk--) {   // ⑳ 불법 주정차: 보이면 기록(화살표) · 멀어지면 치운다(단속 중인 차는 남긴다)
@@ -1248,6 +1358,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       var c = cars[k]; if (c.mode !== 'drive' || c.violation || c.incident || c.chase) continue;   // 추격 대상은 멀어도 지우지 않는다
       var far = city.frameAt(pl.pos.x, pl.pos.z, pl.heading).kind === 'link' ? cfg.DESPAWN * 3.0 : cfg.DESPAWN;   // 링크(고속도로)에서는 멀리까지 남겨 둔다 — 달리다 차가 사라지지 않게
       var ddp = Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z), pfd = pl.forward(), inView = (c.pos.x - pl.pos.x) * pfd[0] + (c.pos.z - pl.pos.z) * pfd[1] > 0;
+      if (c.hwFeed && hwAhead(c)) continue;   // 고속도로 현장으로 오는 차는 멀어도 둔다
       if (ddp > far && (!inView || ddp > far * 1.8)) remove(c);   // 시야 앞의 차는 훨씬 멀어질 때까지 남긴다(눈앞에서 사라지지 않게)
       else if (!c.route && !c.lastNode) remove(c);
     }

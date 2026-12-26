@@ -25,12 +25,16 @@ TG.RealPeople = function (L) {
     if (p < du) { var q = p / du, heel = sm((q - 0.60) / 0.40), z = St * (0.5 - q); return [z + heel * 0.055, heel * 0.075, q < 0.12 ? -0.22 * (1 - q / 0.12) : heel * 0.62]; }
     var u = (p - du) / (1 - du), e = u * u * (3 - 2 * u); return [-St * 0.5 + 0.055 + (St - 0.055) * e, 0.075 * (1 - e) + Math.sin(Math.PI * u) * lift, 0.62 * (1 - sm(u / 0.55)) - 0.22 * sm((u - 0.5) / 0.5)];
   }
+  var HOLD = { photo: 1, push: 1, worry: 1, look: 1 };
   var ARM = {   // 팔·몸통 자세: [어깨x, 어깨y, 어깨z, 팔꿈치x] 왼쪽 · 오른쪽, 허리x
     idle: { L: [0.02, 0, 0.07, -0.16], R: [0.02, 0, -0.07, -0.16], t: 0 },
     carry: { L: [-0.62, 0.32, 0.06, -1.02], R: [-0.62, -0.32, -0.06, -1.02], t: -0.05 },
     hold1: { L: [-0.30, 0, 0.10, -0.55], R: [0.02, 0, -0.07, -0.16], t: 0 },
     stop: { L: [0.04, 0, 0.09, -0.18], R: [-1.62, 0, -0.10, -0.04], t: 0 },
     radio: { L: [0.02, 0, 0.07, -0.16], R: [-0.55, -0.30, -0.12, -2.15], t: 0.02 },
+    slow: { L: [-0.34, 0, 1.18, -0.08], R: [0.02, 0, -0.07, -0.16], t: 0 }, rest: { L: [-0.12, 0, 0.10, -0.10], R: [0.02, 0, -0.07, -0.16], t: 0 },
+    photo: { L: [-1.18, 0.34, 0.05, -0.95], R: [-1.18, -0.34, -0.05, -0.95], t: 0 }, look: { L: [-0.75, 0.1, 0.06, -0.9], R: [-1.05, -0.1, -0.06, -0.55], t: 0.34 },
+    push: { L: [-1.20, 0.12, 0.05, -0.18], R: [-1.20, -0.12, -0.05, -0.18], t: 0.42 }, point: { L: [0.02, 0, 0.07, -0.16], R: [-1.35, 0.35, -0.10, -0.08], t: 0 }, worry: { L: [-0.62, 0.55, 0.05, -1.75], R: [-0.62, -0.55, -0.05, -1.75], t: 0.03 },
     drive: { L: [-0.9, 0, 0.05, -0.7], R: [-0.9, 0, -0.05, -0.7], t: 0 }
   };
   Man.prototype.set = function (a) { if (this.act !== a) { this.act = a; this.at = 0; } };
@@ -43,8 +47,9 @@ TG.RealPeople = function (L) {
     var R0 = this.a + this.b - 0.012, need = function (q) { return Math.sqrt(Math.max(0.05, R0 * R0 - q[0] * q[0])) + q[1]; }, hy = this.hip - this.ank, hw = Math.min(hy, need(a) + (this.ph > du ? 1 : 0), need(b) + ((this.ph + 0.5) % 1 > du ? 1 : 0)) - (run ? 0.03 : 0.008); this.hw = this.hw === undefined ? hw : this.hw + (hw - this.hw) * Math.min(1, dt * 14); var H = hy + (Math.min(this.hw, hw + 0.004) - hy) * w - cr * 0.44;
     var za = a[0] * w, zb = b[0] * w; if (cr > 0) { za += cr * 0.20; zb -= cr * 0.24; }
     leg(this, J, 'L', za, a[1] * w - H, a[2] * w); leg(this, J, 'R', zb, b[1] * w - H + cr * 0.05, b[2] * w + cr * 0.75);
-    var P = ARM[this.act] || ARM.idle, k = Math.min(1, dt * 9), q = this.pose, sw = (this.act === 'carry' ? 0.05 : 0.34 + sp * 0.10) * w * Math.cos(this.ph * 6.2832), i, tr = [P.L[0] + sw, P.L[1], P.L[2], P.L[3] - (run ? 1.1 : 0.12) * w - Math.max(0, -sw) * 0.35, P.R[0] - (this.act === 'stop' || this.act === 'radio' ? 0 : sw), P.R[1], P.R[2], P.R[3] - (this.act === 'stop' || this.act === 'radio' ? 0 : (run ? 1.1 : 0.12) * w + Math.max(0, sw) * 0.35), P.t + (run ? 0.12 : 0.03) * w + cr * 0.72];
+    var P = ARM[this.act] || ARM.idle, k = Math.min(1, dt * 9), q = this.pose, sw = (this.act === 'carry' ? 0.05 : 0.34 + sp * 0.10) * w * Math.cos(this.ph * 6.2832), i, tr = [P.L[0] + (HOLD[this.act] ? 0 : sw), P.L[1], P.L[2], P.L[3] - (run ? 1.1 : 0.12) * w - Math.max(0, -sw) * 0.35, P.R[0] - (this.act === 'stop' || this.act === 'radio' ? 0 : sw), P.R[1], P.R[2], P.R[3] - (this.act === 'stop' || this.act === 'radio' ? 0 : (run ? 1.1 : 0.12) * w + Math.max(0, sw) * 0.35), P.t + (run ? 0.12 : 0.03) * w + cr * 0.72];
     if (this.act === 'go') { var g = t * 1.5 % 1, s = g < 0.5 ? sm(g * 2) : 1 - sm(g * 2 - 1); tr[4] = -1.30 + s * 0.25; tr[5] = -0.75 + s * 0.35; tr[6] = -0.35; tr[7] = -0.25 - s * 1.55; tr[0] = 0.02; }
+    if (this.act === 'slow') { tr[0] = -0.34; tr[2] = 1.18 + 0.42 * Math.sin(t * 4.4); tr[3] = -0.08; }   // 경광봉을 위아래로 크게 저어 천천히 오라고 한다
     if (cr > 0) { tr[4] = -0.95 * cr + tr[4] * (1 - cr); tr[5] = 0; tr[7] = -0.18 * cr + tr[7] * (1 - cr); if (this.act !== 'carry') { tr[0] = -0.35 * cr; tr[3] = -0.8 * cr; } }
     if (!q.v) q.v = tr.slice(); for (i = 0; i < 9; i++) q.v[i] += (tr[i] - q.v[i]) * k; var V = q.v; if (sp > 0.05 && this.act !== 'carry') { V[0] += (tr[0] - V[0]) * Math.min(1, dt * 14); }
     J.shL.rotation.set(V[0], V[1], V[2]); J.elL.rotation.set(V[3], 0, 0); J.shR.rotation.set(V[4], V[5], V[6]); J.elR.rotation.set(V[7], 0, 0);

@@ -8,7 +8,8 @@
    설계값: 신호 초 · 차 대수 · 빠르기 · 막힌 정도. */
 TG.RealFlow = function (o) {
   o = o || {};
-  var SITE = o.site ? TG.RealSites[o.site] : null;   // 다른 자리(js/real-sites.js): 길·신호·차 대수·라바콘을 자리마다 바꿔 끼운다
+  var SITE = o.def || (o.site ? TG.RealSites[o.site] : null), HW = !!(SITE && SITE.hw);   // HW = 신호 없는 곧은 고속도로(js/real-hw-flow.js)
+    // 다른 자리(js/real-sites.js): 길·신호·차 대수·라바콘을 자리마다 바꿔 끼운다
   var self = this, LW = 3.3, STOP = 28, STOPS = (SITE && SITE.stops) || {}, RUN = 182, W = {}, cars = [], ids = 0, seed = o.seed || 7, t = 0;
   function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var q = Math.imul(seed ^ seed >>> 15, 1 | seed); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -39,7 +40,7 @@ TG.RealFlow = function (o) {
   }
   function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
   function at(w, s, out) { var q = clamp(s, 0, w.len - 0.001) * 2, i = q | 0, f = q - i; out.x = w.X[i] + (w.X[i + 1] - w.X[i]) * f; out.z = w.Z[i] + (w.Z[i + 1] - w.Z[i]) * f; var j = Math.min(w.N - 1, i), dx = w.X[j + 1] - w.X[j], dz = w.Z[j + 1] - w.Z[j], l = Math.hypot(dx, dz) || 1; out.fx = dx / l; out.fz = dz / l; return out; }
-  function nearS(w, x, z) { var b = 0, bd = 1e9; for (var i = 0; i <= w.N; i++) { var d = (w.X[i] - x) * (w.X[i] - x) + (w.Z[i] - z) * (w.Z[i] - z); if (d < bd) { bd = d; b = i; } } return b * 0.5; }
+  function nearS(w, x, z) { if (w.line) return clamp((x - w.line[0]) * w.line[1], 0, w.len); var b = 0, bd = 1e9; for (var i = 0; i <= w.N; i++) { var d = (w.X[i] - x) * (w.X[i] - x) + (w.Z[i] - z) * (w.Z[i] - z); if (d < bd) { bd = d; b = i; } } return b * 0.5; }
 
   // ───────── 길 이름: 첫 글자 = 들어오는 쪽(W 이수교차로 · N 반포대교 · S 서초역 · E 삼호가든) ─────────
   if (SITE && SITE.only) { SITE.ways(W, way, lane, RUN, LW); for (var kw in W) W[kw].k = kw; } else (function () {
@@ -66,7 +67,7 @@ TG.RealFlow = function (o) {
   self.rampY = function (x) { var a = Math.abs(x); return a < 75 ? -5.5 : a > 195 ? 0 : -5.5 * (195 - a) / 120; };
   // 합쳐지는 길: 어느 거리부터 같은 차로인가 → 그 앞에서 번갈아 끼운다(지퍼)
   var JOIN = {};
-  (function () {
+  if (!HW) (function () {
     var K = Object.keys(W), a = {}, b = {};
     K.forEach(function (p) { JOIN[p] = {}; K.forEach(function (q) {
       if (p === q || W[p].ramp || W[q].ramp) return; var P = W[p], Q = W[q], far = false, i;
@@ -96,6 +97,7 @@ TG.RealFlow = function (o) {
     var hb = c.wb / 2, x1, z1; pt(c, c.s + hb, O); x1 = O.x; z1 = O.z; if (c.s + hb > c.w.len) { var ex = c.s + hb - c.w.len; x1 += O.fx * ex; z1 += O.fz * ex; } var ffx = O.fx, ffz = O.fz; pt(c, c.s - hb, O2); var x0 = O2.x, z0 = O2.z; if (c.s - hb < 0) { x0 += O2.fx * (c.s - hb); z0 += O2.fz * (c.s - hb); }
     c.x = (x0 + x1) / 2; c.z = (z0 + z1) / 2; var dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1; c.fx = dx / l; c.fz = dz / l; c.h = Math.atan2(c.fx, c.fz);
     pt(c, c.s + hb + 0.6, O); pt(c, c.s + hb - 0.6, O2); var hh = Math.atan2(O.x - O2.x, O.z - O2.z); c.steer = clamp(wrap(hh - c.h) * 1.15, -0.6, 0.6);
+    if (HW) { c.y = 0; c.hid = false; c.grade = 0; return; }
     if (c.w.ramp && SITE && SITE.deck) { c.y = SITE.deck; c.hid = false; c.grade = 0; return; }   // 고가 위를 지나는 차
     c.y = c.w.ramp ? self.rampY(c.x) : 0; c.hid = c.w.ramp && Math.abs(c.x) < 80; c.grade = c.w.ramp && Math.abs(c.x) < 195 && Math.abs(c.x) > 75 ? 5.5 / 120 * (c.x > 0 ? 1 : -1) * c.fx : 0;
   }
@@ -107,16 +109,16 @@ TG.RealFlow = function (o) {
   function roomAt(k, c, back, ahead) {   // 옮겨 갈 차로에 자리가 있나
     var w = W[k], s = nearS(w, c.x, c.z); for (var i = 0; i < cars.length; i++) { var q = cars[i]; if (q === c) continue; var dx = q.x - c.x, dz = q.z - c.z; if (dx * dx + dz * dz > 1600) continue; var sq = nearSl(w, q.x, q.z, s); at(w, sq, O); if (Math.hypot(q.x - O.x, q.z - O.z) > 1.9) continue; var g = sq - s; if (g >= 0 ? g < (q.len + c.len) / 2 + ahead : -g < (q.len + c.len) / 2 + back + Math.max(0, q.v - c.v) * 1.6) return false; } return true;
   }
-  function nearSl(w, x, z, s0) { var a = Math.max(0, (s0 - 45) * 2 | 0), b = Math.min(w.N, (s0 + 45) * 2 | 0), m = a, bd = 1e9; for (var i = a; i <= b; i += 2) { var d = (w.X[i] - x) * (w.X[i] - x) + (w.Z[i] - z) * (w.Z[i] - z); if (d < bd) { bd = d; m = i; } } return m / 2; }
+  function nearSl(w, x, z, s0) { if (w.line) return nearS(w, x, z); var a = Math.max(0, (s0 - 45) * 2 | 0), b = Math.min(w.N, (s0 + 45) * 2 | 0), m = a, bd = 1e9; for (var i = a; i <= b; i += 2) { var d = (w.X[i] - x) * (w.X[i] - x) + (w.Z[i] - z) * (w.Z[i] - z); if (d < bd) { bd = d; m = i; } } return m / 2; }
 
   // 앞에 걸리는 것까지의 거리. 차·사람·라바콘을 모두 본다
   var G = { gap: 0, v: 0, who: null };
   function ahead(c) {
-    var look = Math.min(60, 9 + c.v * 3.4), front = c.s + c.len / 2, hw = c.wid / 2, best = look, bv = 99, who = null, cand = [], i, q, dx, dz;
+    var look = Math.min(HW ? 120 : 60, 9 + c.v * (HW ? 4.4 : 3.4)), front = c.s + c.len / 2, hw = c.wid / 2, best = look, bv = 99, who = null, cand = [], i, q, dx, dz;
     for (i = 0; i < cars.length; i++) {
       q = cars[i]; if (q === c || q.w.ramp !== c.w.ramp) continue; dx = q.x - c.x; dz = q.z - c.z; var R = look + 9; if (dx * dx + dz * dz > R * R) continue;
       var al = dx * c.fx + dz * c.fz, dot = q.fx * c.fx + q.fz * c.fz; if (al < -q.len / 2 - 1) continue;
-      if (q.w === c.w && !q.sh && !c.sh) { if (q.s > c.s) { var g = q.s - c.s - (q.len + c.len) / 2; if (g < best) { best = g; bv = q.v; who = q; } } continue; }
+      if (q.w === c.w && (HW || (!q.sh && !c.sh))) { if (q.s > c.s) { var g = q.s - c.s - (q.len + c.len) / 2; if (g < best) { best = g; bv = q.v; who = q; } } continue; }
       if (dot > 0.5) { var mf = c.len / 2, of = al + q.len / 2 * dot; if (of < mf - 0.05 || (Math.abs(of - mf) <= 0.05 && c.id < q.id)) continue; }   // 같은 쪽으로 가는 차는 앞머리가 앞선 쪽이 먼저
       cand.push(q);
     }
@@ -127,13 +129,13 @@ TG.RealFlow = function (o) {
     if (cand.length || on) for (var s = 0.3; s < best; s += s < 14 ? 0.7 : 1.4) {
       pt(c, front + s, O); var hit = null, hv = 0;
       for (i = 0; i < cand.length; i++) { q = cand[i]; dx = O.x - q.x; dz = O.z - q.z; var a1 = dx * q.fx + dz * q.fz, l1 = Math.abs(-dx * q.fz + dz * q.fx), cs = Math.abs(O.fx * q.fx + O.fz * q.fz), sn = Math.sqrt(Math.max(0, 1 - cs * cs)); var ex = sn > 0.35 ? 0.75 : 0.1; if (Math.abs(a1) < q.len / 2 + hw * sn + ex && l1 < q.wid / 2 + hw * cs + 0.12 + ex) { hit = q; hv = Math.max(0, q.v * (q.fx * O.fx + q.fz * O.fz)); break; } }
-      if (!hit) for (i = 0; i < on; i++) { q = OB[i]; dx = q.x - O.x; dz = q.z - O.z; var a2 = dx * O.fx + dz * O.fz, l2 = Math.abs(-dx * O.fz + dz * O.fx); if (Math.abs(a2) < 0.8 && l2 < hw + q.r + (q.person ? 0.45 : q.x < -71 ? -0.16 : 0.12)) { hit = q; hv = q.v || 0; break; } }
+      if (!hit) for (i = 0; i < on; i++) { q = OB[i]; dx = q.x - O.x; dz = q.z - O.z; var a2 = dx * O.fx + dz * O.fz, l2 = Math.abs(-dx * O.fz + dz * O.fx); if (Math.abs(a2) < 0.8 && l2 < hw + q.r + (q.person ? 0.45 : q.x < -71 && !HW ? -0.16 : 0.12)) { hit = q; hv = q.v || 0; break; } }
       if (hit) { if (s < best) { best = Math.max(0.05, s - 0.4 - (hit.person ? 1.2 : 0)); bv = hv; who = hit; } break; }
     }
     // 지퍼: 곧 같은 차로가 될 차 가운데 나보다 먼저 닿는 차를 앞차로 여긴다
     var J = JOIN[c.k]; if (J) for (i = 0; i < cars.length; i++) { q = cars[i]; if (q === c) continue; var j = J[q.k]; if (!j) continue; var Dm = j[0] - c.s, Do = j[1] - q.s; if (Dm < -2 || Dm > 42 || Do < -q.len || Do > 42) continue; if (Do > Dm || (Do === Dm && q.id > c.id)) continue; if (q.w.stop && q.s + q.len / 2 < q.w.stop && j[1] > q.w.stop && !isOpen(q)) continue; if (c.w.stop && c.s < c.w.stop && q.s < (q.w.stop || 0) && j[0] > c.w.stop && !isOpen(c)) continue; var gj = Dm - Do - (q.len + c.len) / 2; if (gj < best) { best = Math.max(0.3, gj); bv = q.v; who = q; } }
     // 끼어들려는 차에게 한 번은 비켜 준다
-    for (i = 0; i < cars.length; i++) { q = cars[i]; if ((q.want !== c.k && !(q.want === 'W3s' && (c.k === 'W3' || c.k === 'W3b'))) || q === c || c.gave === q.id) continue; dx = q.x - c.x; dz = q.z - c.z; var al3 = dx * c.fx + dz * c.fz; if (al3 > 2.2 && al3 < 16 && Math.abs(-dx * c.fz + dz * c.fx) < 5) { if (c.gaveN && c.gaveN !== q.id) continue; if (c.gaveN !== q.id) { c.gaveN = q.id; c.gaveT = t; } if (t - c.gaveT > 7) { c.gave = q.id; continue; } var g3 = al3 - (q.len + c.len) / 2; if (g3 < best) { best = Math.max(0.4, g3); bv = q.v; who = q; } break; } }
+    if (!HW) for (i = 0; i < cars.length; i++) { q = cars[i]; if ((q.want !== c.k && !(q.want === 'W3s' && (c.k === 'W3' || c.k === 'W3b'))) || q === c || c.gave === q.id) continue; dx = q.x - c.x; dz = q.z - c.z; var al3 = dx * c.fx + dz * c.fz; if (al3 > 2.2 && al3 < 16 && Math.abs(-dx * c.fz + dz * c.fx) < 5) { if (c.gaveN && c.gaveN !== q.id) continue; if (c.gaveN !== q.id) { c.gaveN = q.id; c.gaveT = t; } if (t - c.gaveT > 7) { c.gave = q.id; continue; } var g3 = al3 - (q.len + c.len) / 2; if (g3 < best) { best = Math.max(0.4, g3); bv = q.v; who = q; } break; } }
     G.gap = best; G.v = bv; G.who = who; G.look = look; return G;
   }
   function isOpen(c) { var l = self.sig[c.w.arm]; return c.w.turn === 'r' ? true : c.w.turn === 'l' ? /Left/.test(l) && l[0] !== 'y' : /^green/.test(l); }
@@ -142,11 +144,11 @@ TG.RealFlow = function (o) {
   self.jam = SITE && SITE.jam !== undefined ? SITE.jam : 0.78;           // 동쪽(삼호가든 쪽)으로 나가는 길이 막힌 정도
   self.obstacles = [];
   self.walkers = [];      // 횡단보도 위의 사람 {x,z,r,person}
-  function exitCap(c) {   // 교차로를 나가 동쪽으로 갈 때: 앞 신호에 걸려 밀렸다 풀렸다 한다
+  function exitCap(c) { if (HW) return 99;   // 교차로를 나가 동쪽으로 갈 때: 앞 신호에 걸려 밀렸다 풀렸다 한다
     if (c.x < 46 || c.fx < 0.7 || c.w.ramp) return 99; var q = (self.clock + 6) % 36; return q < 36 * self.jam ? (c.x > 58 ? 0.12 : 1.0) : 6.5;
   }
   function think(c, dt) {
-    var g = ahead(c), w = c.w, v0 = Math.min(w.v0 * c.vk, w.vm[clamp((c.s + c.v * 0.4) * 2 | 0, 0, w.N)]), gap = g.gap, lv = g.v, who = g.who, st = w.stop; if (c.sh) v0 = Math.min(v0, 9);
+    var g = ahead(c), w = c.w, v0 = Math.min(w.v0 * c.vk, w.vm[clamp((c.s + c.v * 0.4) * 2 | 0, 0, w.N)]), gap = g.gap, lv = g.v, who = g.who, st = w.stop; if (c.sh && !HW) v0 = Math.min(v0, 9);
     v0 = Math.min(v0, exitCap(c)); if (SITE && SITE.cap) v0 = Math.min(v0, SITE.cap(c, self)); c.atLine = false;
     if (st !== null && c.s + c.len / 2 < st + 0.4) {
       var l = self.sig[w.arm], d = st - 0.9 - c.s - c.len / 2, open = isOpen(c), yel = l[0] === 'y' && (w.turn !== 'l' || /Left/.test(l));
@@ -164,6 +166,7 @@ TG.RealFlow = function (o) {
     var ss = c.s0 + Math.max(0, c.v * c.T + c.v * (c.v - Math.min(lv, 40)) / (2 * Math.sqrt(c.am * 2.2))), acc;
     if (who === 'line' || who === 'ped') ss = 0.25 + Math.max(0, c.v * 0.75 + c.v * c.v / (2 * Math.sqrt(c.am * 2.2)));                       // 정지선에는 바짝(0.9m 앞) 선다
     acc = c.am * (1 - Math.pow(c.v / Math.max(0.3, v0), 4) - Math.pow(ss / Math.max(0.25, gap), 2));
+    if (HW && gap > 2.5) { var dv = Math.max(0, c.v - lv); if (dv * dv / (2 * Math.max(1, gap - 2.5)) < 1.6) acc = Math.max(acc, -2.0); }   // 끼어든 차와 빠르기가 비슷하면 급히 밟지 않는다
     if (c.v > v0 + 0.5) acc = Math.max(acc, -2.6 - (c.v - v0) * 0.2); acc = clamp(acc, -7.5, c.am);
     if (c.v < 0.05) { if (acc > 0.15 && gap > ss + 0.5) c.wait += dt; else c.wait = 0; if (c.wait < c.lag) acc = Math.min(acc, 0); }              // 앞차가 가고 나서 한 박자 뒤에 출발
     var up = acc > c.a ? 3.2 : (acc < -4 ? 40 : 9); c.a += clamp(acc - c.a, -up * dt * (gap < 2 ? 4 : 1), up * dt);
@@ -197,8 +200,8 @@ TG.RealFlow = function (o) {
       if (SITE) kk = SITE.next(k, self.closed); else if (self.closed >= 2) { if (k === 'W4') kk = 'W3'; if (k === 'W4b') kk = 'W3b'; }
       if (cars.length >= MAX + (SITE && SITE.first && SITE.first.test(k) ? 8 : 0)) { ft[k] = 1; continue; }
       if (SITE && SITE.quota && SITE.quota[W[kk].arm]) { var qn = 0; for (var qi = 0; qi < cars.length; qi++) if (cars[qi].w.arm === W[kk].arm && cars[qi].s < (cars[qi].w.stop || 1e9)) qn++; if (qn >= SITE.quota[W[kk].arm]) { ft[k] = 1; continue; } }   // 한쪽 줄이 차 자리를 다 차지하지 않게
-      at(W[kk], 0, O2); var ok = true, v = Math.min(10, W[kk].v0 * 0.8), sp = W[kk].ramp ? 0 : 0;
-      for (var i = 0; i < cars.length; i++) { var q = cars[i]; if (q.w.ramp !== W[kk].ramp) continue; var dx = q.x - O2.x, dz = q.z - O2.z, al = dx * O2.fx + dz * O2.fz, la = Math.abs(-dx * O2.fz + dz * O2.fx); if (la < 2.4 && al > -9 && al < 30) { if (al < 13) ok = false; v = Math.min(v, Math.sqrt(q.v * q.v + 2 * 2 * Math.max(0, al - 11))); } }
+      at(W[kk], 0, O2); var ok = true, v = HW ? W[kk].v0 * 0.97 : Math.min(10, W[kk].v0 * 0.8), sp = W[kk].ramp ? 0 : 0;
+      for (var i = 0; i < cars.length; i++) { var q = cars[i]; if (q.w.ramp !== W[kk].ramp) continue; var dx = q.x - O2.x, dz = q.z - O2.z, al = dx * O2.fx + dz * O2.fz, la = Math.abs(-dx * O2.fz + dz * O2.fx); if ((la < 2.4 || (HW && q.k === kk)) && al > -9 && al < (HW ? 60 : 30)) { if (al < (HW ? 30 : 13)) ok = false; v = Math.min(v, Math.sqrt(q.v * q.v + 2 * 2 * Math.max(0, al - 11))); } }
       if (!ok) { ft[k] = 0.6; continue; } ft[k] = FEED[k] * (0.6 + 0.8 * rnd()); add(kk, sp, v);
     }
   }
@@ -206,7 +209,7 @@ TG.RealFlow = function (o) {
   var odd = 0;
   self.step = function (dt) {
     t += dt; self.clock += dt; self.sig = sigAt(self.clock); feed(dt); var i, c, box = 0, tail = 0;
-    if (self.closed) for (i = 0; i < cars.length; i++) reroute(cars[i]);
+    if (HW) SITE.tick(self, dt); if (self.closed || HW) for (i = 0; i < cars.length; i++) reroute(cars[i]);
     odd ^= 1; for (i = 0; i < cars.length; i++) if (((cars[i].id & 1) ^ odd) || cars[i].born === t) think(cars[i], dt * 2);   // 한 걸음에 절반씩 생각한다(폰)
     for (i = cars.length - 1; i >= 0; i--) {
       c = cars[i]; var v1 = Math.max(0, c.v + c.a * dt), ds = (c.v + v1) / 2 * dt; if (v1 < 0.02 && c.a <= 0) { v1 = 0; ds = Math.min(ds, 0.004); c.a = Math.max(c.a, -0.4); } c.v = v1; if (c.v === 0 && c.whoNow && c.gapNow < 0.4) ds = 0; c.s += ds;

@@ -389,7 +389,7 @@
   // 🦺 현장 안전 연습 바로 열기 주소 — ?drill=tow|scene (T-Book 「🎮 게임에서 해보기」 단추가 이것을 쓴다 · v0.10.161)
   var DRILL_KO = { crash: '🚗 사고 차 바로 빼기 연습', tow: '🪝 견인고리·견인줄 연습', scene: '🚧 사고 현장 후방 안전조치 연습', junction: '🚦 교차로 근무' };
   // (v0.10.170 부터 견인도 같다) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
-  function drillParam() { var m = /[?&]drill=(tow|scene|crash|junction)/.exec(location.search); if (m && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
+  function drillParam() { var m = /[?&]drill=(tow|scene|crash|junction|highway)/.exec(location.search); if (m && m[1] !== 'highway' && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
   function autoParam() { var m = /[?&]auto=(practice|enforce|scene)(&|$)/.exec(location.search); return m ? m[1] : null; }   // 🤖 오토 모드 바로 열기
   // 📽 보여주기 주소 — ?show=crash|rear|winter|tow|junction|inflow|talk(말 주고받기 · js/talk.js) · &play=1 이 없는 ?drill=scene·tow·junction 도 같은 것(T-Book 단추)
   function showParam() { var m = /[?&]show=(crash|rear|winter|tow|junction|inflow|talk)(&|$)/.exec(location.search); if (m) return m[1]; var d = /[?&]drill=(scene|crash|tow|junction)(&|$)/.exec(location.search); return d && !/[?&]play=1/.test(location.search) ? (d[1] === 'scene' ? 'rear' : d[1]) : null; }
@@ -1019,12 +1019,13 @@
         hud.hint(G.iscene.next(car).hint || ''); addScore(oa.step === 'move' && oa.canMove ? (C.SCORE.sceneMove || 20) : (C.SCORE.sceneOrder || 5), null);
         return;
       }
+      if (nx.step === 'laying') { hud.notice('🚧 라바콘을 맨 뒤부터 놓는 중입니다', 'info', 2200); return; }
       if (nx.step === 'moving') { hud.notice('↗ ' + OM('moving'), 'info', 2200); return; }
       if (nx.step === 'done' && car.incident.moved) { hud.notice('✅ ' + OM('moved'), 'info', 3200); return; }
       if (nx.step === 'cone') {
         var r = G.iscene.closeLane(car);
-        if (!r.ok) { hud.notice(r.why === 'off-grid' ? '🚧 이 자리에서는 차로를 차단할 수 없습니다(격자 도로에서만)' : '🚧 더 막을 차로가 없습니다 — 모든 차로를 막을 수는 없습니다', 'warn', 2600); return; }
-        hud.notice('🚧 라바콘 ' + r.cones + '개 — ' + r.closed + '/' + r.need + ' 차로 차단(뒤 100m)', 'good', 3000);
+        if (!r.ok) { hud.notice(r.why === 'off-grid' ? '🚧 이 자리에서는 차로를 차단할 수 없습니다 — 차로가 하나뿐인 길입니다' : '🚧 더 막을 차로가 없습니다 — 모든 차로를 막을 수는 없습니다', 'warn', 2600); return; }
+        hud.notice('🚧 라바콘 ' + r.cones + '개 — ' + r.closed + '/' + r.need + ' 차로 차단(' + (r.hw ? '모두 ' + r.total + '개 · 맨 뒤 ' + r.far + 'm' : '뒤 100m') + ')', 'good', 3000);
         hud.hint(nx.hint || ''); TG.audio.ui && TG.audio.ui();
         addScore(C.SCORE.sceneClose || 15, null);
         TG.audio.say('라바콘으로 차로를 차단했습니다', { kind: 'officer', queue: true });
@@ -1044,7 +1045,7 @@
       var best = null, bd = 45;
       traffic.cars.forEach(function (c) {
         if (!c.incident || c.incident.handled) return;
-        var d = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) - (c.incident.tried ? 17 : 0);   // 가차로로 빼는 중에도 단추가 남는다(v0.10.198)
+        var d = Math.hypot(c.pos.x - player.pos.x, c.pos.z - player.pos.z) - (c.incident.tried ? 17 : 0) - (G.iscene ? G.iscene.reach(c) : 0);   // 가차로로 빼는 중에도 단추가 남는다(v0.10.198)
         if (d < bd) { bd = d; best = c; }
       });
       return best;
@@ -2659,6 +2660,17 @@
   };
   G.startDrill = function (kind) {
     if (kind === 'junction') { start(settings.car, 'duty'); return true; }   // 🚦 교차로 근무(서울성모병원 사거리) — 보여주기 끝의 「교차로 근무 해 보기」
+    if (kind === 'highway') {   // 🛣 고속도로 — 옮길 수 없는 사고 차를 라바콘으로 막는다(v0.10.199)
+      var hs = G.story && G.story.hwSpot && G.story.hwSpot({ ic: 'S', dir: 'any', ahead: 6, kind: 'crash', label: '' });
+      if (!hs) { start(settings.car, 'patrol'); hud.notice('🦺 이 지도에는 고속도로가 없습니다 — 순찰로 시작합니다', 'warn', 4200); return false; }
+      G.drillNext = { kind: 'highway', t: 2.5, key: '', done: false, car: null };
+      start(settings.car, 'patrol'); if (G.dispatch) G.dispatch.nextT = 1e9;
+      var hc = traffic.spawnIncident('crash', { x: hs.x, z: hs.z, heading: hs.heading, canMove: false, bb: false }), hf = hc && G.iscene.hwOf(hc), hp = hf && hf.at(215, hf.offs[hf.lanes - 1]);
+      if (hp) { player.teleport(hp.x, hp.z, hp.heading); camInit = false; }
+      if (G.drill) G.drill.car = hc;
+      hud.notice('🦺 연습 — 고속도로에서 두 대가 부딪혀 움직이지 못합니다. 순찰차로 막고 라바콘을 놓습니다', 'info', 5200);
+      return !!hc;
+    }
     kind = kind === 'scene' || kind === 'crash' ? kind : 'tow';
     if (city.xs.length < 5 || city.zs.length < 5 || Math.abs(city.zs[3] - city.zs[2]) > 200) { start(settings.car, 'patrol'); hud.notice('🦺 이 연습은 기본 지도(5×5)에서 열립니다 — 지금 지도에서는 순찰로 시작합니다', 'warn', 4200); return false; }
     G.drillNext = { kind: kind, t: 2.5, key: '', done: false, car: null };
@@ -2679,7 +2691,7 @@
     if (!car || !car.incident || traffic.cars.indexOf(car) < 0) { D.done = true; return; }
     if (car.incident.handled) {
       D.done = true;
-      hud.notice(D.kind === 'crash' ? '🦺 연습 끝 — 사고 차를 가차로로 빼고 차로를 열었습니다' : D.kind === 'tow' ? '🦺 연습 끝 — 견인고리·견인줄로 차로를 비웠습니다' : '🦺 연습 끝 — 뒤차의 속도를 줄이고 현장을 지켰습니다', 'good', 5200);
+      hud.notice(D.kind === 'highway' ? '🦺 연습 끝 — 고속도로 두 차로를 막고 뒤차를 미리 옆 차로로 보냈습니다' : D.kind === 'crash' ? '🦺 연습 끝 — 사고 차를 가차로로 빼고 차로를 열었습니다' : D.kind === 'tow' ? '🦺 연습 끝 — 견인고리·견인줄로 차로를 비웠습니다' : '🦺 연습 끝 — 뒤차의 속도를 줄이고 현장을 지켰습니다', 'good', 5200);
       if (hud.hintNow) hud.hintNow('그대로 순찰을 이어 가도 되고, ⏸ 메뉴에서 나가도 됩니다');
       return;
     }
@@ -2689,13 +2701,13 @@
       key = 'tow' + n; text = '🪝 ' + n + '/4 · ' + (S4[n - 1] || '') + (n === 4 ? '' : ' — 🪝 견인(J)');
     } else {
       var sh = G.iscene.shieldOf(car) || {}, nx = G.iscene.next(car), M = L.msgs || {}, T2 = L.twoLane || {};
-      var behind = sh.along > 3 && sh.along < (car.incident.tried ? 62 : 45) && Math.abs(sh.lat) < 16 && sh.stopped;   // 🚧 단추·완료 판정이 먹는 45m 안
+      var behind = sh.along > 3 && sh.along < (sh.hw ? 128 : car.incident.tried ? 62 : 45) && Math.abs(sh.lat) < 16 && sh.stopped;   // 🚧 단추·완료 판정이 먹는 45m 안
       if (!player.siren) { key = 'siren'; text = '🚨 경광등을 켠다 — 그다음 현장 뒤에 선다'; }
-      else if (!behind) { key = 'shield'; text = '🚓 ' + (M.shield || '현장 뒤에 선다'); }
+      else if (!behind) { key = 'shield'; text = '🚓 ' + (sh.hw && L.cones && L.cones.highway && L.cones.highway.shieldHint || M.shield || '현장 뒤에 선다'); }
       else if (!car.radioed) { key = 'radio'; text = '📡 무전으로 상황을 전파하고 견인·구급을 요청한다'; }
       else if (nx.ico && nx.step !== 'done') { key = nx.step; text = nx.ico + ' ' + (nx.hint || '') + (nx.step === 'moving' ? '' : ' (🚧 K)'); }   // 블랙박스 → 사진 → 가차로
       else if (nx.step === 'done' && car.incident.moved) { key = 'moved'; text = '✅ ' + (nx.hint || ''); }
-      else if (nx.step === 'cone') { key = 'cone' + nx.closed; text = '🚧 ' + (nx.closed ? (T2.rule || '') + ' — ' + (T2.why || '') : (M.cone || '')) + ' (' + nx.closed + '/' + nx.need + ' 차로 · 🚧 K)'; }
+      else if (nx.step === 'cone') { key = 'cone' + nx.closed; text = '🚧 ' + (nx.closed ? (T2.rule || '') + ' — ' + (T2.why || '') : (nx.hint || M.cone || '')) + ' (' + nx.closed + '/' + nx.need + ' 차로 · 🚧 K)'; }
       else if (nx.step === 'flare') { key = 'flare'; text = '🔥 ' + (M.flare || '') + ' (🚧 단추가 🔥 로 바뀐다)'; }
       else { key = 'hold'; text = '✅ ' + (M.keep || ''); }
     }
