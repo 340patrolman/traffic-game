@@ -387,7 +387,7 @@
   function classParam() { var m = /[?&]class=(bike|kid|tot)/.exec(location.search); return m ? m[1] : null; }
   G.classUrl = function (k) { return CLASS_URL + '?class=' + k; };
   // 🦺 현장 안전 연습 바로 열기 주소 — ?drill=tow|scene (T-Book 「🎮 게임에서 해보기」 단추가 이것을 쓴다 · v0.10.161)
-  var DRILL_KO = { crash: '🚗 사고 차 바로 빼기 연습', tow: '🪝 견인고리·견인줄 연습', scene: '🚧 사고 현장 후방 안전조치 연습', junction: '🚦 교차로 근무' };
+  var DRILL_KO = { crash: '🚗 사고 차 바로 빼기 연습', tow: '🪝 견인고리·견인줄 연습', scene: '🚧 사고 현장 후방 안전조치 연습', junction: '🚦 교차로 근무', highway: '🛣 고속도로 사고 연습' };
   // (v0.10.170 부터 견인도 같다) 사고 현장(scene)은 **보여주기를 먼저** 연다 — 보여주기 끝의 「직접 해보기」(&play=1)가 종전 연습이다. T-Book 단추(?drill=scene)는 고치지 않아도 된다.
   function drillParam() { var m = /[?&]drill=(tow|scene|crash|junction|highway)/.exec(location.search); if (m && m[1] !== 'highway' && !/[?&]play=1/.test(location.search)) return null; return m ? m[1] : null; }
   function autoParam() { var m = /[?&]auto=(practice|enforce|scene)(&|$)/.exec(location.search); return m ? m[1] : null; }   // 🤖 오토 모드 바로 열기

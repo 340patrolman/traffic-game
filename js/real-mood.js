@@ -6,7 +6,7 @@ TG.RealMood = (function () {
     day: { az: 252, el: 41, sun: [1.0, 0.925, 0.80], si: 2.75, top: [0.105, 0.265, 0.62], mid: [0.33, 0.55, 0.86], low: [0.80, 0.88, 0.95], glow: [1.0, 0.86, 0.62], cl: [1.02, 1.01, 1.0], cd: [0.70, 0.76, 0.85], cloud: 1, ground: [0.20, 0.20, 0.205], city: [1, 1, 1], ex: 0.92, fog: [90, 760] },
     dusk: { az: 292, el: 12, sun: [1.0, 0.62, 0.40], si: 1.7, top: [0.10, 0.16, 0.36], mid: [0.30, 0.31, 0.46], low: [0.86, 0.56, 0.42], glow: [1.3, 0.75, 0.38], cl: [0.92, 0.62, 0.52], cd: [0.34, 0.30, 0.42], cloud: 1.1, ground: [0.12, 0.11, 0.115], city: [0.6, 0.52, 0.5], ex: 1.15, fog: [90, 760], lamp: 0.9, night: 0.7 },
     night: { az: 225, el: 50, sun: [0.55, 0.70, 1.0], si: 0.42, top: [0.012, 0.022, 0.060], mid: [0.030, 0.048, 0.105], low: [0.105, 0.115, 0.165], glow: [0.05, 0.06, 0.09], cl: [0.085, 0.09, 0.125], cd: [0.03, 0.036, 0.06], cloud: 0.9, ground: [0.06, 0.058, 0.06], city: [0.11, 0.11, 0.12], ex: 1.62, fog: [90, 700], lamp: 1.9, night: 1 },
-    rainday: { az: 240, el: 58, sun: [0.86, 0.92, 1.0], si: 0.32, top: [0.32, 0.36, 0.42], mid: [0.43, 0.47, 0.53], low: [0.58, 0.62, 0.67], glow: [0.1, 0.1, 0.1], cl: [0.54, 0.57, 0.62], cd: [0.29, 0.32, 0.37], cloud: 1.9, ground: [0.12, 0.125, 0.13], city: [0.62, 0.64, 0.68], ex: 1.02, fog: [45, 420], wet: 1, lamp: 0.12, night: 0.4, rain: 1 },
+    rainday: { az: 240, el: 58, sun: [0.86, 0.92, 1.0], si: 0.5, top: [0.32, 0.36, 0.42], mid: [0.43, 0.47, 0.53], low: [0.58, 0.62, 0.67], glow: [0.1, 0.1, 0.1], cl: [0.54, 0.57, 0.62], cd: [0.29, 0.32, 0.37], cloud: 1.9, ground: [0.12, 0.125, 0.13], city: [0.62, 0.64, 0.68], ex: 1.32, fog: [45, 420], wet: 1, lamp: 0.12, night: 0.4, rain: 1 },
     snow: { az: 240, el: 48, sun: [0.94, 0.97, 1.0], si: 0.45, top: [0.46, 0.51, 0.58], mid: [0.58, 0.63, 0.69], low: [0.76, 0.80, 0.84], glow: [0.2, 0.2, 0.2], cl: [0.78, 0.80, 0.84], cd: [0.50, 0.54, 0.60], cloud: 1.9, ground: [0.42, 0.44, 0.47], city: [0.8, 0.82, 0.86], ex: 0.82, fog: [45, 420], snow: 0.92, night: 0.2, flakes: 1 },
     fog: { az: 246, el: 50, sun: [0.98, 0.98, 1.0], si: 0.45, top: [0.56, 0.60, 0.64], mid: [0.62, 0.66, 0.70], low: [0.70, 0.735, 0.765], glow: [0.2, 0.2, 0.2], cl: [0.70, 0.73, 0.77], cd: [0.58, 0.61, 0.65], cloud: 1.9, ground: [0.2, 0.2, 0.205], city: [0.78, 0.79, 0.82], ex: 0.95, fog: [14, 150], night: 0.35, lamp: 0.15 }
   };
@@ -17,8 +17,8 @@ TG.RealMood = (function () {
 
   var A = { list: W };
   /* 빛을 바꾼다. 굽기(L.bake) 앞에 부른다 — 해 자리가 바뀌면 그림자도 달라진다 */
-  A.set = function (L, name) {
-    var w = W[name] || W.day, U = L.U, S = L.scene, f = disp(w.low, w.ex); L.setSun(w.az * D2, w.el * D2); L.sun.color.setRGB(w.sun[0], w.sun[1], w.sun[2]); L.sun.intensity = w.si; L.setSky(w); L.renderer.toneMappingExposure = w.ex;
+  A.set = function (L, name, az, el) {   // az·el: 해 자리만 바꾸고 싶을 때(도)
+    var w = Object.assign({}, W[name] || W.day, az === undefined ? null : { az: az, el: el }), U = L.U, S = L.scene, f = disp(w.low, w.ex); L.setSun(w.az * D2, w.el * D2); L.sun.color.setRGB(w.sun[0], w.sun[1], w.sun[2]); L.sun.intensity = w.si; L.setSky(w); L.renderer.toneMappingExposure = w.ex;
     S.fog.color.setRGB(f[0], f[1], f[2]); S.fog.near = w.fog[0]; S.fog.far = w.fog[1]; U.rSnow.value = w.snow || 0; U.rWet.value = w.wet || 0; U.rLamp.value = w.lamp || 0; U.rNight.value = w.night || 0; L.moodName = name; L.moodW = w; return w;
   };
 

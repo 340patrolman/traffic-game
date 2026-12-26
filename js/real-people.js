@@ -26,7 +26,7 @@ TG.RealPeople = function (L) {
     if (p < du) { var q = p / du, heel = sm((q - 0.60) / 0.40), z = St * (0.5 - q); return [z + heel * 0.055, heel * 0.075, q < 0.12 ? -0.22 * (1 - q / 0.12) : heel * 0.62]; }
     var u = (p - du) / (1 - du), e = u * u * (3 - 2 * u); return [-St * 0.5 + 0.055 + (St - 0.055) * e, 0.075 * (1 - e) + Math.sin(Math.PI * u) * lift, 0.62 * (1 - sm(u / 0.55)) - 0.22 * sm((u - 0.5) / 0.5)];
   }
-  var HOLD = { photo: 1, push: 1, worry: 1, look: 1 };
+  var HOLD = { up: 1, sit: 1, phone: 1, talk: 1, photo: 1, push: 1, worry: 1, look: 1 };
   var ARM = {   // 팔·몸통 자세: [어깨x, 어깨y, 어깨z, 팔꿈치x] 왼쪽 · 오른쪽, 허리x
     idle: { L: [0.02, 0, 0.07, -0.16], R: [0.02, 0, -0.07, -0.16], t: 0 },
     carry: { L: [-0.62, 0.32, 0.06, -1.02], R: [-0.62, -0.32, -0.06, -1.02], t: -0.05 },
@@ -36,6 +36,7 @@ TG.RealPeople = function (L) {
     slow: { L: [-0.34, 0, 1.18, -0.08], R: [0.02, 0, -0.07, -0.16], t: 0 }, rest: { L: [-0.12, 0, 0.10, -0.10], R: [0.02, 0, -0.07, -0.16], t: 0 },
     photo: { L: [-1.18, 0.34, 0.05, -0.95], R: [-1.18, -0.34, -0.05, -0.95], t: 0 }, look: { L: [-0.75, 0.1, 0.06, -0.9], R: [-1.05, -0.1, -0.06, -0.55], t: 0.34 },
     push: { L: [-1.20, 0.12, 0.05, -0.18], R: [-1.20, -0.12, -0.05, -0.18], t: 0.42 }, point: { L: [0.02, 0, 0.07, -0.16], R: [-1.35, 0.35, -0.10, -0.08], t: 0 }, worry: { L: [-0.62, 0.55, 0.05, -1.75], R: [-0.62, -0.55, -0.05, -1.75], t: 0.03 },
+    up: { L: [-2.55, 0, 0.42, -0.28], R: [-2.55, 0, -0.42, -0.28], t: -0.04 }, sit: { L: [-0.62, 0.05, 0.10, -0.75], R: [-0.62, -0.05, -0.10, -0.75], t: 0.16 }, phone: { L: [0.02, 0, 0.07, -0.16], R: [-0.95, 0.10, -0.42, -2.25], t: 0.02 }, talk: { L: [-0.30, 0.10, 0.10, -1.05], R: [-0.55, -0.15, -0.12, -1.15], t: 0.03 },
     drive: { L: [-0.9, 0, 0.05, -0.7], R: [-0.9, 0, -0.05, -0.7], t: 0 }
   };
   Man.prototype.set = function (a) { if (this.act !== a) { this.act = a; this.at = 0; } };
@@ -46,7 +47,7 @@ TG.RealPeople = function (L) {
     var lift = (run ? 0.20 : 0.065), a = step(this.ph, du, St, lift), b = step((this.ph + 0.5) % 1, du, St, lift), w = this.w, cr = this.crouch || 0;
     // 엉덩이 높이: 닿아 있는 다리가 늘 닿을 수 있게
     var R0 = this.a + this.b - 0.012, need = function (q) { return Math.sqrt(Math.max(0.05, R0 * R0 - q[0] * q[0])) + q[1]; }, hy = this.hip - this.ank, hw = Math.min(hy, need(a) + (this.ph > du ? 1 : 0), need(b) + ((this.ph + 0.5) % 1 > du ? 1 : 0)) - (run ? 0.03 : 0.008); this.hw = this.hw === undefined ? hw : this.hw + (hw - this.hw) * Math.min(1, dt * 14); var H = hy + (Math.min(this.hw, hw + 0.004) - hy) * w - cr * 0.44;
-    var za = a[0] * w, zb = b[0] * w; if (cr > 0) { za += cr * 0.20; zb -= cr * 0.24; }
+    var za = a[0] * w, zb = b[0] * w; if (cr > 0) { za += cr * 0.20; zb -= cr * 0.24; } if (this.sit) { H = (this.a + this.b) * 0.56; za = zb = this.a * 0.96; }   // 걸터앉기(v0.10.200)
     leg(this, J, 'L', za, a[1] * w - H, a[2] * w); leg(this, J, 'R', zb, b[1] * w - H + cr * 0.05, b[2] * w + cr * 0.75);
     var P = ARM[this.act] || ARM.idle, k = Math.min(1, dt * 9), q = this.pose, sw = (this.act === 'carry' ? 0.05 : 0.34 + sp * 0.10) * w * Math.cos(this.ph * 6.2832), i, tr = [P.L[0] + (HOLD[this.act] ? 0 : sw), P.L[1], P.L[2], P.L[3] - (run ? 1.1 : 0.12) * w - Math.max(0, -sw) * 0.35, P.R[0] - (this.act === 'stop' || this.act === 'radio' ? 0 : sw), P.R[1], P.R[2], P.R[3] - (this.act === 'stop' || this.act === 'radio' ? 0 : (run ? 1.1 : 0.12) * w + Math.max(0, sw) * 0.35), P.t + (run ? 0.12 : 0.03) * w + cr * 0.72];
     if (this.act === 'go') { var g = t * 1.5 % 1, s = g < 0.5 ? sm(g * 2) : 1 - sm(g * 2 - 1); tr[4] = -1.30 + s * 0.25; tr[5] = -0.75 + s * 0.35; tr[6] = -0.35; tr[7] = -0.25 - s * 1.55; tr[0] = 0.02; }
@@ -74,8 +75,8 @@ TG.RealPeople = function (L) {
   var gh = new T3.InstancedMesh(CG, new T3.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.62, depthWrite: false, toneMapped: false }), 24); gh.frustumCulled = false; gh.count = 0; S.add(gh);
   var E = new T3.Euler(), Q = new T3.Quaternion(), P1 = new T3.Vector3(), O1 = new T3.Vector3(1, 1, 1);
   this.drawCones = function (stacks, ghosts, t) {   // cones [{x,y,z,h,tilt}] · stacks [{m: 사람 행렬, n: 개수}] · ghosts [{x,z,hot}]
-    var n = 0; self.cones.forEach(function (c) { E.set(c.tx || 0, c.h || 0, c.tz || 0); Q.setFromEuler(E); M.compose(P1.set(c.x, c.y || 0, c.z), Q, O1); cm.setMatrixAt(n++, M); });
+    var n = 0, ck = self.coneK || 1; O1.set(ck, ck, ck); self.cones.forEach(function (c) { E.set(c.tx || 0, c.h || 0, c.tz || 0); Q.setFromEuler(E); M.compose(P1.set(c.x, c.y || 0, c.z), Q, O1); cm.setMatrixAt(n++, M); });
     (stacks || []).forEach(function (s) { for (var i = 0; i < s.n && n < 64; i++) { E.set(s.tx || 0, s.h, 0, 'YXZ'); Q.setFromEuler(E); P1.set(0, i * 0.062, 0).applyQuaternion(Q); P1.x += s.x; P1.y += s.y; P1.z += s.z; M.compose(P1, Q, O1); cm.setMatrixAt(n++, M); } }); E.order = 'XYZ';
-    cm.count = n; cm.instanceMatrix.needsUpdate = true; var g = 0; (ghosts || []).forEach(function (c) { var k = c.hot ? 1.0 + Math.sin(t * 6) * 0.05 : 0.94; M.makeScale(k, k, k); M.setPosition(c.x, 0.01, c.z); gh.setMatrixAt(g++, M); }); gh.count = g; gh.instanceMatrix.needsUpdate = true;
+    cm.count = n; cm.instanceMatrix.needsUpdate = true; var g = 0; (ghosts || []).forEach(function (c) { var k = c.hot ? 1.0 + Math.sin(t * 6) * 0.05 : 0.94; k *= self.coneK || 1; M.makeScale(k, k, k); M.setPosition(c.x, 0.01, c.z); gh.setMatrixAt(g++, M); }); gh.count = g; gh.instanceMatrix.needsUpdate = true;
   };
 };
