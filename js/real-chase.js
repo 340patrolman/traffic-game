@@ -65,7 +65,8 @@ TG.ChaseDuty = function (L, ui) {
     folk.forEach(function (p) { p.show(false); }); [me, pal, o3, d1, d2].forEach(function (p) { p.show(false); }); gone(car2); gone(car3); gone(sus); claim = LX.map(function () { return null; }); ln = 0; look = 0; put(car1, WA, 190 - 118, 13.5); car1.bar_on = true; siren = true; camK = 0; CP.set(-128, 3, MY); ui.mode('chase'); ui.hearts(hearts); ui.gap(null); ui.toast(demo ? '먼저 시범을 보세요. 운전은 자동이에요' : '이제 직접 해 보세요. 운전은 자동이에요');
   }
   function busy(i) {   // 이 차로로 달려오는 차가 있나(멈출 수 있는 거리면 비켜 준다)
-    var N = i < 3, x = LX[i], hit = null; flow.cars.forEach(function (c) { if (c.w.ramp || X.abs(c.x - x) > 1.7 || (N ? c.fz < 0.5 : c.fz > -0.5)) return; var d = N ? (MY - 1.6) - (c.z + c.len / 2) : (c.z - c.len / 2) - (MY + 1.6); if (d < -(c.len + 3.6)) return; if (d < 0 || d < c.v * c.v / 4.4 + c.v * 1.4 + 3) if (!hit || c.v > hit.v) hit = c; }); return hit;
+    var N = i < 3, x = LX[i], hit = null; flow.cars.forEach(function (c) { if (c.w.ramp || X.abs(c.x - x) > 1.7 || (N ? c.fz < 0.5 : c.fz > -0.5)) return; var d = N ? (MY - 1.6) - (c.z + c.len / 2) : (c.z - c.len / 2) - (MY + 1.6); if (d < -(c.len + 3.6) || (d >= 0 && c.v < 0.25)) return;   // 내 길 앞에 서서 비켜 준 차는 보낸다(서로 기다리다 멈추지 않게)
+      if (d < 0 || d < c.v * c.v / 4.4 + c.v * 1.4 + 3) if (!hit || c.v > hit.v) hit = c; }); return hit;
   }
   function cross(dt) {
     drop(function (c) { return c.w.arm === 'W' && c.s < 40; }); var q = car1, half = q.len / 2, stop = 190 - 28.9 - half, i; if (flow.clock % flow.cycle > 77) flow.clock -= dt * 1.0001;   // 옆 방향 초록이 이어진다
@@ -74,7 +75,7 @@ TG.ChaseDuty = function (L, ui) {
     if (ph === 2) { run(q, until(q, stop, 13.5, 1.7), dt); ui.hint('정지선에서 완전히 멈춰요'); if (q.v === 0 && phT > 0.8) { go(3); ui.toast('차로마다 하나씩 보고 지나가요'); } return; }
     // 차로마다: 멈춰 보고(0.8초) → 비었으면 그 차로만 지난다
     if (look > 0) { look -= dt; if (look <= 0 && busy(ln)) look = 0.12; if (look <= 0) { claim[ln] = { x: LX[ln], z: MY + (ln < 3 ? -2.9 : 2.9), r: 1.25, v: 0 }; ln++; } }
-    var to = ln < LX.length ? 190 + LX[ln] - 1.95 - half : 190 + 60; if (ln === 0) to = stop; run(q, until(q, to, 4.4, 1.5), dt, 1.3); for (i = 0; i < LX.length; i++) if (claim[i] && q.x - half > LX[i] + 1.9) claim[i] = null;
+    var to = ln < LX.length ? 190 + LX[ln] - 2.4 - half : 190 + 60; if (ln === 0) to = stop; run(q, until(q, to, 4.4, 1.5), dt, 1.3); for (i = 0; i < LX.length; i++) if (claim[i] && q.x - half > LX[i] + 1.9) claim[i] = null;
     if (ln < LX.length) {
       var b = busy(ln), near = to - q.s < 1.6; target = { x: LX[ln], y: 1.2, z: MY }; if (look > 0) { ui.hint((ln + 1) + '번째 차로를 보고 있어요'); button(''); } else if (near) { ui.hint(b ? (b.v > 1 ? '차가 와요. 지나가면 눌러요' : '차가 앞에 있어요. 조금 기다려요') : (ln + 1) + '번째 차로가 비었어요'); button((ln + 1) + '번째 차로 확인', lane, 0.35); if (demo && b) btnT = 0; } else { button(''); ui.hint('확인한 차로만 천천히 지나가요'); }
     } else { target = null; button(''); ui.hint('다 확인했어요. 이제 따라가요'); if (q.x > 24) { st = 'wait'; ui.fade(sceneB); } }
