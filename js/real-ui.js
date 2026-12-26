@@ -18,7 +18,7 @@ TG.RealUI = (function () {
   var toastT = 0, ui = {
     seed: +(/[?&]seed=(\d+)/.exec(location.search) || [])[1] || 7,
     say: function (s) { $('hint').textContent = s; }, hint: function (s) { if (Q.hint !== s) { Q.hint = s; $('hint').textContent = s; $('hint').style.opacity = s ? 1 : 0; } },
-    action: function (s) { if (Q.act !== s) { Q.act = s; var b = $('act'); b.textContent = s; b.classList.toggle('on', !!s); } },
+    action: function (s) { if (Q.act !== s) { Q.act = s; var b = $('act'); if (s) b.textContent = s; b.classList.toggle('on', !!s); } },
     mode: function (m) { mode = m; document.body.dataset.mode = m; if (m === 'walk') { ui.hearts(D.state().hearts); ui.cones(D.state().placed); } if (m !== 'none') $('title').classList.remove('on'); if (m !== 'signal') $('room').style.display = 'none'; else { $('room').style.display = ''; ui.hand(!D.flow.hold); } },
     toast: function (s) { var e = $('toast'); e.textContent = s; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { e.classList.remove('on'); }, 3000); },
     cones: function (n) { $('cnt').textContent = n + ' / ' + (D && D.total || 17); }, hearts: function (n) { $('safe').textContent = n >= 3 ? '안전' : n === 2 ? '주의 1번' : '주의 2번'; $('safe').className = 'chip ' + (n >= 3 ? 'ok' : 'warn'); },
@@ -54,7 +54,7 @@ TG.RealUI = (function () {
   }
 
   // ───── 가리키는 화살표 ─────
-  var V = null; function arrow() { var a = $('arr'), g = D.target; if (!g || D.top) { a.style.display = 'none'; return; } V = V || new THREE.Vector3(); V.set(g.x, g.y + 0.5, g.z); var C = L.camera, m = D.state().me, d = Math.hypot(g.x - m.x, g.z - m.z); V.project(C); var W = innerWidth, H = innerHeight, x = V.x, y = V.y, beh = V.z > 1; if (beh) { x = -x; y = -1; } var off = beh || Math.abs(x) > 0.9 || Math.abs(y) > 0.72; if (off) { var k = Math.max(Math.abs(x) / 0.86, Math.abs(y) / 0.62, 0.001); x /= k; y /= k; } a.style.display = ''; a.style.left = (x * 0.5 + 0.5) * W + 'px'; a.style.top = (0.5 - y * 0.5) * H + 'px'; a.firstChild.style.transform = off ? 'rotate(' + (Math.atan2(x, y) * 180 / Math.PI + 180) + 'deg)' : ''; a.lastChild.textContent = d < 3 ? '' : Math.round(d) + 'm'; }
+  var V = null; function arrow() { var a = $('arr'), g = D.target; if (!g || D.top) { a.style.display = 'none'; return; } V = V || new THREE.Vector3(); V.set(g.x, g.y + 0.5, g.z); var C = L.camera, m = D.state().me, d = Math.hypot(g.x - m.x, g.z - m.z); V.project(C); var W = innerWidth, H = innerHeight, x = V.x, y = V.y, beh = V.z > 1; if (beh) { x = -x; y = -1; } var off = beh || Math.abs(x) > 0.9 || Math.abs(y) > 0.72; if (off) { var k = Math.max(Math.abs(x) / 0.86, Math.abs(y) / 0.62, 0.001); x /= k; y /= k; } a.style.display = ''; a.style.left = (x * 0.5 + 0.5) * W + 'px'; a.style.top = (0.5 - y * 0.5) * H + 'px'; a.firstChild.style.transform = off ? 'rotate(' + (Math.atan2(x, y) * 180 / Math.PI + 180) + 'deg)' : ''; a.lastChild.textContent = d < 3 || mode === 'chase' ? '' : Math.round(d) + 'm'; }
 
   // ───── 크기 · 빠르기 ─────
   var PR = 1, PRmax = 1, ft = 0, fn = 0, slow = 0, fast = 0; function size() { var w = innerWidth, h = innerHeight; if (!w || !h) return; L.renderer.setPixelRatio(PR); L.renderer.setSize(w, h, false); L.camera.aspect = w / h; L.camera.updateProjectionMatrix(); }
