@@ -67,7 +67,7 @@ TG.RealUI = (function () {
     try { L = TG.RealLook.open(cv, { q: q }); } catch (e) { $('msg').textContent = '이 기기에서는 3D 화면을 열 수 없어요.'; return; }
     cv.addEventListener('webglcontextlost', function (e) { e.preventDefault(); cancelAnimationFrame(raf); $('load').classList.remove('off'); $('msg').textContent = '화면이 잠시 끊겼어요. 다시 열어 주세요.'; });
     PRmax = Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.25 : q === 'mid' ? 1.6 : 2); PR = PRmax; size(); window.addEventListener('resize', size);
-    setTimeout(function () { D = TG.RealUI.duty = SITE === 'highway' ? new TG.HighwayDuty(L, ui) : SITE ? new TG.SiteDuty(L, ui, SITE) : new TG.RealDuty(L, ui); J = D.open(); bar.style.width = '35%'; next(); }, 60);
+    setTimeout(function () { D = TG.RealUI.duty = SITE === 'highway' ? new TG.HighwayDuty(L, ui) : SITE ? new TG.SiteDuty(L, ui, SITE) : new TG.RealDuty(L, ui); ui.cones(0); J = D.open(); bar.style.width = '35%'; next(); }, 60);
     function next() { if (i < J.length) { setTimeout(function () { J[i++](); bar.style.width = 35 + i / J.length * 65 + '%'; next(); }, 30); return; } input(); L.render(0); D.step(1 / 60); L.render(0); Q.load = performance.now() - t0; $('load').classList.add('off'); last = performance.now(); raf = requestAnimationFrame(frame); TG.RealUI.info = function () { return { q: q, load: Math.round(Q.load), fps: Math.round(Q.fps || 0), pr: PR, calls: L.renderer.info.render.calls, tris: L.renderer.info.render.triangles, mem: L.renderer.info.memory }; }; }
   }
   return { boot: boot, ui: ui };
