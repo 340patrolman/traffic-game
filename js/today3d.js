@@ -32,7 +32,7 @@ TG.Today3D = function (cv, sc, q, W, H) {
   }
   var ZB = -1;
   /* 한 장면. S = today.js 의 상태, view = brief|play|card|end */
-  self.frame = function (S, dt, shake) {
+  self.frame = function (S, dt, shake) { self.people = PP;
     t += dt; var i, k, C = [], G = [], list = [];
     (S._cars || []).forEach(function (q) { list.push(car(q, dt)); }); if (S.dc && S.dc.state === 'go') list.push(car(S.dc, dt, true)); list = list.filter(function (o) { return o.x > -300 && o.x < 34; });
     // 순찰차 · 보기 자리
@@ -43,11 +43,13 @@ TG.Today3D = function (cv, sc, q, W, H) {
     band.visible = !!S.flareMode; band.position.set(X(135 * -K + REAR) - 35 , 0.025, Z0 + sc.N * LW / 2); band.material.opacity = 0.26 + 0.10 * Math.sin(t * 6);
     // 라바콘
     S.closed.forEach(function (j) { [-0.9, 0.9].forEach(function (d, n) { C.push({ x: X(340 + n * 6), y: 0, z: Z0 + (j + 0.5) * LW + d, h: d }); }); });
-    S.cones.forEach(function (o, n) { C.push({ x: X(o.y), y: 0, z: Z(o.x), h: n }); }); if (S.rings && S.r === 2 && S.phase === 'play') S.rings.forEach(function (r) { if (!r.on) G.push({ x: X(r.y), z: Z(r.x), hot: true }); });
+    // 한 번 누르면 한 묶음이 놓인다: 모두 합쳐 순찰차 2대의 보유량 × 시속 50km = 15개(js/cone-rule.js) — 현장 앞 것을 뺀 나머지를 셋으로 나눠 막은 차로를 비스듬히
+    var CT = TG.ConeRule.count(2, 50, S.closed.length || 1) - S.closed.length * 2, cA = Math.min.apply(null, S.closed), cB = Math.max.apply(null, S.closed) + 1;
+    S.cones.forEach(function (o, n) { var m = S.closed.length ? Math.floor(CT / 3) + (n < CT % 3 ? 1 : 0) : 1, z0 = Z0 + cB * LW - 0.55, z1 = Z0 + cA * LW + 0.75, i; for (i = 0; i < m; i++) { var u = m > 1 ? i / (m - 1) : 0.5; C.push(m > 1 ? { x: X(o.y) - 3.2 + 6.4 * u + (i % 2 ? 0.5 : -0.4), y: 0, z: z0 + (z1 - z0) * u + (i % 2 ? 0.16 : -0.12), h: n + i } : { x: X(o.y), y: 0, z: Z(o.x), h: n }); } }); if (S.rings && S.r === 2 && S.phase === 'play') S.rings.forEach(function (r) { if (!r.on) G.push({ x: X(r.y), z: Z(r.x), hot: true }); });
     // 사람: 나는 가드레일 밖이 기본, 고른 자리가 있으면 거기. 운전자는 처음부터 가드레일 밖
     var sp = S.people, on = !(S.spots && S.phase === 'play'); me.show(on); me.x = sp ? X(sp.y) : -4.2; me.z = sp ? spotZ(sp) : 18.9; me.h = sp && !sp.ok && sp.gz ? HP : -HP; me.set(sp ? (sp.ok ? 'slow' : 'idle') : 'radio'); drv.show(true); drv.x = 1.2; drv.z = 19.3; drv.h = -HP - 0.4; drv.set('worry');
     if (S.flare) flare.set(X(S.flare.y), Z(S.flare.x)); else flare.hide(); flare.update(t);
-    patrol.sync(t); wreck.sync(t, 0); PP.cones.length = 0; C.forEach(function (c) { PP.cones.push(c); }); PP.update(dt, t, cam); PP.drawCones(null, G, t);
+    patrol.sync(t); wreck.sync(t, 0); PP.cones.length = 0; C.forEach(function (c) { if (patrol.g.visible && Math.abs(c.x - patrol.x) < 3.1 && Math.abs(c.z - patrol.z) < 1.7) c.x = patrol.x - 3.4; if (!(S._cars || []).some(function (q) { return q._3 && Math.abs(q._3.x - c.x) < 2.6 && Math.abs(q._3.z - c.z) < 1.3; })) PP.cones.push(c); });   // 순찰차에 붙지 않게 · 지나가는 차가 있으면 지나간 다음에 PP.update(dt, t, cam); PP.drawCones(null, G, t);
     // 카메라: 무전을 들을 때는 낮게 다가가고, 판단할 때는 위에서 넓게
     var zc = Z0 + sc.N * LW / 2, br = S.phase === 'brief', px, py, pz, lx, ly, lz; if (br) { var u = Math.min(1, S.t / 9); var wz = Z0 + (sc.a + 0.5) * LW; px = 14 - u * 1.6; py = 5.6; pz = wz + 1.3; lx = -14; ly = 4.1; lz = wz + 0.7; } else { px = 19; py = 26; pz = zc + 2.2; lx = S.r === 3 ? -34 : S.r === 1 ? -17 : S.r === 2 ? -17.5 : -14.7; ly = 0; lz = zc + 1.8; }
     var kk = first ? 1 : 1 - Math.exp(-dt * 3.2); first = false; CP.x += (px - CP.x) * kk; CP.y += (py - CP.y) * kk; CP.z += (pz - CP.z) * kk; CL.x += (lx - CL.x) * kk; CL.y += (ly - CL.y) * kk; CL.z += (lz - CL.z) * kk; cam.position.copy(CP); if (shake > 0) { cam.position.x += (Math.random() - 0.5) * shake; cam.position.y += (Math.random() - 0.5) * shake; } cam.lookAt(CL);

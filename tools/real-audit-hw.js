@@ -1,7 +1,7 @@
 // 실제처럼 근무 「고속도로 사고」 — 움직임 점검(그리지 않고 자리만 센다). node tools/real-audit-hw.js [초] [씨앗] [CLOSE=라바콘 놓기 시작 초 · NIGHT=1 밤]
 //  뒤로 감 · 옆으로 미끄러짐 · 순간이동 · 급회전 · 겹침 · 라바콘 밟음 · 급가감속 · 오래 섬 · 막힌 차로로 달림
 var fs = require('fs'), path = require('path'), vm = require('vm'), SEC = +process.argv[2] || 300, SEED = +process.argv[3] || 7, CL = +(process.env.CLOSE || 60);
-var ctx = { TG: {}, Math: Math, console: console, Float32Array: Float32Array }; vm.createContext(ctx); ['real-flow', 'real-hw-flow'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8'), ctx); });
+var ctx = { TG: {}, window: null, Math: Math, console: console, Float32Array: Float32Array }; ctx.window = ctx; vm.createContext(ctx); ['cone-rule', 'real-flow', 'real-hw-flow'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8'), ctx); });
 var H = process.env.NIGHT ? ctx.TG.RealHW.night : ctx.TG.RealHW, F = new ctx.TG.RealFlow({ seed: SEED, def: H, max: +(process.env.MAX || 90) }), dt = 1 / 30, R = {}, P = {}, T0 = Date.now(), n = 0, nmax = 0, stuck = {}, W = H.solid(), CN = H.cones(), cones = [], M = H.meter(F), M2 = null;
 function rec(k, c, v) { var q = R[k] || (R[k] = {}); if (!q[c.id]) q[c.id] = { t: +F.time().toFixed(1), k: c.k, n: 0, x: Math.round(c.x), z: +c.z.toFixed(1), v: v }; q[c.id].n++; }
 function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
