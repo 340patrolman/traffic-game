@@ -9,7 +9,7 @@
 TG.RealFlow = function (o) {
   o = o || {};
   var SITE = o.site ? TG.RealSites[o.site] : null;   // 다른 자리(js/real-sites.js): 길·신호·차 대수·라바콘을 자리마다 바꿔 끼운다
-  var self = this, LW = 3.3, STOP = 28, RUN = 182, W = {}, cars = [], ids = 0, seed = o.seed || 7, t = 0;
+  var self = this, LW = 3.3, STOP = 28, STOPS = (SITE && SITE.stops) || {}, RUN = 182, W = {}, cars = [], ids = 0, seed = o.seed || 7, t = 0;
   function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var q = Math.imul(seed ^ seed >>> 15, 1 | seed); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lane(k) { return LW / 2 + LW * k; }
@@ -34,7 +34,7 @@ TG.RealFlow = function (o) {
     for (i = 0; i <= N; i++) { var i0 = Math.max(0, i - 4), i1 = Math.min(N, i + 4), h0 = Math.atan2(X[Math.min(N, i0 + 1)] - X[i0], Z[Math.min(N, i0 + 1)] - Z[i0]), h1 = Math.atan2(X[i1] - X[Math.max(0, i1 - 1)], Z[i1] - Z[Math.max(0, i1 - 1)]), dh = Math.abs(wrap(h1 - h0)), cu = dh / Math.max(1, (i1 - i0) * 0.5); w1.vm[i] = Math.min(w1.v0, cu > 1e-4 ? Math.sqrt(2.0 / cu) : 99); }
     for (i = N - 1; i >= 0; i--) w1.vm[i] = Math.min(w1.vm[i], Math.sqrt(w1.vm[i + 1] * w1.vm[i + 1] + 2 * 1.5 * 0.5));
     // 정지선까지 거리
-    w1.stop = null; for (i = 0; i <= N; i++) { var hit = arm === 'W' ? X[i] >= -STOP : arm === 'E' ? X[i] <= STOP : arm === 'N' ? Z[i] >= -STOP : arm === 'S' ? Z[i] <= STOP : false; if (hit && !w1.ramp) { w1.stop = i * 0.5; break; } }
+    w1.stop = null; for (i = 0; i <= N; i++) { var sp = STOPS[arm] || STOP, hit = arm === 'W' ? X[i] >= -sp : arm === 'E' ? X[i] <= sp : arm === 'N' ? Z[i] >= -sp : arm === 'S' ? Z[i] <= sp : false; if (hit && !w1.ramp) { w1.stop = i * 0.5; break; } }
     return w1;
   }
   function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
@@ -96,6 +96,7 @@ TG.RealFlow = function (o) {
     var hb = c.wb / 2, x1, z1; pt(c, c.s + hb, O); x1 = O.x; z1 = O.z; if (c.s + hb > c.w.len) { var ex = c.s + hb - c.w.len; x1 += O.fx * ex; z1 += O.fz * ex; } var ffx = O.fx, ffz = O.fz; pt(c, c.s - hb, O2); var x0 = O2.x, z0 = O2.z; if (c.s - hb < 0) { x0 += O2.fx * (c.s - hb); z0 += O2.fz * (c.s - hb); }
     c.x = (x0 + x1) / 2; c.z = (z0 + z1) / 2; var dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1; c.fx = dx / l; c.fz = dz / l; c.h = Math.atan2(c.fx, c.fz);
     pt(c, c.s + hb + 0.6, O); pt(c, c.s + hb - 0.6, O2); var hh = Math.atan2(O.x - O2.x, O.z - O2.z); c.steer = clamp(wrap(hh - c.h) * 1.15, -0.6, 0.6);
+    if (c.w.ramp && SITE && SITE.deck) { c.y = SITE.deck; c.hid = false; c.grade = 0; return; }   // 고가 위를 지나는 차
     c.y = c.w.ramp ? self.rampY(c.x) : 0; c.hid = c.w.ramp && Math.abs(c.x) < 80; c.grade = c.w.ramp && Math.abs(c.x) < 195 && Math.abs(c.x) > 75 ? 5.5 / 120 * (c.x > 0 ? 1 : -1) * c.fx : 0;
   }
   // 바꿔 탈 길로 옮긴다: 지금 있는 자리에서 L 미터에 걸쳐 부드럽게
