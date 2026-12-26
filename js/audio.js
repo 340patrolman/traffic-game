@@ -32,12 +32,12 @@ TG.audio = (function () {
   //      경찰관 0.88 → 0.96(너무 낮추면 웅웅거린다) · 문장마다 ±0.02 씩 **흔들어** 같은 톤이 반복되지 않게 한다.
   //   ③ **읽기 좋은 글로 바꿔서 넘긴다**: 「km/h」·「m」·「§」·「+30」 같은 표기는 엔진이 또박또박 읽어 기계처럼 들린다 →
   //      「시속 … 킬로미터」·「미터」·「제…조」로 풀고, 「·」·「—」는 **쉼표**로 바꿔 끊어 읽게 한다(쉼표가 억양을 만든다).
-  var VOICE = { officer: { pitch: 0.96, rate: 0.97, sex: 'm' }, kid: { pitch: 1.22, rate: 1.0, sex: 'f' },
-                pa: { pitch: 0.94, rate: 0.95, sex: 'm' }, narrator: { pitch: 1.02, rate: 0.96, sex: 'f' } };
+  var VOICE = { officer: { pitch: 0.98, rate: 0.96, sex: 'm' }, kid: { pitch: 1.12, rate: 0.96, sex: 'f' },
+                pa: { pitch: 0.97, rate: 0.95, sex: 'm' }, narrator: { pitch: 1.0, rate: 0.94, sex: 'f' } };   // 높이를 1에서 멀리 옮길수록 폰 목소리가 쇳소리가 난다 → 1 가까이(2026-12-26 「tts를 좀 더 부드럽게」)
   var koVoice = null, koFemale = null, koMale = null, lastSaid = '', speaking = null;
   // 이름으로 성별을 가른다(브라우저가 성별을 알려 주지 않는다). 한국어 음성 이름은 대개 이 안에 든다.
-  var F_NAMES = /heami|sunhi|선희|여성|female|yuna|유나|nari|ji-?min|지민|아라|ara|mi-?jin/i;
-  var M_NAMES = /injoon|인준|남성|male|minsu|민수|gook|국민|jinho|진호|bongjin/i;
+  var F_NAMES = /heami|sunhi|선희|여성|female|yuna|유나|nari|x-ism|x-kob|ji-?min|지민|아라|ara|mi-?jin/i;
+  var M_NAMES = /injoon|인준|남성|male|minsu|민수|gook|국민|jinho|진호|bongjin|x-koc|x-kod/i;
   function voiceScore(v) {
     // v0.10.23: 온라인(신경망) 목소리를 앞세운다 — 옛 로컬 합성음(SAPI)이 「기계음」의 정체다.
     if (v && v.localService === false) return 20 + voiceScore0(v);
@@ -48,6 +48,7 @@ TG.audio = (function () {
     var s = 1;
     if (/google/i.test(n)) s += 3;                       // Google 한국의 — 가장 사람 같다
     if (/neural|natural|premium|enhanced|online/i.test(n)) s += 3;
+    if (/network/i.test(n + ' ' + (v.voiceURI || ''))) s += 2;   // 안드로이드 구글 음성의 고운 쪽
     if (/sunhi|injoon/i.test(n)) s += 2;                 // Microsoft 신경망 한국어
     if (/heami/i.test(n)) s += 0.5;                      // 옛 포먼트 — 있으면 쓰지만 뒤로
     if (/compact|espeak|festival/i.test(n)) s -= 2;
@@ -115,9 +116,28 @@ TG.audio = (function () {
     if (t && !/[.!?…]$/.test(t)) t += '.';        // 끝에 마침표가 있으면 문장을 닫아 억양이 내려간다
     return t;
   }
+  // ── 부드러운 목소리(js/voice-pack.js + data/voice/*.mp3): 미리 구워 둔 이야기 목소리. 없거나 못 받으면 기기 목소리로 읽는다 ──
+  var pk = { on: true, id: null, buf: null, src: null, end: 0, g: null };
+  function voiceUse(b) { if (b !== undefined) { pk.on = !!b; if (!b) hush(); } return pk.on; }
+  function voiceLoad(id) {   // 이야기 하나 몫을 받아 둔다 → 끝나면(못 받아도) 이어진다
+    if (!pk.on || !TG.VoicePack || !TG.VoicePack[id] || !ensure() || typeof fetch !== 'function') return Promise.resolve(false); if (pk.id === id && pk.buf) return Promise.resolve(true); pk.id = id; pk.buf = null;
+    return fetch('data/voice/' + id + '.mp3?v=' + TG.VERSION).then(function (r) { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(function (a) { return new Promise(function (ok, no) { ctx.decodeAudioData(a, ok, no); }); }).then(function (b) { if (pk.id === id) pk.buf = b; return true; }).catch(function () { return false; });
+  }
+  // 이 말을 읽는 데 걸리는 시간(초) · 지금 읽는 말이 끝날 때까지 남은 시간 → 이야기 화면이 말이 잘리지 않게 장면 길이를 맞춘다
+  function packOf(text, o) { var M = pk.on && pk.buf && TG.VoicePack[pk.id]; return M ? M[((o && o.who) || '') + '|' + text] || M[((o && o.kind) || 'narrator') + '|' + text] : null; }
+  function voiceLen(text, o) { if (!ready || muted || !text) return 0; var q = packOf(text, o); return q ? q[1] : koVoice ? 0.4 + String(text).length * 0.135 : 0; }
+  function voiceLeft() { return ready ? Math.max(0, pk.end - ctx.currentTime) : 0; }
+  function hush() { if (pk.src) { var s = pk.src, g = pk.sg; pk.src = null; try { g.gain.setTargetAtTime(0, ctx.currentTime, 0.02); s.stop(ctx.currentTime + 0.12); } catch (e) { } } pk.end = 0; speaking = null; try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e2) { } }
+  function packSay(text, o) {
+    var q = packOf(text, o); if (!q || !ready) return false; var now = ctx.currentTime, at = now + 0.02;
+    if (o.queue && pk.end > now) at = pk.end + 0.12; else { hush(); }
+    if (!pk.g) { pk.g = ctx.createGain(); pk.g.connect(ctx.destination); } pk.g.gain.setTargetAtTime(muted ? 0 : Math.min(1.5, 0.95 * volume / 0.32), now, 0.02); var s = ctx.createBufferSource(), g = ctx.createGain(), k = o.kind || 'narrator'; s.buffer = pk.buf; s.connect(g); g.connect(pk.g); s.start(at, Math.max(0, q[0] - 0.03), q[1] + 0.09); pk.src = s; pk.sg = g; pk.end = at + q[1]; speaking = k;
+    s.onended = function () { if (pk.src === s) { pk.src = null; speaking = null; } }; return true;
+  }
   function say(text, opts) {
     opts = opts || {};
     try {
+      if (text && packSay(text, opts)) return true;
       if (!window.speechSynthesis || !text) return false;
       var kind = VOICE[opts.kind] || VOICE.officer;
       if (!koVoice) pickVoices();
@@ -126,10 +146,10 @@ TG.audio = (function () {
       if (!body) return false;
       if (!opts.queue) window.speechSynthesis.cancel();
       else if (body === lastSaid && window.speechSynthesis.speaking) return false;   // 같은 말이 겹쳐 쌓이지 않게
-      // 긴 문장은 쉼표에서 끊어 **여러 발화**로 보낸다 — 한 번에 던지면 엔진이 한 호흡으로 밀어 기계처럼 들린다.
-      var parts = body.match(/[^,.!?…]+[,.!?…]*\s*/g) || [body];   // 뒤보기 정규식은 쓰지 않는다(옛 사파리는 그 한 줄로 파일 전체가 깨진다)
-      if (parts.length > 3) parts = [parts.slice(0, 2).join(' '), parts.slice(2).join(' ')];
-      var jitter = ((TG.mode && TG.mode.nativeRandom ? TG.mode.nativeRandom() : Math.random()) - 0.5) * 0.04;        // 문장마다 살짝 다른 톤 — 같은 소리의 반복이 기계음의 정체다
+      // 문장(마침표·느낌표·물음표)마다 한 번씩 보낸다. 전에는 쉼표마다 끊어 보내서 말이 토막토막 끊기고 토막마다 끝 억양이 붙었다(2026-12-26).
+      var parts = body.match(/[^.!?…]+[.!?…]*\s*/g) || [body];   // 뒤보기 정규식은 쓰지 않는다(옛 사파리는 그 한 줄로 파일 전체가 깨진다)
+      for (var m = parts.length - 1; m > 0; m--) if (parts[m].trim().length < 7 || parts[m - 1].trim().length < 7) { parts[m - 1] += parts[m]; parts.splice(m, 1); }   // 「빨간불.」 처럼 짧은 말은 다음 말과 이어서
+      var jitter = 0;
       var first = true;
       for (var i = 0; i < parts.length; i++) {
         if (!parts[i]) continue;
@@ -137,15 +157,15 @@ TG.audio = (function () {
         u.lang = 'ko-KR';
         // 🗣 토막마다 살짝 내려간다 — 사람은 문장 끝으로 갈수록 음이 낮아진다(단조로움이 기계음의 정체다)
         var fall = parts.length > 1 ? (i / (parts.length - 1)) : 0;
-        u.rate = (opts.rate || kind.rate) + jitter * 0.5 - fall * 0.02;
-        u.pitch = (opts.pitch || kind.pitch) + jitter - fall * 0.05;
+        u.rate = (opts.rate || kind.rate) + jitter * 0.5 - fall * 0.01;
+        u.pitch = (opts.pitch || kind.pitch) + jitter - fall * 0.02;
         u.volume = muted ? 0 : (opts.volume || 1);
         if (v) u.voice = v;
         if (first) { u.onstart = function () { speaking = opts.kind || 'officer'; }; first = false; }
         if (i === parts.length - 1) { u.onend = function () { speaking = null; }; u.onerror = function () { speaking = null; }; }
         window.speechSynthesis.speak(u);
       }
-      lastSaid = body;
+      lastSaid = body; if (ready) pk.end = Math.max(opts.queue ? pk.end : 0, ctx.currentTime) + 0.4 + body.length * 0.135;
       return true;
     } catch (e) { return false; }   /* 음성 미지원 브라우저 */
   }
@@ -212,11 +232,10 @@ TG.audio = (function () {
     turbo = { o: o, g: g, f: f, ng: ng };
   }
   function buildSkid() {
-    var src = ctx.createBufferSource(); src.buffer = noiseBuffer(1.5); src.loop = true;
-    var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1800; f.Q.value = 1.4;
-    var g = ctx.createGain(); g.gain.value = 0;
-    src.connect(f); f.connect(g); g.connect(master); src.start();
-    skid = { g: g, f: f };
+    // 소리는 js/skid.js 가 숫자로 빚는다. 첫 터치에 버벅이지 않게 조금 뒤에 만든다
+    var f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 5200; f.Q.value = 0.5;
+    var g = ctx.createGain(); g.gain.value = 0; f.connect(g); g.connect(master); skid = { g: g, f: f, src: null };
+    if (!TG.skidSound) return; setTimeout(skidBuf, 60); setTimeout(function () { try { var s = ctx.createBufferSource(); s.buffer = wrap(TG.skidSound(24000, 1.7, { loop: true, seed: 19 })); s.loop = true; s.connect(f); s.start(); skid.src = s; } catch (e) { } }, 420);
   }
   function buildSiren() {
     var o = ctx.createOscillator(); o.type = 'square';
@@ -288,14 +307,14 @@ TG.audio = (function () {
       ev.ag.gain.setTargetAtTime(avas, now, 0.15);
       ev.a1.frequency.setTargetAtTime(330 + kmh * 4, now, 0.2); ev.a2.frequency.setTargetAtTime(415 + kmh * 5, now, 0.2);
     }
-    skid.g.gain.setTargetAtTime(skidLevel > 0 ? 0.05 + skidLevel * 0.22 : 0, ctx.currentTime, 0.05);
+    skid.g.gain.setTargetAtTime(skidLevel > 0 ? 0.02 + Math.min(1, skidLevel) * 0.17 : 0, ctx.currentTime, 0.05);
     if (wind) { wind.g.gain.setTargetAtTime(speedNorm * speedNorm * 0.09, ctx.currentTime, 0.2); wind.f.frequency.setTargetAtTime(300 + speedNorm * 900, ctx.currentTime, 0.2); }
     if (road) {   // 🛞 노면 소음 — 속도에 비례(정지하면 0), 비포장은 더 크고 거칠다
       var rough = TG.clamp(roughN || 0, 0, 1), rl = kmh > 1 ? Math.min(1, kmh / 90) : 0;
       road.g.gain.setTargetAtTime(rl * (0.02 + rough * 0.06), ctx.currentTime, 0.12);
       road.f.frequency.setTargetAtTime(180 + rl * 260 + rough * 700, ctx.currentTime, 0.2);
     }
-    skid.f.frequency.setTargetAtTime(1400 + skidLevel * 900, ctx.currentTime, 0.1);
+    skid.f.frequency.setTargetAtTime(2600 + Math.min(1, skidLevel) * 3600, ctx.currentTime, 0.1); if (skid.src) skid.src.playbackRate.setTargetAtTime(0.84 + Math.min(1, speedNorm) * 0.16 + Math.min(1, skidLevel) * 0.08, ctx.currentTime, 0.12);
     if (turbo) {   // 🔥 터보 스풀 — 회전수·속도에 따라 휘파람이 올라간다(비스트 모드에서만 들린다)
       turbo.o.frequency.setTargetAtTime(420 + rpmSm * 2400 + kmh * 7, now, 0.08);
       turbo.g.gain.setTargetAtTime(beastOn ? 0.018 + throttle * 0.03 : 0, now, 0.15);
@@ -377,7 +396,7 @@ TG.audio = (function () {
   function whoosh() { if (!ready) return; noiseHit(ctx.currentTime, 0.22, 0.12, 1200, 0.6); }
   // 🚗💨 **한 번의 급제동 소리** — 「아찔했던 순간」을 보여 줄 때만 쓴다(영아 교실 🎮 해보기).
   // 평소 교실에서는 경적·급제동 소리를 아예 끈다(traffic.quiet) — 아이에게 겁을 주지 않기 위해서다.
-  function skidBurst() {
+  function skidSoft() {
     if (!ready) return;
     var t0 = ctx.currentTime, s = ctx.createBufferSource(); s.buffer = noiseBuffer(0.9);
     var f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1700; f.Q.value = 1.4;
@@ -386,6 +405,13 @@ TG.audio = (function () {
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.8);
     f.frequency.setValueAtTime(1700, t0); f.frequency.exponentialRampToValueAtTime(700, t0 + 0.7);
     s.connect(f); f.connect(g); g.connect(master); s.start(t0); s.stop(t0 + 0.85);
+  }
+  // 🛞 진짜 같은 끼익(js/skid.js). sec = 차가 설 때까지 걸리는 시간 — 소리의 끝(높이가 내려가며 멈춤)이 차가 서는 때와 맞는다
+  var skidB = null; function wrap(a) { var b = ctx.createBuffer(1, a.length, 24000); b.getChannelData(0).set(a); return b; }
+  function skidBuf() { if (!skidB && TG.skidSound && ctx) try { skidB = wrap(TG.skidSound(24000, 2.4)); } catch (e) { } return skidB; }
+  function skidBurst(sec, vol) {
+    if (!ready) return; var b = skidBuf(); if (!b) return skidSoft(); sec = TG.clamp(+sec || 1.25, 0.5, 6); var L = Math.min(2.4, sec), t0 = ctx.currentTime + (sec - L), s = ctx.createBufferSource(), g = ctx.createGain(), v = 0.80 * (vol || 1);
+    s.buffer = b; s.playbackRate.value = 1; g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(v, t0 + 0.05); s.connect(g); g.connect(master); s.start(t0, 2.4 - L); s.stop(t0 + L + 0.6);
   }
 
   function horn(long) { if (!ready) return; var t0 = ctx.currentTime, d = long ? 0.5 : 0.18; tone(440, t0, 0.02, d, 'sawtooth', 0.09); tone(554, t0, 0.02, d, 'square', 0.06); }
@@ -767,11 +793,11 @@ TG.audio = (function () {
     th.bus.gain.setValueAtTime(th.bus.gain.value, now); th.bus.gain.linearRampToValueAtTime(0, now + f + 0.001);
     setTimeout(function () { th.nodes.forEach(function (n) { try { n.stop(); } catch (e) { } }); try { th.bus.disconnect(); } catch (e) { } }, (f + 0.05) * 1000);
   }
-  function setMuted(m) { muted = m; if (master) master.gain.setTargetAtTime(m ? 0 : volume, ctx.currentTime, 0.05); }
+  function setMuted(m) { muted = m; if (pk.g) pk.g.gain.setTargetAtTime(m ? 0 : 0.95, ctx.currentTime, 0.05); if (master) master.gain.setTargetAtTime(m ? 0 : volume, ctx.currentTime, 0.05); }
 
   function roadDebug() { return road ? { g: +road.g.gain.value.toFixed(4), f: Math.round(road.f.frequency.value) } : null; }   // 🛞 검사·점검용(읽기만)
-  return { sayDebug: sayText, roadDebug: roadDebug, resume: resume, update: update, setSiren: setSiren, sirenTone: sirenTone, beast: beast, blowOff: blowOff, passBy: passBy, setPowertrain: setPowertrain, setVolume: setVolume, thump: thump, ui: ui, squelch: squelch, bell: bell, say: say, good: good,
-           sayText: sayText, voices: voices, setVoice: setVoice, voiceName: voiceName, footstep: footstep, tick: tick, crossSignal: crossSignal, jingle: jingle, pop: pop, whoosh: whoosh, totIce: totIce, totGo: totGo, totDing: totDing, totBoing: totBoing, totClap: totClap, totFanfare: totFanfare, totCar: totCar, totBelt: totBelt, horn: horn, skidBurst: skidBurst, shutter: shutter, rain: rain, get speaking() { return speaking; }, bad: bad, alert: alert, pa: pa, introTheme: introTheme, stopIntro: stopIntro, titleTheme: titleTheme, stopTitleTheme: stopTitleTheme, chaseTheme: chaseTheme, chaseTension: chaseTension, stopChaseTheme: stopChaseTheme,
+  return { voiceLoad: voiceLoad, voiceUse: voiceUse, voiceLen: voiceLen, voiceLeft: voiceLeft, hush: hush, sayDebug: sayText, roadDebug: roadDebug, resume: resume, update: update, setSiren: setSiren, sirenTone: sirenTone, beast: beast, blowOff: blowOff, passBy: passBy, setPowertrain: setPowertrain, setVolume: setVolume, thump: thump, ui: ui, squelch: squelch, bell: bell, say: say, good: good,
+           sayText: sayText, voices: voices, setVoice: setVoice, voiceName: voiceName, footstep: footstep, tick: tick, crossSignal: crossSignal, jingle: jingle, pop: pop, whoosh: whoosh, totIce: totIce, totGo: totGo, totDing: totDing, totBoing: totBoing, totClap: totClap, totFanfare: totFanfare, totCar: totCar, totBelt: totBelt, horn: horn, skidBurst: skidBurst, skidSoft: skidSoft, shutter: shutter, rain: rain, get speaking() { return speaking; }, bad: bad, alert: alert, pa: pa, introTheme: introTheme, stopIntro: stopIntro, titleTheme: titleTheme, stopTitleTheme: stopTitleTheme, chaseTheme: chaseTheme, chaseTension: chaseTension, stopChaseTheme: stopChaseTheme,
            dutyScore: dutyScore, dutyTension: dutyTension, stopDutyScore: stopDutyScore, dutyDebug: dutyDebug, get running() { return ready && ctx.state === 'running'; },
            setMuted: setMuted, get muted() { return muted; }, get ready() { return ready; } };
 })();

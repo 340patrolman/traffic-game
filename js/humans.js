@@ -60,21 +60,39 @@ TG.Humans = (function () {
     return (mats['l' + k] = new THREE.MeshLambertMaterial({ map: t }));
   }
 
+  // 반바지 속에 든 다리 살은 그리지 않는다 — 걸을 때 바지 사이로 살이 삐져나왔다(2026-12-26)
+  function tuck(D, P, IX) {
+    var pt = {}, i, y0 = 9, out = []; D.parts.forEach(function (p) { pt[p[0]] = p; }); if (!pt.legs || !pt.pants) return IX; for (i = pt.pants[1]; i < pt.pants[1] + pt.pants[2]; i++) y0 = Math.min(y0, P[i * 3 + 1]); y0 += 0.03; var a = pt.legs[1], b = a + pt.legs[2];
+    for (i = 0; i < IX.length; i += 3) if (!(IX[i] >= a && IX[i] < b && P[IX[i] * 3 + 1] > y0 && P[IX[i + 1] * 3 + 1] > y0 && P[IX[i + 2] * 3 + 1] > y0)) out.push(IX[i], IX[i + 1], IX[i + 2]);
+    return new Uint16Array(out);
+  }
+  // 두 다리가 맞닿은 자리에서 바지·살이 서로 이어져 있어, 걸을 때 무릎 사이에 막대처럼 늘어났다(2026-12-26). 그 조각만 왼다리 몫·오른다리 몫으로 하나씩 나눠 준다
+  // 나누고 나면 다리 안쪽에 틈이 남는데, 사람 재질을 앞뒤 모두 그려(DoubleSide) 비치지 않게 한다
+  function unweb(D, P, IX, C, I, W, N) {
+    var B = D.bones.map(function (b) { return b[0]; }), si = B.map(function (n) { return /^Left(UpLeg|Leg|Foot)/.test(n) ? 1 : /^Right(UpLeg|Leg|Foot)/.test(n) ? 2 : 0; }), op = B.map(function (n) { return B.indexOf(/^Left/.test(n) ? n.replace('Left', 'Right') : n.replace('Right', 'Left')); }), yc = D.bones[B.indexOf('LeftUpLeg')][2][1] * 0.72, n = D.n, from = [], sd = [], id = {}, out = [], hit = 0, i, k, j;
+    function side(v) { var l = 0, r = 0; for (var q = 0; q < 3; q++) { var s = si[I[v * 4 + q]]; if (s === 1) l += W[v * 4 + q]; else if (s === 2) r += W[v * 4 + q]; } return l > 0.12 && r > 0.12 ? 3 : l > 0.12 ? 1 : r > 0.12 ? 2 : 0; }
+    function clone(v, s) { var key = v * 4 + s; if (id[key] === undefined) { id[key] = n + from.length; from.push(v); sd.push(s); } return id[key]; }
+    for (i = 0; i < IX.length; i += 3) { var m = 0, low = true; for (k = 0; k < 3; k++) { m |= side(IX[i + k]); if (P[IX[i + k] * 3 + 1] > yc) low = false; } if (m === 3 && low) { hit++; for (j = 1; j < 3; j++) for (k = 0; k < 3; k++) { var v = IX[i + k]; out.push(side(v) === j ? v : clone(v, j)); } } else out.push(IX[i], IX[i + 1], IX[i + 2]); }
+    if (!hit) return null; var T = n + from.length, R = { P: new Float32Array(T * 3), N: new Float32Array(T * 3), C: new Uint8Array(T * 3), I: new Uint16Array(T * 4), W: new Float32Array(T * 4), IX: new Uint16Array(out), from: from }; R.P.set(P); R.N.set(N); R.C.set(C); R.I.set(I); R.W.set(W);
+    from.forEach(function (v, a) { var t = n + a; for (var q = 0; q < 3; q++) { R.P[t * 3 + q] = P[v * 3 + q]; R.N[t * 3 + q] = N[v * 3 + q]; R.C[t * 3 + q] = C[v * 3 + q]; } for (q = 0; q < 4; q++) { var b = I[v * 4 + q]; R.I[t * 4 + q] = si[b] && si[b] !== sd[a] ? op[b] : b; R.W[t * 4 + q] = W[v * 4 + q]; } });
+    return R;
+  }
   // ── 자료 풀기(종류마다 한 번) ──
   function data(name) {
     if (S.geo[name]) return S.geo[name];
     var D = TG.PEOPLE_DATA[name]; if (!D) return null;
     var g = new THREE.BufferGeometry(), a = b64(D.si, Uint8Array), w = b64(D.sw, Uint8Array), n = D.n, I = new Uint16Array(n * 4), W = new Float32Array(n * 4), i, k;
     for (i = 0; i < n; i++) for (k = 0; k < 3; k++) { I[i * 4 + k] = a[i * 3 + k]; W[i * 4 + k] = w[i * 3 + k] / 255; }
-    g.setAttribute('position', new THREE.BufferAttribute(floats(b64(D.pos, Int16Array), D.q), 3)); g.setIndex(new THREE.BufferAttribute(b64(D.idx, Uint16Array), 1)); g.computeVertexNormals();
-    g.setAttribute('color', new THREE.BufferAttribute(lin(b64(D.col, Uint8Array)), 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
+    var PS = floats(b64(D.pos, Int16Array), D.q), IX = tuck(D, PS, b64(D.idx, Uint16Array)), CO = b64(D.col, Uint8Array); g.setAttribute('position', new THREE.BufferAttribute(PS, 3)); g.setIndex(new THREE.BufferAttribute(IX, 1)); g.computeVertexNormals();
+    var X = unweb(D, PS, IX, CO, I, W, g.attributes.normal.array); if (X) { g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(X.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(X.N, 3)); g.setIndex(new THREE.BufferAttribute(X.IX, 1)); I = X.I; W = X.W; CO = X.C; }
+    g.setAttribute('color', new THREE.BufferAttribute(lin(CO), 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
     var gr = {}, rest = {}; D.bones.forEach(function (b) { rest[b[0]] = new THREE.Vector3(b[2][0], b[2][1], b[2][2]); });
     Object.keys(D.groups).forEach(function (q) {
       var e = D.groups[q], h = new THREE.BufferGeometry(); h.setAttribute('position', new THREE.BufferAttribute(floats(b64(e.pos, Int16Array), D.q), 3)); h.setIndex(new THREE.BufferAttribute(b64(e.idx, Uint16Array), 1)); h.computeVertexNormals();
       h.setAttribute('color', new THREE.BufferAttribute(lin(b64(e.col, Uint8Array)), 3)); if (e.uv) h.setAttribute('uv', new THREE.BufferAttribute(floats(b64(e.uv, Uint16Array), 1 / 65535), 2));
       gr[q] = { geo: h, bone: e.bone, at: new THREE.Vector3(e.c[0], e.c[1], e.c[2]).sub(rest[e.bone]), c: e.c };
     });
-    return (S.geo[name] = { D: D, geo: g, groups: gr, rest: rest, raw: b64(D.col, Uint8Array) });
+    return (S.geo[name] = { D: D, geo: g, groups: gr, rest: rest, raw: CO, copy: X ? X.from : null });
   }
   // 옷·머리·살 색 바꾸기: 부품 이름으로 갈래를 정하고 원래 색과의 비율로 물들인다(그늘은 남는다)
   var CLASS = { shirt: 'shirt', collar: 'shirt', pants: 'pants', hair: 'hair', head: 'skin', neck: 'skin', hands: 'skin', arms: 'skin', legs: 'skin', shoes: 'shoe', skirt: 'pants' };
@@ -85,6 +103,7 @@ TG.Humans = (function () {
       var b = D.cols[p[0]], r = [((to >> 16) & 255) / Math.max(8, (b >> 16) & 255), ((to >> 8) & 255) / Math.max(8, (b >> 8) & 255), (to & 255) / Math.max(8, b & 255)];
       for (i = p[1]; i < p[1] + p[2]; i++) for (k = 0; k < 3; k++) c[i * 3 + k] = Math.min(255, G.raw[i * 3 + k] * r[k]);
     });
+    if (G.copy) for (i = 0; i < G.copy.length; i++) for (k = 0; k < 3; k++) c[(D.n + i) * 3 + k] = c[G.copy[i] * 3 + k];
     return lin(c);
   }
   function measure(kind) {
@@ -108,7 +127,7 @@ TG.Humans = (function () {
       if (!S.lite[key]) { geo = new THREE.BufferGeometry(); ['position', 'normal', 'skinIndex', 'skinWeight'].forEach(function (n) { geo.setAttribute(n, G.geo.attributes[n]); }); geo.setIndex(G.geo.index); geo.setAttribute('color', new THREE.BufferAttribute(tint(G, opts), 3)); S.lite[key] = geo; }
       geo = S.lite[key];
     }
-    var mesh = new THREE.SkinnedMesh(geo, toon('skin', { vertexColors: true, skinning: true })), sk = new THREE.Skeleton(list);
+    var mesh = new THREE.SkinnedMesh(geo, toon('skin', { vertexColors: true, skinning: true, side: THREE.DoubleSide })), sk = new THREE.Skeleton(list);
     mesh.castShadow = true; mesh.frustumCulled = false; root.add(mesh); mesh.bind(sk);
     if (P.ink) { var ol = new THREE.SkinnedMesh(geo, inkMat()); ol.frustumCulled = false; root.add(ol); ol.bind(sk); }
     var gs = R.group.scale.y || 1, K = (P.height / gs) / M.H; root.scale.set(K * (P.wide || 1), K, K * (P.wide || 1));
@@ -145,7 +164,7 @@ TG.Humans = (function () {
     S.count++; sync(R); return true;
   }
 
-  var qt = new THREE.Quaternion(), qInv = new THREE.Quaternion(), PQ = [], ID = new THREE.Quaternion();
+  var XA = new THREE.Vector3(1, 0, 0), qt = new THREE.Quaternion(), qInv = new THREE.Quaternion(), PQ = [], ID = new THREE.Quaternion();
   function procQ(R, key, out) {
     var J = R.joints;
     switch (key) {
@@ -170,6 +189,7 @@ TG.Humans = (function () {
     var G = R.glb, M = G.M;
     G.root.position.y = R.poseKind === 'ride' ? (R.hipY || 0.92) - 0.04 - M.hipY * G.K : 0;   // 앉은 자세는 코드 리그 골반 높이에 맞춘다
     walk(R, G.bones.Hips, ID, 0);
+    if (R.feet && R.poseKind !== 'ride') { G.bones.LeftFoot.quaternion.setFromAxisAngle(XA, R.feet.L); G.bones.RightFoot.quaternion.setFromAxisAngle(XA, R.feet.R); }   // 발바닥을 땅과 나란히(걸음은 js/gait.js)
   }
 
   // 덧입는 야광 조끼(영아 교실): 윗옷의 몸통 부분을 그대로 바깥으로 띄워 만든다 — 몸에 꼭 맞는다
