@@ -89,9 +89,9 @@
   }
   function face(x, z) { var o = S.officer; o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z); }
   function salute(on) { var u = S.officer.userData; u.armL.rotation.x = on ? -2.45 : 0; u.armL.rotation.z = on ? 0.5 : 0; }   // armL = 경찰관의 오른팔
-  function doorSpots() {   // 순찰차 운전석 → 순찰차 뒤 → 인도 쪽 → 선 차의 조수석 창
+  function doorSpots() {   // 순찰차 보도 쪽 문 → 보도 위로 앞으로 → 선 차의 보도 쪽 창. 차로에는 한 걸음도 나가지 않는다(소유자 2026-12-26 「안전을 위해 도로 우측으로」)
     var c = S.tgt, L = c.link, pc = S.pc, ps = pc.s, po = pc.loff, side = Math.max(po, c.loff) + 1.75;
-    return [posOn(L, ps + 0.2, po - 1.25), posOn(L, ps - 3.2, po - 1.15), posOn(L, ps - 3.2, side), posOn(L, ps + 3.2, side), posOn(L, c.s + 0.4, c.loff + 1.65)];
+    return [posOn(L, ps + 0.2, po + 1.35), posOn(L, ps + 1.2, side), posOn(L, ps + 4.6, side), posOn(L, c.s + 0.4, c.loff + 1.65)];
   }
 
   // ---------------------------------------------------------------- 카메라 시점
