@@ -88,3 +88,6 @@ SEOUL PATROL 의 건물·차량·표지·소리는 전부 코드로 만든다. �
 
 ## 실제처럼 근무(real.html)
 - 건물 바닥 모양: © OpenStreetMap contributors (ODbL) — `js/real-data.js`(`tools/real-bake.py`). 층수가 없는 건물의 높이와 외벽·상가는 게임 설계값(그림)
+
+## 시작 화면 예고편(media/intro-l.mp4 · intro-p.mp4)
+- 이 게임의 3D 장면을 직접 찍어 이어 붙인 것. 바깥에서 가져온 영상·사진·소리 없음

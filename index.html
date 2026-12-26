@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SEOUL PATROL">
-<link rel="stylesheet" href="css/style.css?v=0.10.204">
+<link rel="stylesheet" href="css/style.css?v=0.10.205">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -97,7 +97,9 @@
 </div>
 
 <!-- 터치 조작: 왼쪽 원형 조이스틱(조향·가속·브레이크) + 오른쪽 원형 버튼 -->
-<div id="autoPanel" hidden><b id="autoTitle"></b><span id="autoStat"></span><div class="ap-chips"><button type="button" data-auto="practice">🎓 상황 연습 — 판단·조치는 내가</button><button type="button" data-auto="enforce">👮 단속 구경</button><button type="button" data-auto="scene">🚧 사고 구경</button><button type="button" data-auto="off">✖ 끄기</button></div></div>
+<!-- 🎬 자동운전 근무(v0.10.205): 지금 하는 일의 걸음표와 차례 카드 -->
+<div id="lessonFade"></div><div id="lesson" hidden></div><div id="lessonCard" hidden></div>
+<div id="autoPanel" hidden><b id="autoTitle"></b><span id="autoStat"></span><div class="ap-chips"><button type="button" data-auto="learn">🎬 시범 보고 직접</button><button type="button" data-auto="again">↺ 시범 다시 보기</button><button type="button" data-auto="practice">🎓 상황 연습 — 판단·조치는 내가</button><button type="button" data-auto="enforce">👮 단속 구경</button><button type="button" data-auto="scene">🚧 사고 구경</button><button type="button" data-auto="off">✖ 끄기</button></div></div>
 <div id="touch">
   <div id="stickZone">
     <div id="stickBase"><div class="ring"></div><div class="cross"></div>
@@ -308,7 +310,9 @@
     <h1>SEOUL PATROL</h1>
     <div class="sub">서울교통 순찰근무</div>
     <!-- 첫 화면은 「출근하기」 하나(재미 설계서 7절 #1 — 고를 게 많으면 아이는 아무것도 깊게 안 한다). 나머지 근무·교실은 그 아래 상자 -->
-    <button id="btnStart" class="primary workbtn"><b>🚓 출근하기</b><small>순찰 근무 한 판 · 5분</small></button>
+    <button id="btnStart" class="primary workbtn"><b>🚓 출근하기</b><small>운전은 자동 · 단속과 사고 조치는 직접</small></button>
+    <!-- v0.10.205 운전 고르기(소유자 2026-12-26 「게임 운전도 되도록이면 조작은 자동운전으로」) — 처음 값은 자동(기기에 tg_drive). 직접 운전은 전과 같은 근무 -->
+    <div class="drivesel" role="group" aria-label="운전 고르기"><button type="button" class="drpick sel" data-drive="auto">🤖 자동 운전</button><button type="button" class="drpick" data-drive="self">🕹 직접 운전</button></div>
     <!-- v0.10.190 ⚡ 오늘의 출동(소유자 2026-12-15 「흥미진진하고 재미있고 다루기 쉽고 티북 내용과 바로 연결되는 게임 시뮬레이션 홍보」) — 3D 를 켜지 않고 바로 열리는 1분 한 판(today.html · 후방 안전조치 판단 다섯). 지운 단추 없음 -->
     <a id="btnToday" class="todaylink" href="today.html">⚡ 오늘의 출동 <small>· 30초~1분 한 판 · 손가락 하나</small></a>
     <!-- v0.10.190 🏢 지구대 업무 구경(소유자 2026-12-15 「티북앱의 지구대 파트 내용을 시뮬레이션 할 수 있게 연계 · 업무별로 구경만 해도 될 만큼」) — T-Book 지역경찰 8가지 업무를 저절로 흘러가는 장면으로(patrol.html · 글은 laws.json patrol = T-Book 원문) -->
@@ -326,7 +330,7 @@
         <a class="shpick" href="real.html?site=highway">🎬 고속도로 사고<small>움직이지 않는 차를 라바콘으로 막기</small></a><a class="shpick" href="real.html?site=highway&t=night">🌙 고속도로 밤 사고<small>불꽃신호기 3개와 라바콘으로</small></a><a class="shpick" href="index.html?drill=highway" style="grid-column:1/-1">🛣 고속도로 사고 연습<small>기본 지도에서 순찰차를 몰며</small></a></div>
       <div class="views modes mgroups"><div class="mgroup cop"><div class="mg-title">🚓 경찰 근무</div><div class="mg-btns"><button id="btnTutor" class="mpick tutor wide">🎓 튜토리얼<small>처음이면 여기부터</small></button><button class="mpick" data-mode="patrol">🚓 순찰 근무</button><button class="mpick" data-mode="duty">🚦 교차로 근무</button><button class="mpick" data-mode="chase">🚨 추격전</button><button class="mpick jampick" data-mode="jam">🧩 꼬리물기 풀기<small>1분 퍼즐 · 오늘의 문제</small></button></div>
       <details class="dmore"><summary>더 많은 근무 · 연습 <small>4가지</small></summary><div class="mg-btns"><button class="mpick" data-mode="circuit">🎓 연습 서킷</button><button class="mpick" data-mode="walk">🚶 도보 근무</button><button class="mpick" data-mode="crazy">🔥 크레이지<small>연습 · 근무 아님</small></button><button class="mpick" data-mode="open">🌆 오픈 순찰<small>경위부터 · 무제한</small></button></div></details></div></div>
-      <details class="dmore"><summary>🤖 오토 모드 <small>3가지 · 운전은 오토</small></summary><div class="shpicks autopicks"><button type="button" class="shpick autogo" data-go="practice">🎓 오토 상황 연습<small>운전은 오토 · 단속과 사고처리는 내가 누른다</small></button><button type="button" class="shpick autogo" data-go="enforce">🤖 오토 순찰<small>스스로 단속 — 지켜보기</small></button><button type="button" class="shpick autogo" data-go="scene">🤖 오토 사고처리<small>스스로 후방 안전조치</small></button></div></details>
+      <details class="dmore"><summary>🤖 오토 모드 <small>3가지 · 운전은 오토</small></summary><div class="shpicks autopicks"><button type="button" class="shpick autogo" data-go="learn" style="grid-column:1/-1">🎬 자동운전 근무<small>처음 하는 일은 시범부터 · 이어서 내가 판단하고 조치</small></button><button type="button" class="shpick autogo" data-go="practice">🎓 오토 상황 연습<small>운전은 오토 · 단속과 사고처리는 내가 누른다</small></button><button type="button" class="shpick autogo" data-go="enforce">🤖 오토 순찰<small>스스로 단속 — 지켜보기</small></button><button type="button" class="shpick autogo" data-go="scene">🤖 오토 사고처리<small>스스로 후방 안전조치</small></button></div></details>
     </section>
     <section class="tsec" data-sec="show" hidden><div class="tsec-h"><b>📽 보여주기 — T-Book 시범</b><button type="button" class="tsec-x">접기 ▲</button></div>
       <div class="tsec-note">T-Book 문장 그대로 · 자동 시범을 보며 한 장면씩 넘긴다 · 끝에서 직접 해 보기</div>
@@ -459,105 +463,106 @@ window.addEventListener('load', function () {
   }, 4000);
 });
 </script>
-<script src="lib/three.min.js?v=0.10.204"></script>
-<script src="data/units.js?v=0.10.204"></script>
-<script src="js/config.js?v=0.10.204"></script>
-<script src="js/rng.js?v=0.10.204"></script>
-<script src="js/save.js?v=0.10.204"></script>
-<script src="js/simmode.js?v=0.10.204"></script>
-<script src="js/perf.js?v=0.10.204"></script>
-<script src="js/emblem.js?v=0.10.204"></script>
-<script src="js/people-data.js?v=0.10.204"></script>
-<script src="js/real-look.js?v=0.10.204"></script>
-<script src="js/real-kit.js?v=0.10.204"></script>
-<script src="js/skin.js?v=0.10.204"></script>
-<script src="js/kid-face.js?v=0.10.204"></script>
-<script src="js/humans.js?v=0.10.204"></script>
-<script src="js/textures.js?v=0.10.204"></script>
-<script src="js/skid.js?v=0.10.204"></script>
-<script src="js/audio.js?v=0.10.204"></script>
-<script src="js/city.js?v=0.10.204"></script>
-<script src="js/world.js?v=0.10.204"></script>
-<script src="js/terrain.js?v=0.10.204"></script>
-<script src="js/envmap.js?v=0.10.204"></script>
-<script src="js/weather.js?v=0.10.204"></script>
-<script src="js/signals.js?v=0.10.204"></script>
-<script src="js/carbody.js?v=0.10.204"></script>
-<script src="js/vehmesh.js?v=0.10.204"></script>
-<script src="js/patrolcar.js?v=0.10.204"></script>
-<script src="js/vehicle.js?v=0.10.204"></script>
-<script src="js/traffic.js?v=0.10.204"></script>
-<script src="js/peds.js?v=0.10.204"></script>
-<script src="js/gait.js?v=0.10.204"></script>
-<script src="js/character.js?v=0.10.204"></script>
-<script src="js/vfx.js?v=0.10.204"></script>
-<script src="js/response.js?v=0.10.204"></script>
-<script src="js/junction.js?v=0.10.204"></script>
-<script src="js/chase.js?v=0.10.204"></script>
-<script src="js/cone-rule.js?v=0.10.204"></script>
-<script src="js/incident.js?v=0.10.204"></script>
-<script src="js/auto.js?v=0.10.204"></script>
-<script src="js/dispatch.js?v=0.10.204"></script>
-<script src="js/intro.js?v=0.10.204"></script>
-<script src="js/walker.js?v=0.10.204"></script>
-<script src="js/rail.js?v=0.10.204"></script>
-<script src="js/enforcement.js?v=0.10.204"></script>
-<script src="js/signaltod.js?v=0.10.204"></script>
-<script src="js/facil.js?v=0.10.204"></script>
-<script src="js/warp.js?v=0.10.204"></script>
-<script src="js/citydata.js?v=0.10.204"></script>
-<script src="js/ontology.js?v=0.10.204"></script>
-<script src="js/jampuzzle.js?v=0.10.204"></script>
-<script src="js/layers.js?v=0.10.204"></script>
-<script src="js/brt.js?v=0.10.204"></script>
-<script src="js/study.js?v=0.10.204"></script>
-<script src="js/drunkproc.js?v=0.10.204"></script>
-<script src="js/kidcourse.js?v=0.10.204"></script>
-<script src="js/bike.js?v=0.10.204"></script>
-<script src="js/tot.js?v=0.10.204"></script>
-<script src="js/praise.js?v=0.10.204"></script>
-<script src="js/classlv.js?v=0.10.204"></script>
-<script src="js/cinema.js?v=0.10.204"></script>
-<script src="js/vpic.js?v=0.10.204"></script>
-<script src="js/inspect.js?v=0.10.204"></script>
-<script src="js/crazy.js?v=0.10.204"></script>
-<script src="js/heritage.js?v=0.10.204"></script>
-<script src="js/here.js?v=0.10.204"></script>
-<script src="js/realbuild.js?v=0.10.204"></script>
-<script src="js/schooltime.js?v=0.10.204"></script>
-<script src="js/pop.js?v=0.10.204"></script>
-<script src="js/dongrisk.js?v=0.10.204"></script>
-<script src="js/segrisk.js?v=0.10.204"></script>
-<script src="js/risk.js?v=0.10.204"></script>
-<script src="js/demand.js?v=0.10.204"></script>
-<script src="js/replay.js?v=0.10.204"></script>
-<script src="js/stopcam.js?v=0.10.204"></script>
-<script src="js/firstshift.js?v=0.10.204"></script>
-<script src="js/crew.js?v=0.10.204"></script>
-<script src="js/campaign.js?v=0.10.204"></script>
-<script src="js/metrics.js?v=0.10.204"></script>
-<script src="js/story.js?v=0.10.204"></script>
-<script src="js/director.js?v=0.10.204"></script>
-<script src="js/daily.js?v=0.10.204"></script>
-<script src="js/bloom.js?v=0.10.204"></script>
-<script src="js/hood.js?v=0.10.204"></script>
-<script src="js/placekey.js?v=0.10.204"></script>
-<script src="js/nowrisk.js?v=0.10.204"></script>
-<script src="js/whatif.js?v=0.10.204"></script>
-<script src="js/ghost.js?v=0.10.204"></script>
-<script src="js/dex.js?v=0.10.204"></script>
-<script src="js/qr.js?v=0.10.204"></script>
-<script src="js/sharecard.js?v=0.10.204"></script>
-<script src="js/career.js?v=0.10.204"></script>
-<script src="js/hudpos.js?v=0.10.204"></script>
-<script src="js/hud.js?v=0.10.204"></script>
-<script src="js/minimap.js?v=0.10.204"></script>
-<script src="js/input.js?v=0.10.204"></script>
-<script src="js/inflow.js?v=0.10.204"></script>
-<script src="js/show.js?v=0.10.204"></script>
-<script src="js/talk.js?v=0.10.204"></script>
-<script src="js/main.js?v=0.10.204"></script>
-<script src="js/guide.js?v=0.10.204"></script>
+<script src="lib/three.min.js?v=0.10.205"></script>
+<script src="data/units.js?v=0.10.205"></script>
+<script src="js/config.js?v=0.10.205"></script>
+<script src="js/rng.js?v=0.10.205"></script>
+<script src="js/save.js?v=0.10.205"></script>
+<script src="js/simmode.js?v=0.10.205"></script>
+<script src="js/perf.js?v=0.10.205"></script>
+<script src="js/emblem.js?v=0.10.205"></script>
+<script src="js/people-data.js?v=0.10.205"></script>
+<script src="js/real-look.js?v=0.10.205"></script>
+<script src="js/real-kit.js?v=0.10.205"></script>
+<script src="js/skin.js?v=0.10.205"></script>
+<script src="js/kid-face.js?v=0.10.205"></script>
+<script src="js/humans.js?v=0.10.205"></script>
+<script src="js/textures.js?v=0.10.205"></script>
+<script src="js/skid.js?v=0.10.205"></script>
+<script src="js/audio.js?v=0.10.205"></script>
+<script src="js/city.js?v=0.10.205"></script>
+<script src="js/world.js?v=0.10.205"></script>
+<script src="js/terrain.js?v=0.10.205"></script>
+<script src="js/envmap.js?v=0.10.205"></script>
+<script src="js/weather.js?v=0.10.205"></script>
+<script src="js/signals.js?v=0.10.205"></script>
+<script src="js/carbody.js?v=0.10.205"></script>
+<script src="js/vehmesh.js?v=0.10.205"></script>
+<script src="js/patrolcar.js?v=0.10.205"></script>
+<script src="js/vehicle.js?v=0.10.205"></script>
+<script src="js/traffic.js?v=0.10.205"></script>
+<script src="js/peds.js?v=0.10.205"></script>
+<script src="js/gait.js?v=0.10.205"></script>
+<script src="js/character.js?v=0.10.205"></script>
+<script src="js/vfx.js?v=0.10.205"></script>
+<script src="js/response.js?v=0.10.205"></script>
+<script src="js/junction.js?v=0.10.205"></script>
+<script src="js/chase.js?v=0.10.205"></script>
+<script src="js/cone-rule.js?v=0.10.205"></script>
+<script src="js/incident.js?v=0.10.205"></script>
+<script src="js/auto.js?v=0.10.205"></script>
+<script src="js/dispatch.js?v=0.10.205"></script>
+<script src="js/intro.js?v=0.10.205"></script>
+<script src="js/trailer.js?v=0.10.205"></script>
+<script src="js/walker.js?v=0.10.205"></script>
+<script src="js/rail.js?v=0.10.205"></script>
+<script src="js/enforcement.js?v=0.10.205"></script>
+<script src="js/signaltod.js?v=0.10.205"></script>
+<script src="js/facil.js?v=0.10.205"></script>
+<script src="js/warp.js?v=0.10.205"></script>
+<script src="js/citydata.js?v=0.10.205"></script>
+<script src="js/ontology.js?v=0.10.205"></script>
+<script src="js/jampuzzle.js?v=0.10.205"></script>
+<script src="js/layers.js?v=0.10.205"></script>
+<script src="js/brt.js?v=0.10.205"></script>
+<script src="js/study.js?v=0.10.205"></script>
+<script src="js/drunkproc.js?v=0.10.205"></script>
+<script src="js/kidcourse.js?v=0.10.205"></script>
+<script src="js/bike.js?v=0.10.205"></script>
+<script src="js/tot.js?v=0.10.205"></script>
+<script src="js/praise.js?v=0.10.205"></script>
+<script src="js/classlv.js?v=0.10.205"></script>
+<script src="js/cinema.js?v=0.10.205"></script>
+<script src="js/vpic.js?v=0.10.205"></script>
+<script src="js/inspect.js?v=0.10.205"></script>
+<script src="js/crazy.js?v=0.10.205"></script>
+<script src="js/heritage.js?v=0.10.205"></script>
+<script src="js/here.js?v=0.10.205"></script>
+<script src="js/realbuild.js?v=0.10.205"></script>
+<script src="js/schooltime.js?v=0.10.205"></script>
+<script src="js/pop.js?v=0.10.205"></script>
+<script src="js/dongrisk.js?v=0.10.205"></script>
+<script src="js/segrisk.js?v=0.10.205"></script>
+<script src="js/risk.js?v=0.10.205"></script>
+<script src="js/demand.js?v=0.10.205"></script>
+<script src="js/replay.js?v=0.10.205"></script>
+<script src="js/stopcam.js?v=0.10.205"></script>
+<script src="js/firstshift.js?v=0.10.205"></script>
+<script src="js/crew.js?v=0.10.205"></script>
+<script src="js/campaign.js?v=0.10.205"></script>
+<script src="js/metrics.js?v=0.10.205"></script>
+<script src="js/story.js?v=0.10.205"></script>
+<script src="js/director.js?v=0.10.205"></script>
+<script src="js/daily.js?v=0.10.205"></script>
+<script src="js/bloom.js?v=0.10.205"></script>
+<script src="js/hood.js?v=0.10.205"></script>
+<script src="js/placekey.js?v=0.10.205"></script>
+<script src="js/nowrisk.js?v=0.10.205"></script>
+<script src="js/whatif.js?v=0.10.205"></script>
+<script src="js/ghost.js?v=0.10.205"></script>
+<script src="js/dex.js?v=0.10.205"></script>
+<script src="js/qr.js?v=0.10.205"></script>
+<script src="js/sharecard.js?v=0.10.205"></script>
+<script src="js/career.js?v=0.10.205"></script>
+<script src="js/hudpos.js?v=0.10.205"></script>
+<script src="js/hud.js?v=0.10.205"></script>
+<script src="js/minimap.js?v=0.10.205"></script>
+<script src="js/input.js?v=0.10.205"></script>
+<script src="js/inflow.js?v=0.10.205"></script>
+<script src="js/show.js?v=0.10.205"></script>
+<script src="js/talk.js?v=0.10.205"></script>
+<script src="js/main.js?v=0.10.205"></script>
+<script src="js/guide.js?v=0.10.205"></script>
 <script>
 // 설치형 앱(PWA): http(s)에서만 서비스워커 등록. file:// 에서는 그냥 실행된다.
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {

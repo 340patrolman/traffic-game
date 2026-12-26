@@ -6,3 +6,9 @@
 - 새 이야기를 넣거나 고치면 tools/safe-audit.js 로 움직임을 재고 나서 찍는다.
 - 다른 갈래와 같이 고친 파일: index.html(한 줄) · js/humans.js(한 줄) · js/classlv.js(단추 하나) · sw.js(목록) · CLAUDE.md · CLAUDE-HISTORY.md
 - 남은 일: 실제 폰에서 빠르기·조작·소리 확인.
+
+## 2026-12-27 덧붙임 — 걸음 · 끼익 · 목소리(v0.10.205)
+- 걸음은 `js/gait.js` 한 곳. 사람을 새로 넣을 때는 자리·방향·빠르기만 주면 발은 알아서 디딘다. 자리를 훌쩍 옮기면 저절로 새로 선다.
+- 끼익은 `TG.audio.skidBurst(설 때까지 초)`. 영아 교실은 `skidSoft` 만.
+- 이야기 목소리 바꾸기: `python3 tools/voice-bake.py <모델 폴더> <번호>` — 후보 1번=2, 2번=0, 3번=4. 글을 고치면 `tools/voice-lines.json` 도 같이.
+- 소유자가 정할 것: 목소리 번호(지금 1번) · 소리 파일을 앱에 넣는 것 · 공개.
