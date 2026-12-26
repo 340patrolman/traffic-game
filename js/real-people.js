@@ -4,8 +4,9 @@ TG.RealPeople = function (L) {
   var T3 = THREE, S = L.scene, self = this, HP = Math.PI / 2, list = this.list = [];
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; }
   function sm(t) { t = cl(t, 0, 1); return t * t * (3 - 2 * t); }
-  var skinM = L.mat({ vertexColors: true, skinning: true, roughness: 0.74, envMapIntensity: 0.85 }, { key: 'skin' }), faceM = L.mat({ vertexColors: true, roughness: 0.42 }, { key: 'std' }), propM = L.mat({ vertexColors: true, roughness: 0.5 }, { key: 'std' }), labs = {};
-  function labM(src) { var k = src.uuid; return labs[k] || (labs[k] = L.mat({ map: src.map, roughness: 0.6 }, { key: 'lab' })); }
+  var NF = 'float nl0 = dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)); totalEmissiveRadiance += diffuseColor.rgb * rNight * (0.10 + 0.34 * smoothstep(0.22, 0.55, nl0));';   // 밤: 조끼·모자·라바콘 흰 띠가 불빛을 되비춘다(v0.10.200)
+  var skinM = L.mat({ vertexColors: true, skinning: true, roughness: 0.74, envMapIntensity: 0.85 }, { key: 'skin', fe: NF }), faceM = L.mat({ vertexColors: true, roughness: 0.42 }, { key: 'faceN', fe: NF }), propM = L.mat({ vertexColors: true, roughness: 0.5 }, { key: 'std' }), labs = {};
+  function labM(src) { var k = src.uuid; return labs[k] || (labs[k] = L.mat({ map: src.map, roughness: 0.6 }, { key: 'lab', fe: NF })); }
   // 바닥에 닿는 자리 그늘
   var bc = document.createElement('canvas'); bc.width = bc.height = 64; var bx = bc.getContext('2d'), gd = bx.createRadialGradient(32, 32, 2, 32, 32, 32); gd.addColorStop(0, '#fff'); gd.addColorStop(0.45, '#777'); gd.addColorStop(1, '#000'); bx.fillStyle = gd; bx.fillRect(0, 0, 64, 64);
   var bg = new T3.PlaneGeometry(1, 1); bg.rotateX(-HP); var blob = new T3.InstancedMesh(bg, new T3.MeshBasicMaterial({ color: 0, transparent: true, depthWrite: false, opacity: 0.55, alphaMap: new T3.CanvasTexture(bc), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }), 96); blob.frustumCulled = false; blob.renderOrder = 3; blob.count = 0; S.add(blob); var M = new T3.Matrix4();
@@ -69,7 +70,7 @@ TG.RealPeople = function (L) {
     var q = g.build(), C = q.attributes.color, c = new T3.Color(), i; for (i = 0; i < C.count; i++) { c.setRGB(C.getX(i), C.getY(i), C.getZ(i)).convertSRGBToLinear(); C.setXYZ(i, c.r, c.g, c.b); } return q;
   }
   function ring(g, y0, r0, y1, r1, col) { var n = 20, i, C = [((col >> 16) & 255) / 255, ((col >> 8) & 255) / 255, (col & 255) / 255], b = g.n, sl = (r0 - r1) / ((y1 - y0) || 1), l = Math.hypot(1, sl); for (i = 0; i <= n; i++) { var a = i / n * 6.2832, ca = Math.cos(a), sa = Math.sin(a); [[y0, r0], [y1, r1]].forEach(function (e) { g.pos.push(ca * e[1], e[0], sa * e[1]); g.nor.push(ca / l, sl / l, sa / l); g.uv.push(0, 0); g.col.push(C[0], C[1], C[2]); }); } for (i = 0; i < n; i++) { var k = b + i * 2; g.idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } g.n += (n + 1) * 2; }
-  var CG = coneGeo(), cm = new T3.InstancedMesh(CG, L.mat({ vertexColors: true, roughness: 0.46, envMapIntensity: 1 }, { key: 'std' }), 64); cm.castShadow = cm.receiveShadow = true; cm.frustumCulled = false; cm.count = 0; S.add(cm); this.cones = []; this.coneGeo = CG;
+  var CG = coneGeo(), cm = new T3.InstancedMesh(CG, L.mat({ vertexColors: true, roughness: 0.46, envMapIntensity: 1 }, { key: 'coneN', fe: NF }), 64); cm.castShadow = cm.receiveShadow = true; cm.frustumCulled = false; cm.count = 0; S.add(cm); this.cones = []; this.coneGeo = CG;
   var gh = new T3.InstancedMesh(CG, new T3.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.62, depthWrite: false, toneMapped: false }), 24); gh.frustumCulled = false; gh.count = 0; S.add(gh);
   var E = new T3.Euler(), Q = new T3.Quaternion(), P1 = new T3.Vector3(), O1 = new T3.Vector3(1, 1, 1);
   this.drawCones = function (stacks, ghosts, t) {   // cones [{x,y,z,h,tilt}] · stacks [{m: 사람 행렬, n: 개수}] · ghosts [{x,z,hot}]

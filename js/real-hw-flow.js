@@ -63,4 +63,7 @@
       M.out = function () { var m = Math.max(1, M.t) / 60; return { hard: M.hard / m, pass: M.pass / m, kmh: M.n ? M.sum / M.n : 0 }; }; return M;
     }
   };
+  // 밤(v0.10.200): 차는 절반 아래로 줄고 조금 더 빠르다(그림 — 실제 통행량을 잰 값이 아니다). 나머지 셈은 낮과 같다
+  H.night = Object.assign({}, H, { night: true, feed: { H0: 13, H1: 11.5, H2: 11.5, H3: 14, O0: 16, O1: 14, O2: 17 },
+    ways: function (W, way) { H.ways(W, function (a, b, c, o) { return way(a, b, c, Object.assign({}, o, { v: o.v * 1.07 })); }); } });
 })();
