@@ -341,3 +341,4 @@ v0.6 ~ v0.10.147 의 판별 설계·결정·소유자 지시는 **`CLAUDE-HISTOR
 - v0.10.195(2026-12-25) — 🚧 유입 조절 보여주기(`?show=inflow` · js/inflow.js 무대): 정지선 앞에서 미리 막기, 현장 네 곳 여덟 장면 · 글은 laws.json show.inflow(field = 소유자 현장 기준)
 - v0.10.196(2026-12-26) — 🎬 실제처럼 근무(`real.html` · js/real-*.js): T-Book 영상 느낌을 실시간으로. 첫 장면 = 서울성모병원사거리 이수교차로 쪽 유입 조절(순찰차 세우기 → 라바콘 17개 → 손 신호 → 결과). 옛 근무는 그대로
 - v0.10.197(2026-12-26) — 🖼 사실적인 그림을 게임 전체로(js/skin.js · js/real-kit.js): 모든 근무·보여주기·1:1 지도·net. 끄기 = 설정 「예전 그림으로 보기」/`?skin=0` · 단속은 도로 오른쪽 끝에 붙여 세움 · 기둥은 차도 밖(tools/pole-audit.js)
+- v0.10.198(2026-12-26) — 🚗 사고 처리 순서(블랙박스 → 필요하면 사진 → 바로 가차로 → 안 될 때만 라바콘 · js/incident.js orderOf · `?show=crash`) · 🚧 유입 조절 나머지 세 곳을 직접(`real.html?site=north|store|terminal` · js/real-sites.js · js/real-site-duty.js) · 홍보 장면 일시정지
