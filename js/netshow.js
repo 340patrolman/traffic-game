@@ -24,7 +24,8 @@
   function pickRoad() {   // 길고 곧은 편도 3차로 이상
     var best = null, bs = -1;
     TGN.links().forEach(function (L) {
-      if (!road(L) || L.lanes < 3 || L.len < 170 || !apart(L)) return;
+      if (!road(L) || L.lanes < 3 || L.len < 170 || !apart(L))return;
+      if (![56, 62, 68, 74, 80].every(function (q) { return TGN.edgeFree(L, q); })) return;   // 오른쪽 끝에 붙여 세울 자리가 있는 길
       var a = L.at(2), b = L.at(L.len - 2), dot = a.tx * b.tx + a.tz * b.tz;
       if (dot < 0.97) return;
       var sc = Math.min(L.len, 420) - Math.hypot(L.start.x, L.start.z) * 0.1;
@@ -88,9 +89,9 @@
   }
   function face(x, z) { var o = S.officer; o.rotation.y = Math.atan2(x - o.position.x, z - o.position.z); }
   function salute(on) { var u = S.officer.userData; u.armL.rotation.x = on ? -2.45 : 0; u.armL.rotation.z = on ? 0.5 : 0; }   // armL = 경찰관의 오른팔
-  function doorSpots() {   // 순찰차 운전석 → 순찰차 뒤 → 인도 쪽 → 선 차의 조수석 창
+  function doorSpots() {   // 순찰차 보도 쪽 문 → 보도 위로 앞으로 → 선 차의 보도 쪽 창. 차로에는 한 걸음도 나가지 않는다(소유자 2026-12-26 「안전을 위해 도로 우측으로」)
     var c = S.tgt, L = c.link, pc = S.pc, ps = pc.s, po = pc.loff, side = Math.max(po, c.loff) + 1.75;
-    return [posOn(L, ps + 0.2, po - 1.25), posOn(L, ps - 3.2, po - 1.15), posOn(L, ps - 3.2, side), posOn(L, ps + 3.2, side), posOn(L, c.s + 0.4, c.loff + 1.65)];
+    return [posOn(L, ps + 0.2, po + 1.35), posOn(L, ps + 1.2, side), posOn(L, ps + 4.6, side), posOn(L, c.s + 0.4, c.loff + 1.65)];
   }
 
   // ---------------------------------------------------------------- 카메라 시점
@@ -122,9 +123,12 @@
     return '<table><tr><td>위반</td><td><b>' + v.name + '</b></td></tr><tr><td>조문</td><td>' + (v.law && v.law.verified ? v.law.act + ' ' + v.law.article : '확인 중') + '</td></tr>' +
       '<tr><td>범칙금</td><td>' + (f !== null && f !== undefined ? '승용 ' + f.toLocaleString('ko-KR') + '원' : '확인 중') + '</td></tr><tr><td>벌점</td><td>' + (p !== null && p !== undefined ? (p ? p + '점' : '벌점 없음') : '확인 중') + '</td></tr></table>';
   }
+  function hug(pc) {   // 서 있는 순찰차를 길 오른쪽 끝에 붙인다
+    pc.edge = true; pc.loff = TGN.edgeOff(pc.link, pc.s, pc.T); var p = posOn(pc.link, pc.s, pc.loff), P = TGN.player(); pc.x = P.x = p.x; pc.z = P.z = p.z; pc.mesh.position.set(p.x, 0.02 + pc.link.yAt(pc.s), p.z);
+  }
   function parkedBoth() {
-    var c = S.tgt, pc = S.pc; c.v = 0; c.stopS = c.s; c.lane = c.link.lanes - 1; c.loff = off(c.link, c.lane, c.s);
-    var s = c.s - 10.5; pc = putPatrol(c.link, s, c.lane, 0); pc.stopS = s;
+    var c = S.tgt, pc = S.pc; c.v = 0; c.stopS = c.s; c.lane = c.link.lanes - 1; c.edge = true; c.loff = TGN.edgeOff(c.link, c.s, c.T);
+    var s = c.s - 10.5; pc = putPatrol(c.link, s, c.lane, 0); pc.stopS = s; hug(pc);
     var p = posOn(c.link, c.s, c.loff); c.x = p.x; c.z = p.z; c.h = p.h; c.mesh.position.set(p.x, 0.02 + c.y, p.z); c.mesh.rotation.y = p.h;
   }
 
@@ -146,8 +150,8 @@
       pull: {
         enter: function () {
           var c = S.tgt, pc = S.pc; S.bar = true; S.shot = null;
-          c.lane = c.link.lanes - 1; c.sig = 'R'; c.vcap = 4.5; c.stopS = Math.min(c.s + 30, c.link.len - 20);
-          pc.lane = c.lane; pc.vcap = 5; pc.stopS = c.stopS - 19;
+          c.lane = c.link.lanes - 1; c.edge = true; c.sig = 'R'; c.vcap = 4.5; c.stopS = Math.min(c.s + 30, c.link.len - 20);
+          pc.lane = c.lane; pc.edge = true; pc.vcap = 5; pc.stopS = c.stopS - 19;
         },
         done: function () { var c = S.tgt; if (c.v < 0.2 && c.stopS - c.s < 1.5) { c.sig = 'H'; return true; } return false; },
         talkNow: true,   // 확성기는 달리면서 말한다
@@ -183,12 +187,12 @@
         run: function (dt) {
           var c = S.tgt;
           if (S.t > 3 && !S.leave) { S.leave = 1; c.sig = 'L'; }
-          if (S.leave === 1 && S.t > 5) { S.leave = 2; c.stopS = null; c.lane = c.link.lanes - 2; c.vcap = 5; }
+          if (S.leave === 1 && S.t > 5) { S.leave = 2; c.stopS = null; c.edge = false; c.lane = c.link.lanes - 2; c.vcap = 5; }
           if (S.leave === 2 && Math.abs(off(c.link, c.lane, c.s) - c.loff) < 0.4) { c.sig = null; S.leave = 3; }
           if (S.officer.visible && walkTo(dt)) { S.officer.visible = false; S.bar = false; S.haz = false; }
         },
         done: function () { return S.leave === 3 && !S.officer.visible; },
-        force: function () { S.officer.visible = false; S.walk = []; S.bar = false; S.haz = false; var c = S.tgt; c.sig = null; c.stopS = null; c.lane = c.link.lanes - 2; c.vcap = 5; S.leave = 3; }, max: 25
+        force: function () { S.officer.visible = false; S.walk = []; S.bar = false; S.haz = false; var c = S.tgt; c.sig = null; c.stopS = null; c.edge = false; c.lane = c.link.lanes - 2; c.vcap = 5; S.leave = 3; }, max: 25
       }
     }
   };
@@ -295,7 +299,7 @@
           var L = S.L, pc = S.pc;
           clearOn(L, pc.s - 20, L.len, 0);
           S.yield.forEach(function (c, i) {
-            if (S.t > 0.6 + i * 1.2 && !c.moved) { c.moved = true; c.lane = L.lanes - 1; c.sig = 'R'; c.stopS = Math.min(c.s + 20, stopLine(L) - 14 + i * 7); }
+            if (S.t > 0.6 + i * 1.2 && !c.moved) { c.moved = true; c.lane = L.lanes - 1; c.edge = true; c.sig = 'R'; c.stopS = Math.min(c.s + 20, stopLine(L) - 14 + i * 7); }
           });
           pc.stopS = stopLine(L);
           var ahead = S.yield.filter(function (c) { return c.link === L && c.s > pc.s && Math.abs(c.loff - pc.loff) < 2.4; })[0];
@@ -441,7 +445,7 @@
     clearActors(); removeWalker(); TGN.sigForce = null;
     S.officer.visible = false; salute(false); S.officer.userData.armR.rotation.x = 0; S.walk = [];
     S.marker.visible = false; S.bar = false; S.haz = false; S.tilt = 0; S.tgt = null; S.shot = null; S.cam = null; S.L3 = null;
-    var pc = TGN.patrol(); if (pc) { pc.stopS = null; pc.vcap = 0; pc.boost = 0; pc.runRed = false; pc.fullSignal = false; pc.sceneLane = false; pc.route = null; }
+    var pc = TGN.patrol(); if (pc) { pc.stopS = null; pc.vcap = 0; pc.boost = 0; pc.runRed = false; pc.fullSignal = false; pc.sceneLane = false; pc.route = null; pc.edge = false; }
     bub.style.display = 'none';
   }
   function startProg(key) {

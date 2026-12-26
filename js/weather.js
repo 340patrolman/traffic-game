@@ -92,6 +92,7 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
   (city.lamps || []).forEach(function (l) { lp.push(l.x + Math.sin(l.rot) * 2.3, 6.75, l.z + Math.cos(l.rot) * 2.3); });
   lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lp, 3));
   var lampPts = new THREE.Points(lampGeo, new THREE.PointsMaterial({ size: 7, map: dotTex('snow'), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffd58a, opacity: 0.85 }));
+  if (TG.Skin && TG.Skin.on) { lampPts.material.size = 3.4; lampPts.material.opacity = 0.42; lampPts.material.map = TG.tex.flare ? TG.tex.flare() : lampPts.material.map; lampPts.material.color.setRGB(1, 0.72, 0.38); }
   lampPts.visible = false; lampPts.frustumCulled = false; scene.add(lampPts);
   // 전조등(플레이어): 밤에만 켜지는 스포트라이트 + 앞유리 아래 조명 원뿔
   var spot = new THREE.SpotLight(0xfff4d6, 0, 70, 0.55, 0.5, 1.2); spot.visible = false;
@@ -120,6 +121,7 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
     if (terrain.waterMat) terrain.waterMat.opacity = P.dark ? 0.95 : 0.88;
     if (terrain.setFlood) terrain.setFlood(self.name === 'rain');   // 비: 양재천·한강 둔치 침수, 잠수교 통제
     (M.facade || []).forEach(function (m) { m.emissive.setHex(P.dark ? 0x7a6a44 : 0x000000); m.emissiveMap = P.dark ? m.map : null; m.needsUpdate = true; });   // 밤: 창문 불빛
+    if (TG.Skin && TG.Skin.on) TG.Skin.weather(self.name, P, world, terrain);   // 🖼 사실적인 그림층: 해·하늘·반사·젖은 길·쌓인 눈·창 불빛
   };
   this.update = function (dt, cam) {
     if (!kind) return;

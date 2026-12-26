@@ -244,12 +244,14 @@
   function vtx(g, x, y, z, col) { g.p.push(x, y, z); g.c.push(col[0], col[1], col[2]); return g.n++; }
   function tri(g, a, b, c) { g.i.push(a, b, c); }
   function hex(h) { return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; }
-  function toMesh(g, shadowCast, shadowRecv) {
+  var SK = TG.Skin && TG.Skin.on ? TG.Skin : null;   // 🖼 사실적인 그림층(js/skin.js)
+  function toMesh(g, shadowCast, shadowRecv, kind) {
     var geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3));
     geo.setIndex(g.i); geo.computeVertexNormals();
-    var m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    var m = new THREE.Mesh(geo, SK && kind ? SK.netMat(kind) : new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    if (SK && kind) { m.material.side = THREE.DoubleSide; m.matrixAutoUpdate = false; shadowRecv = true; }
     m.castShadow = !!shadowCast; m.receiveShadow = !!shadowRecv; return m;
   }
   // 링크 L 의 s0..s1 구간 · 가운데선에서 오른쪽으로 o0..o1 만큼 벌어진 띠
@@ -385,7 +387,7 @@
       var c0 = vtx(asph, cx, 0.03, cz, ASPH), vs = C.poly.map(function (p) { return vtx(asph, p.x, 0.03, p.z, ASPH); });
       for (var i = 0; i < vs.length; i++) tri(asph, c0, vs[i], vs[(i + 1) % vs.length]);
     });
-    var meshes = [toMesh(asph, false, true), toMesh(mark, false, false), toMesh(walk, false, true)];
+    var meshes = [toMesh(asph, false, true, 'road'), toMesh(mark, false, false, 'mark'), toMesh(walk, false, true, 'walk')];
     TGN.layers = { asph: meshes[0], mark: meshes[1], walk: meshes[2] };
     meshes.forEach(function (m) { scene.add(m); });
     log('도로 ' + LINKS.length + '링크 · 교차로 ' + CLUSTERS.length + '곳 · 차선 점선 ' + stats.dashes + ' · 정지선 ' + stats.stop + ' · 횡단보도 ' + stats.zebra);
@@ -393,7 +395,7 @@
 
   // ---------------------------------------------------------------- 건물
   function buildBuildings(bd) {
-    var g = GB(), pal = [0xcfc7b8, 0xbdbab2, 0xd8d2c4, 0xb8b3a8, 0xc9c0ae, 0xa9a69f, 0xd2cdc2, 0xc2b8a2], n = 0;
+    var skg = SK ? new THREE.Group() : null, g = GB(), pal = [0xcfc7b8, 0xbdbab2, 0xd8d2c4, 0xb8b3a8, 0xc9c0ae, 0xa9a69f, 0xd2cdc2, 0xc2b8a2], n = 0;
     bd.buildings.forEach(function (b, idx) {
       var pp = b.p; if (pp.length < 3) return;
       var area = 0; for (var i = 0; i < pp.length; i++) { var a = pp[i], c = pp[(i + 1) % pp.length]; area += a[0] * c[1] - c[0] * a[1]; }
@@ -411,6 +413,7 @@
       var contour = ring.map(function (p) { return new THREE.Vector2(p.x, p.z); }), tr = THREE.ShapeUtils.triangulateShape(contour, []);
       var base = g.n; ring.forEach(function (p) { vtx(g, p.x, h, p.z, roof); });
       tr.forEach(function (t) { tri(g, base + t[0], base + t[1], base + t[2]); });
+      if (SK) { var ccx = 0, ccz = 0; pp.forEach(function (q) { ccx += q[0]; ccz += q[1]; }); SK.outline(pp, 0, h, /아파트|래미안|자이|푸르지오|아크로|편한세상|힐스테이트|롯데캐슬|아이파크|빌라|맨션|하이츠/.test(b.n || '') ? 'apt' : h >= 48 ? 'tower' : h <= 9.5 ? 'shop' : ['office', 'conc', 'office', 'conc', 'apt'][idx % 5], idx, area, [ccx / pp.length, ccz / pp.length]); }
       // 충돌 해시
       var bb = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; ring.forEach(function (p) { bb.x0 = Math.min(bb.x0, p.x); bb.x1 = Math.max(bb.x1, p.x); bb.z0 = Math.min(bb.z0, p.z); bb.z1 = Math.max(bb.z1, p.z); });
       var B2 = { ring: ring, bb: bb };
@@ -418,6 +421,7 @@
       n++;
     });
     var m = toMesh(g, true, true); scene.add(m); TGN.layers.bld = m;
+    if (SK) { m.visible = false; m.castShadow = false; m.userData.noBake = true; SK.outlines(skg); scene.add(skg); TGN.layers.skin = skg; }   // 옛 상자 건물은 자율주행 화면(도면)에서만 쓴다
     log('건물 ' + n + '동');
   }
   function inBuilding(x, z) {
@@ -493,6 +497,24 @@
   }
   function stopOf(L) { return (L.stopS !== null && L.stopS !== undefined ? L.stopS : L.len - 6.2) - 2.7; }   // 차 중심이 서는 자리 = 정지선 − 앞 범퍼까지(약 2.4m) − 여유
   function laneOff(L, lane, s) { if (L.laneC && L.laneC[lane] !== undefined) return L.laneC[lane] + (s === undefined ? 0 : L.drift(s)); return (lane - (L.lanes - 1) / 2) * (L.laneW || LANE_W) + (L.shift || 0); }
+  // 단속·양보로 설 때의 가로 자리(v0.10.197 · 소유자 2026-12-26 「안전을 위해 도로 우측으로 정차하여 단속을 하여야」): 맨 오른쪽 차로 가운데가 아니라 길 오른쪽 끝에 바짝
+function roadEdge(L, s) {   // 연석이 있는 자리(중심선에서 오른쪽 +m). 실제 도로 면 자료가 있으면 그 면의 끝을 짚는다
+    var k = Math.round(s / 3), C = L.edgeC || (L.edgeC = {}); if (C[k] !== undefined) return C[k];
+    var a = L.at(s), base = L.half + (MK && L.covered ? 0.9 : 0), o = laneOff(L, L.lanes - 1, s), M = MK && TGN.Marks.hasArea && !L.elev, q = o, on = function (v) { return TGN.Marks.onRoad(a.x - a.tz * v, a.z + a.tx * v); };
+    if (M && on(o)) { while (q < o + 9 && on(q + 0.25)) q += 0.25; base = q; }
+    return (C[k] = L.deckHi ? Math.min(base, L.deckHi - 0.9) : base);
+  }
+  function edgeOff(L, s, T) { var w = (T && T.w) || 1.9; return Math.max(laneOff(L, L.lanes - 1, s) - 0.6, roadEdge(L, s) - w / 2 - 0.25); }
+  // 그 가장자리에 다른 길(우회전 길·나란한 길)의 차로가 지나가면 서지 않는다
+  function edgeFree(L, s, T) {
+    var a = L.at(s), o = edgeOff(L, s, T), x = a.x - a.tz * o, z = a.z + a.tx * o, y = L.yAt(s);
+    if (o - laneOff(L, L.lanes - 1, s) > 5 || [-12, -6, 6].some(function (d) { return Math.abs(edgeOff(L, clamp(s + d, 0, L.len), T) - o) > 1.2; })) return false;   // 넓은 빈 면·들쭉날쭉한 자리
+    return !LINKS.some(function (M) {
+      if (M === L) return false; var n = Math.max(2, Math.ceil(M.len / 3));
+      for (var i = 0; i <= n; i++) { var ms = M.len * i / n, b = M.at(ms), dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > 400 || Math.abs(M.yAt(ms) - y) > 2.5) continue; if (Math.abs(dx * b.tx + dz * b.tz) > 2.2) continue; var lt = -dx * b.tz + dz * b.tx; for (var k = 0; k < M.lanes; k++) if (Math.abs(laneOff(M, k, ms) - lt) < 1.9) return true; }
+      return false;
+    });
+  }
   function chooseNext(L, lane, want) {
     var node = NODES[L.t]; if (!node) return null;
     var cands = [], tw = 0, allow = L.laneDirs && L.laneDirs[lane] ? L.laneDirs[lane] : null;
@@ -689,7 +711,7 @@
       if (c.s >= L.len) { c.ph = 'conn'; c.cs = c.s - L.len; c.s = L.len; }
     } else { c.cs += dist; }
     if (c.ph === 'link') {
-      var a = L.at(c.s), tlo = laneOff(L, c.lane, c.s) + (c.nudge || 0);
+      var a = L.at(c.s), tlo = c.edge ? edgeOff(L, c.s, c.T) : laneOff(L, c.lane, c.s) + (c.nudge || 0);
       if (c.isPatrol && TGN.blink && TGN.blink.hold(c, tlo, dt)) tlo = c.loff;   // 방향지시등을 먼저 켜고 옮긴다
       var dlo = clamp(tlo - c.loff, -1.7 * dt, 1.7 * dt); c.loff += dlo;
       c.x = a.x - a.tz * c.loff; c.z = a.z + a.tx * c.loff; c.h = Math.atan2(a.tx, a.tz) - (dt > 0 ? Math.atan2(dlo / dt, Math.max(c.v, 2.5)) : 0);
@@ -881,16 +903,16 @@
     if (cars.length < TGN.carTarget && rnd() < 0.5) spawnCar();
     if (TGN.blink) TGN.blink.update(dt);
     if (MK) TGN.Marks.update();
-    if (sunLight) { sunLight.position.set(P.x + 60, 110, P.z + 40); sunLight.target.position.set(P.x, 0, P.z); sunLight.target.updateMatrixWorld(); }
+    if (SK) SK.focus(P.x, P.z); else if (sunLight) { sunLight.position.set(P.x + 60, 110, P.z + 40); sunLight.target.position.set(P.x, 0, P.z); sunLight.target.updateMatrixWorld(); }
   }
   TGN.step = function (sec) { var n = Math.ceil(sec / 0.05); for (var i = 0; i < n; i++) step(sec / n); };
   TGN.state = function () { return { P: P, cars: cars, links: LINKS.length, nodes: Object.keys(NODES).length, clusters: CLUSTERS.length, view: view, simT: simT }; };
   TGN.roadAt = roadAt; TGN.player = function () { return P; }; TGN.setView = function (v) { view = v; camera.userData.init = false; };
   TGN.setPlayer = function (x, z, h, y) { P.x = x; P.z = z; P.h = h || 0; P.v = 0; P.y = y || 0; };
-  TGN.render = function () { updateCamera(0.2); if (TGN.fsd) TGN.fsd.draw(0.2); renderer.render(scene, camera); updateHud(); };
+  TGN.render = function () { updateCamera(0.2); if (TGN.fsd) TGN.fsd.draw(0.2); if (SK) SK.frame(camera); renderer.render(scene, camera); updateHud(); };
   TGN.links = function () { return LINKS; }; TGN.nodes = function () { return NODES; }; TGN.clusters = function () { return CLUSTERS; };
   TGN.carTarget = 48;
-  TGN.setAuto = setAuto; TGN.auto = function () { return AUTO; }; TGN.patrol = function () { return PC; }; TGN.obst = OBST; TGN.planRoute = planRoute; TGN.laneOff = laneOff; TGN.carMesh = carMesh;
+  TGN.setAuto = setAuto; TGN.auto = function () { return AUTO; }; TGN.patrol = function () { return PC; }; TGN.obst = OBST; TGN.planRoute = planRoute; TGN.laneOff = laneOff; TGN.edgeOff = edgeOff; TGN.edgeFree = edgeFree; TGN.carMesh = carMesh;
   TGN.scene = function () { return scene; }; TGN.camera = function () { return camera; }; TGN.playerMesh = function () { return player; }; TGN.cars = function () { return cars; }; TGN.sun = function () { return sunLight; };
   TGN.makePatrol = makePatrol; TGN.stepCar = stepCar; TGN.laneClear = laneClear; TGN.removeCar = removeCar; TGN.rnd = rnd; TGN.placePlayer = placePlayer;
   TGN._h = { GB: GB, vtx: vtx, tri: tri, hex: hex, toMesh: toMesh, inPoly: inPoly, sigState: sigState, LANE_W: LANE_W, CELL: CELL,
@@ -904,19 +926,24 @@
     renderer.outputEncoding = THREE.sRGBEncoding;
     scene = new THREE.Scene(); scene.background = new THREE.Color(0xa9c7e6); scene.fog = new THREE.Fog(0xb8cfe6, 220, 900);
     camera = new THREE.PerspectiveCamera(62, 1, 0.5, 1800);
-    scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x6c6f62, 0.8));
-    if (TG.EnvMap && TG.EnvMap.init(renderer)) { var envT = TG.EnvMap.get('net', 0x6fa3e0, 0xdfeaf6, 0x7f866f); if (envT) scene.environment = envT; }   // 하늘이 차체·유리에 비친다(파일 0)
+    if (SK) { SK.open(renderer, scene, camera, false, 'ontouchstart' in window); SK.net = true; SK.look('clear'); }
+    else scene.add(new THREE.HemisphereLight(0xdfe9f5, 0x6c6f62, 0.8));
+    if (!SK && TG.EnvMap && TG.EnvMap.init(renderer)) { var envT = TG.EnvMap.get('net', 0x6fa3e0, 0xdfeaf6, 0x7f866f); if (envT) scene.environment = envT; }   // 하늘이 차체·유리에 비친다(파일 0)
     sunLight = new THREE.DirectionalLight(0xfff2dc, 0.7); sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(2048, 2048); var sc = sunLight.shadow.camera; sc.left = -90; sc.right = 90; sc.top = 90; sc.bottom = -90; sc.near = 10; sc.far = 320; sunLight.shadow.bias = -0.0006;
-    scene.add(sunLight); scene.add(sunLight.target);
-    var ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshLambertMaterial({ color: 0x7f866f }));
-    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground); TGN.ground = ground;
+    if (SK) sunLight = SK.L.sun; else { scene.add(sunLight); scene.add(sunLight.target); }
+    var ground = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000, 40, 40), SK ? SK.lot() : new THREE.MeshLambertMaterial({ color: 0x7f866f }));
+    ground.rotation.x = -Math.PI / 2; if (SK) { ground.updateMatrix(); ground.matrixAutoUpdate = false; } ground.receiveShadow = true; scene.add(ground); TGN.ground = ground;
     BOX = netD.box || 1e9;
     prep(netD, alD); buildClusters(); buildHash();
     if (mkD && TGN.Marks) { TGN.Marks.load(mkD, TGN._h); TGN.Marks.prepare(); MK = true; }
     buildRoads(); buildBuildings(bldD);
     if (MK && TGN.Marks.hasArea) { TGN.Marks.surfaces(scene); TGN.Marks.fitLanes(); }
     if (MK) { TGN.Marks.draw(scene); TGN.Marks.signals(scene); log('노면 표시(T-GIS) — ' + JSON.stringify(TGN.Marks.stats)); }
+    if (SK) {   // 빈터의 나무(그림): 길·건물에서 떨어진 자리만
+      var tb = [1e9, -1e9, 1e9, -1e9]; LINKS.forEach(function (L) { [0, 0.5, 1].forEach(function (f) { var q = L.at(L.len * f); tb[0] = Math.min(tb[0], q.x); tb[1] = Math.max(tb[1], q.x); tb[2] = Math.min(tb[2], q.z); tb[3] = Math.max(tb[3], q.z); }); });
+      TGN.trees = SK.netTrees(tb, function (x, z) { for (var a = 0; a < 9; a++) { var X = x + (a % 3 - 1) * 3.4, Z = z + (Math.floor(a / 3) - 1) * 3.4; if (roadAt(X, Z) || inBuilding(X, Z)) return true; if (lowRoadUnder && a === 4 && LINKS.some(function (L) { return L.elev && Math.abs(L.at(L.len / 2).x - X) < L.len / 2 + 12 && Math.abs(L.at(L.len / 2).z - Z) < L.len / 2 + 12; })) return true; } return MK && TGN.Marks.hasArea && [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(function (o) { return TGN.Marks.onRoad(x + o[0], z + o[1]); }); });
+    }
     player = carMesh('police', 0xf6f7f9); scene.add(player);
     placePlayer(); setupInput();
     ['speed', 'road', 'limit', 'sub', 'over'].forEach(function (k) { hud[k] = document.getElementById('h_' + k); });
@@ -927,7 +954,7 @@
     var last = performance.now(), noLoop = /[?&]test=1/.test(location.search);
     function frame(now) {
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
-      if (!noLoop) { for (var kk = 0, K = TGN.timeK || 1; kk < K; kk++) step(dt); updateCamera(dt); if (TGN.fsd) TGN.fsd.draw(dt); renderer.render(scene, camera); updateHud(); }
+      if (!noLoop) { for (var kk = 0, K = TGN.timeK || 1; kk < K; kk++) step(dt); updateCamera(dt); if (TGN.fsd) TGN.fsd.draw(dt); if (SK) SK.frame(camera); renderer.render(scene, camera); updateHud(); }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

@@ -108,6 +108,7 @@ TG.RealBuild = function () {
   this.build = function (scene, data, terrain, city) {
     self.clear(scene);
     if (!data || !data.buildings || !window.THREE || !TG.GeoBuilder) return info;
+    var SK = TG.Skin && TG.Skin.on && TG.Skin.city ? TG.Skin : null;
     named = []; polys = [];
     var walls = { apt: new TG.GeoBuilder(), office: new TG.GeoBuilder(), shop: new TG.GeoBuilder(), tower: new TG.GeoBuilder(), conc: new TG.GeoBuilder() };
     var gb = null, roof = new TG.GeoBuilder(), n = 0, lv = 0, moved = 0, dropped = 0, maxMove = 0, wet = 0, steep = 0, crossed = 0;
@@ -162,6 +163,7 @@ TG.RealBuild = function () {
       }
       var st = styleOf(b, h, bi), uvW = STYLE_UV[st][0], uvH = STYLE_UV[st][1];
       var tint = STYLE_TINT[st][(bi + Math.round(ar)) % 3]; gb = walls[st];
+      if (SK) { SK.outline(p, y0, h, st, bi, ar, c); if (b.n) named.push({ name: b.n, x: c[0], z: c[1], lv: b.lv || 0, ar: Math.round(Math.abs(area2(p))) }); n++; return; }   // 🖼 새 그림: 같은 윤곽·같은 높이
       var ccw = area2(p) > 0;
       for (var i = 0; i < p.length; i++) {
         var a = p[i], q = p[(i + 1) % p.length];
@@ -182,6 +184,7 @@ TG.RealBuild = function () {
       n++;
     });
     group = new THREE.Group();
+    if (SK) { SK.outlines(group); SK.fill(city, polys); group.name = 'realBuild'; }
     var matR = new THREE.MeshLambertMaterial({ vertexColors: true });
     TG.mats = TG.mats || { road: [], ground: [] }; TG.mats.ground.push(matR);
     TG.mats.facade = TG.mats.facade || [];

@@ -48,6 +48,7 @@
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(62, 1, 0.5, 2600);
 
+    if (TG.Skin && TG.Skin.on) TG.Skin.open(renderer, scene, camera, settings.hq === true, input.isTouch);   // 🖼 사실적인 그림층
     city = TG.buildCity(C);
     if (TG.warp) TG.warp.setGrid(city.xs, city.zs);   // 고무판 변환의 목표 격자(자료가 없으면 ok=false 로 종전대로)
     // **순서가 중요하다.** world 가 terrain 보다 먼저 만들어지면 `city.exitFor` 가 아직 null 이라
@@ -64,7 +65,7 @@
       var r = TG.tileSplit(scene, 600, 3000, 700);
       G.tiles = r.meshes; log('큰 지도: 정적 메시 ' + r.split + '개를 조각 ' + r.meshes.length + '개로 나눴다');
     })();
-    if (TG.EnvMap) TG.EnvMap.init(renderer);   // ✨ 반사 환경 — weather.set 이 날씨별로 구워 건다(파일 0)
+    if (TG.EnvMap && !(TG.Skin && TG.Skin.on)) TG.EnvMap.init(renderer);   // ✨ 반사 환경 — weather.set 이 날씨별로 구워 건다(파일 0)
     weather = new TG.Weather(scene, world, terrain, city, renderer); G.weather = weather;
     if (!TG.WEATHERS[settings.weather]) settings.weather = 'auto';
     // 티북 연동: 티북의 「교통경찰GAME」 링크가 ?w=날씨종류&temp=기온&t=테마 를 붙여 오면 그 값으로 시간대·날씨를 맞춘다(설정보다 우선, 이번 실행만)
@@ -189,7 +190,10 @@
     };
     minimap.layers = layers;   // 미니맵에도 레이어를 겹쳐 그린다
     TG.audio.setMuted(!settings.sound);
-    TG.perf.onChange(function (scale, shadows) { world.sun.castShadow = shadows; });
+    TG.perf.onChange(function (scale, shadows) {
+      world.sun.castShadow = shadows;
+      if (TG.Skin && TG.Skin.on) { var pk = scale >= 0.95 ? 1 : 0.66 + 0.34 * (scale - 0.3) / 0.7; if (Math.abs(pk - (G.prK || 1)) > 0.03) { G.prK = pk; applyQuality(); } }   // 🖼 새 그림이 무거운 기기: 화면 점 수부터 줄인다(0.66배까지)
+    });
     if (isStress) { C.TRAFFIC_MAX = 40; C.PED_MAX = 40; log('stress 모드: 교통 최대 40, 행인 40'); }
 
     bindUI();
@@ -301,7 +305,7 @@
   }
   function renderFrame() {
     var w = window.innerWidth, h = window.innerHeight;
-    tileFog();
+    tileFog(); if (TG.Skin && TG.Skin.on) TG.Skin.frame(camera);
     // 🌤 하늘·구름이 카메라를 따라온다(v0.10.52) — 하늘 구(반지름 2.2km)와 구름판이 원점에 묶여 있어 큰 지도(서초구 1:1)에서는 하늘이 검게 비었다
     if (terrain && terrain.skyMesh && camera) {
       terrain.skyMesh.position.set(camera.position.x, 0, camera.position.z);
@@ -329,7 +333,7 @@
   function applyQuality() {
     var hq = settings.hq === true, dpr = window.devicePixelRatio || 1;
     if (hq && TG.Bloom) { if (!G.bloom) G.bloom = new TG.Bloom(renderer); G.bloom.on = true; } else if (G.bloom) { G.bloom.on = false; G.bloom.dispose(); }   // ✨ 빛 번짐은 고화질에서만
-    renderer.setPixelRatio(Math.min(dpr, hq ? (input.isTouch ? 2 : 3) : (input.isTouch ? 1.5 : 2)));
+    renderer.setPixelRatio(Math.min(dpr, hq ? (input.isTouch ? 2 : 3) : (input.isTouch ? 1.5 : 2)) * (G.prK || 1));
     if (world && world.sun && world.sun.shadow) {
       var sz = hq ? 4096 : 2048;
       if (world.sun.shadow.mapSize.x !== sz) {
@@ -858,6 +862,8 @@
       optQ.checked = settings.hq === true;
       optQ.addEventListener('change', function () { settings.hq = optQ.checked; TG.save.set('settings', settings); applyQuality(); resize(); hud.notice(optQ.checked ? '고화질 켬 — 해상도·그림자를 올렸습니다' : '표준 화질', 'info', 2200); });
     }
+    var optOl = $('optOld');   // 🖼 (v0.10.197) 사실적인 그림층을 끄고 예전 그림으로
+    if (optOl) { optOl.checked = settings.oldLook === true; optOl.addEventListener('change', function () { settings.oldLook = optOl.checked; TG.save.set('settings', settings); location.reload(); }); }
     var optE = $('optEasy');
     if (optE) { optE.checked = settings.easy !== false; optE.addEventListener('change', function () { settings.easy = optE.checked; TG.save.set('settings', settings); }); }
     // 🎵 근무 배경 음악(v0.10.17) — 끄면 그 자리에서 내려간다. 기기에 저장한다.

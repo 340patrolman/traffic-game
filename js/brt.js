@@ -153,8 +153,8 @@ TG.Brt = function (G, city, cfg, scene) {
   function add(geo, mat) { var m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.updateMatrix(); m.receiveShadow = true; scene.add(m); return m; }
   add(gb.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
   add(glass.build(), new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.45 }));
-  add(paint.build(), new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
-  if (NT) add(texts.build(), new THREE.MeshBasicMaterial({ map: TG.tex.roadText('버스전용'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  add(paint.build(), TG.Skin && TG.Skin.on ? TG.Skin.marks(1) : new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+  if (NT) add(texts.build(), TG.Skin && TG.Skin.on ? TG.Skin.text(TG.tex.roadText('버스전용')) : new THREE.MeshBasicMaterial({ map: TG.tex.roadText('버스전용'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   self.textCount = NT;
 
   // ---------- 🚸 정류장 횡단보도(v0.10.69) — 승강장으로 가는 길. OSM 횡단보도 자리(신호 여부 포함) ----------
@@ -188,7 +188,7 @@ TG.Brt = function (G, city, cfg, scene) {
       [pole, head].forEach(function (m) { m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); });
     });
   });
-  add(zeb.build(), new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  add(zeb.build(), TG.Skin && TG.Skin.on ? TG.Skin.marks(1) : new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   function xwTick() {
     var SG = G.signals; if (!SG) return;
     XW.forEach(function (X) {

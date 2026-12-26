@@ -185,7 +185,8 @@
   function setCar(mesh, mat) { var m = mesh.children[0]; if (!m.userData.orig) m.userData.orig = m.material; var want = mat || m.userData.orig; if (m.material !== want) m.material = want; if (mesh.children[1] && mesh.children[1].userData.glass) mesh.children[1].visible = !mat; }
   F.theme = function (on) {
     if (!ready || on === themed) return;
-    var L = TGN.layers, g = TGN.ground;
+    var L = TGN.layers, g = TGN.ground, SK = TG.Skin && TG.Skin.on ? TG.Skin : null;
+    if (SK) { SK.look(on ? 'fsd' : 'clear'); if (L.skin) L.skin.visible = !on; L.bld.visible = on; SK.L.dome.visible = !on; SK.noTree = on; }
     if (on) {
       saved = { bg: scene.background.getHex(), fog: scene.fog.color.getHex(), near: scene.fog.near, far: scene.fog.far, g: g.material.color.getHex() };
       scene.background.setHex(0x0b1019); scene.fog.color.setHex(0x0b1019); scene.fog.near = 90; scene.fog.far = 430; g.material.color.setHex(0x121824);
@@ -194,7 +195,7 @@
       if (!edges) { edges = new THREE.LineSegments(new THREE.EdgesGeometry(L.bld.geometry, 40), new THREE.LineBasicMaterial({ color: 0x4d6a9e, transparent: true, opacity: 0.5 })); scene.add(edges); }
       edges.visible = true;
     } else {
-      scene.background.setHex(saved.bg); scene.fog.color.setHex(saved.fog); scene.fog.near = saved.near; scene.fog.far = saved.far; g.material.color.setHex(saved.g);
+      scene.background.setHex(saved.bg); scene.fog.color.setHex(saved.fog); scene.fog.near = saved.near; scene.fog.far = saved.far; if (SK) SK.look('clear'); g.material.color.setHex(saved.g);
       L.asph.material.color.setHex(0xffffff); L.walk.material.color.setHex(0xffffff);
       var b2 = L.bld.material; b2.color.setHex(0xffffff); b2.transparent = false; b2.opacity = 1; b2.depthWrite = true; b2.needsUpdate = true; L.bld.castShadow = true;
       if (edges) edges.visible = false;

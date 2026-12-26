@@ -94,7 +94,9 @@ TG.Inflow = function (G, scene, ox, oz) {
     var m = new T3.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; return m;
   }
   function lam(o) { return new T3.MeshLambertMaterial(o); }
+  var SK = TG.Skin && TG.Skin.on ? TG.Skin : null;   // 🖼 사실적인 그림층
   function trees(g, list) {
+    if (SK) { SK.forest(g, list); return; }
     var tg = new T3.CylinderGeometry(0.16, 0.22, 2.6, 5), lg = new T3.IcosahedronGeometry(1.9, 1), a = new T3.InstancedMesh(tg, lam({ color: 0x6b543c }), list.length), b = new T3.InstancedMesh(lg, lam({ color: 0x5d8f45 }), list.length), M = new T3.Matrix4();
     list.forEach(function (t, i) { var k = 0.85 + ((i * 37) % 10) / 28; M.makeTranslation(t[0], 1.3, t[1]); a.setMatrixAt(i, M); M.makeScale(k, k * 1.2, k); M.setPosition(t[0], 3.9, t[1]); b.setMatrixAt(i, M); });
     a.castShadow = b.castShadow = true; a.frustumCulled = b.frustumCulled = false; g.add(a); g.add(b);
@@ -120,6 +122,7 @@ TG.Inflow = function (G, scene, ox, oz) {
   function mats() {
     if (MATS) return MATS;
     var rep = function (t) { var c = t.clone(); c.needsUpdate = true; c.wrapS = c.wrapT = T3.RepeatWrapping; c.encoding = t.encoding; return c; };
+    if (SK) return (MATS = { road: SK.link(), pave: SK.ground2(), paint: SK.marks(), grey: SK.L.concrete(0xb3b0aa), dark: lam({ color: 0x2b2f35 }) });
     return (MATS = { road: lam({ map: rep(TG.tex.asphalt()), vertexColors: true }), pave: lam({ map: rep(TG.tex.paving()), vertexColors: true }), paint: lam({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
       apt: lam({ map: rep(TG.tex.facade('apt')) }), office: lam({ map: rep(TG.tex.facade('office')) }), wall: lam({ map: rep(TG.tex.facade('wall')) }), grey: lam({ color: 0xb4b8bb }), dark: lam({ color: 0x2b2f35 }) });
   }
@@ -153,7 +156,7 @@ TG.Inflow = function (G, scene, ox, oz) {
         g.add(boxes([[k * 135 - 60, k * 135 + 60, -6, 0.9, -7.3, -6.9], [k * 135 - 60, k * 135 + 60, -6, 0.9, 6.9, 7.3], [k * 135 - 60, k * 135 + 60, -6, 0.5, -0.2, 0.2], [k > 0 ? 74 : -76, k > 0 ? 76 : -74, 0, 1, -7.3, 7.3]], M.grey, 99));
         var pt = new T3.Mesh(new T3.PlaneGeometry(14, 6), new T3.MeshBasicMaterial({ color: 0x0b0d10, side: T3.DoubleSide })); pt.position.set(k * 76.1, -2.9, 0); pt.rotation.y = Math.PI / 2; g.add(pt);
       });
-      heads = signalsOf(g, { N: { pole: 21.5, lat: [6.3, 14.5] }, W: { pole: 18.6, lat: [6.6, 13.2] }, S: { pole: 21.4, lat: [3.3, 9.9] }, E: { pole: 18.4, lat: [12.6] } });
+      heads = signalsOf(g, { N: { pole: 21.5, lat: [6.3, 14.5] }, W: { pole: 18.6, lat: [6.6, 13.2] }, S: { pole: 22, lat: [3.3, 9.9], far: 52 }, E: { pole: 18.4, lat: [12.6] } });
       bl.wall.push([30, 95, 0, 58, 32, 78], [100, 150, 0, 40, 34, 90], [30, 70, 0, 14, 84, 130]);                    // 남동쪽: 병원 자리(건물 모양은 그림)
       bl.office.push([31, 92, 0, 44, -168, -70], [98, 160, 0, 34, -120, -40], [31, 80, 0, 24, -220, -176]);           // 북동쪽: 백화점 자리(건물 모양은 그림)
       bl.apt.push([-150, -114, 0, 46, -70, -52], [-150, -114, 0, 46, -112, -94], [-104, -70, 0, 46, -190, -172], [-150, -114, 0, 46, -152, -134], [-200, -166, 0, 40, -90, -72], [-104, -70, 0, 46, -232, -214]);
@@ -177,7 +180,8 @@ TG.Inflow = function (G, scene, ox, oz) {
     }
     // 빈터에 나무 몇 그루(건물·길 피해서)
     var solid = bl.apt.concat(bl.office, bl.wall), rn = TG.makeRNG(77); for (var ti = 0; ti < 90; ti++) { var te = (rn() - 0.5) * 420, ts = (rn() - 0.5) * 420; if (Math.abs(te) < 36 || Math.abs(ts) < 36 || (te < 0 && te > -100 && ts > 0 && ts < 70)) continue; if (!solid.some(function (b) { return te > b[0] - 4 && te < b[1] + 4 && ts > b[4] - 4 && ts < b[5] + 4; })) tr.push([te, ts]); }
-    g.add(gr.mesh(M.pave)); g.add(rd.mesh(M.road)); g.add(p.mesh(M.paint)); ['apt', 'office', 'wall'].forEach(function (k) { if (bl[k].length) g.add(boxes(bl[k], M[k], k === 'office' ? 5 : 4)); }); trees(g, tr);
+    g.add(gr.mesh(M.pave)); g.add(rd.mesh(M.road)); g.add(p.mesh(M.paint)); ['apt', 'office', 'wall'].forEach(function (k) { if (bl[k].length) { if (SK) SK.blocks(g, k, bl[k]); else g.add(boxes(bl[k], M[k], k === 'office' ? 5 : 4)); } }); trees(g, tr);
+    if (SK) SK.mark(g);
     g.children.forEach(function (m) { m.matrixAutoUpdate = false; m.updateMatrix(); });
     root.add(g); return (stages[kind] = { g: g, heads: heads });
   }
