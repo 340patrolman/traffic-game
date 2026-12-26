@@ -1,6 +1,6 @@
 // SEOUL PATROL 서비스워커: 앱 파일을 미리 저장해 두고(설치형·오프라인), 새 버전이 올라오면 다음 실행 때 바꿔 끼운다.
 // 네트워크 요청은 같은 폴더의 자기 파일뿐이다. 서버·외부 통신 없음.
-var CACHE = 'tg-v0.10.203';
+var CACHE = 'tg-v0.10.204';
 var V = '?v=' + CACHE.slice(5);   // 미리 저장 목록의 판 번호는 CACHE 에서 뽑는다(전엔 0.9.7 에 멈춰 있어 옛 파일을 저장했다)
 var FILES = [
   './', './index.html', './manifest.json', './css/style.css' + V, './data/laws.json', './lib/three.min.js' + V,
@@ -20,7 +20,7 @@ var TILES = 'tg-tiles';
 // 네트워크 우선(새 버전 반영), 실패하면 캐시(오프라인)
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
-  if (/\.mp4(\?|$)/.test(e.request.url)) return;   // 예고편 영상(v0.10.203)은 브라우저가 조각으로 받는다 — 보관함에 넣지 않는다(못 받으면 전의 인트로가 나온다)
+  if (/\.mp4(\?|$)/.test(e.request.url)) return;   // 예고편 영상(v0.10.204)은 브라우저가 조각으로 받는다 — 보관함에 넣지 않는다(못 받으면 전의 인트로가 나온다)
   if (e.request.url.indexOf('/data/base/t/') >= 0) {
     e.respondWith(caches.open(TILES).then(function (c) { return c.match(e.request).then(function (hit) { return hit || fetch(e.request).then(function (res) { if (res.ok) c.put(e.request, res.clone()); return res; }); }); }));
     return;

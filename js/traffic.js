@@ -1179,8 +1179,8 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       }
       car.yStill = car.yG && car.v < 0.15 ? (car.yStill || 0) + dt : 0;
       if (!onLink && !car.yG) { extraT = 0; car.yLane = undefined; }   // 교차로 안·비스듬한 자리: 길을 따라 다 돌고 나서 붙인다(가로지르는 도로의 가로값으로 서지 않게)
-      var moved = car.yG ? (Math.abs(car.yE - frame.lateral) < 0.35 && Math.abs(TG.wrapAngle(car.heading - car.yH)) < 0.07) || (car.yStill > 2 && Math.abs(car.yE - frame.lateral) < 1) : onLink && frame.kind !== 'grid' && frame.lateral >= shoulder - 0.8 && narrowed(car, fx, fz);   // 앞이 막혀 더 못 붙는 자리는 1m 안이면 선 것으로 · 넓은 시내 도로에서 좁은 길로 막 들어선 자리(뒤 14m 까지 폭이 다 줄지 않은 곳)에서는 서지 않는다 — 순찰차가 넓은 길 한가운데 서게 된다(v0.10.203)
-      var clear = (onLink || (!city.nearIntersectionZone(car.pos.x, car.pos.z) && (car.yieldT > 14 || !city.nearIntersectionZone(car.pos.x - fx * 9.5, car.pos.z - fz * 9.5)))) && car.yieldT > 1.2 && moved;   // 순찰차가 설 뒤 자리도 교차로·횡단보도 밖이어야 선다(v0.10.203 · 짧은 블록은 14초까지만 찾는다)
+      var moved = car.yG ? (Math.abs(car.yE - frame.lateral) < 0.35 && Math.abs(TG.wrapAngle(car.heading - car.yH)) < 0.07) || (car.yStill > 2 && Math.abs(car.yE - frame.lateral) < 1) : onLink && frame.kind !== 'grid' && frame.lateral >= shoulder - 0.8 && narrowed(car, fx, fz);   // 앞이 막혀 더 못 붙는 자리는 1m 안이면 선 것으로 · 넓은 시내 도로에서 좁은 길로 막 들어선 자리(뒤 14m 까지 폭이 다 줄지 않은 곳)에서는 서지 않는다 — 순찰차가 넓은 길 한가운데 서게 된다(v0.10.204)
+      var clear = (onLink || (!city.nearIntersectionZone(car.pos.x, car.pos.z) && (car.yieldT > 14 || !city.nearIntersectionZone(car.pos.x - fx * 9.5, car.pos.z - fz * 9.5)))) && car.yieldT > 1.2 && moved;   // 순찰차가 설 뒤 자리도 교차로·횡단보도 밖이어야 선다(v0.10.204 · 짧은 블록은 14초까지만 찾는다)
       if (!moved && !emergency) target = Math.max(target, Math.min(car.v, 3.5));
       if (clear) { target = 0; if (car.v < 0.05) car.mode = 'stopped'; }
       if (car.mode === 'stopped' && !clear) car.mode = 'yield';
