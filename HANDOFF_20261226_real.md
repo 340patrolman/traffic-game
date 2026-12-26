@@ -1,6 +1,6 @@
-# HANDOFF 2026-12-26 — 실제처럼 근무 첫 장면(v0.10.196)
-- 이번 결과: `real.html` 에 서울성모병원사거리 유입 조절을 처음부터 끝까지 직접 하는 장면을 만들었다. 첫 화면 「근무 고르기」 맨 위에 들어가는 단추가 있다.
-- 상태: PR. **병합·공개는 소유자가 화면을 보고 말할 때만.**
-- 소유자에게 물을 것: 이 느낌으로 다른 도로·근무까지 넓힐지, 순찰차 세우는 자리와 2호차 역할이 맞는지.
-- 남은 일: 실제 폰에서 빠르기·조작 확인. 집 PC 의 커밋 안 한 변경 4건과 겹칠 수 있는 파일 = index.html · net.html · promo.html · today.html · patrol.html · js/config.js · sw.js · CLAUDE.md · CLAUDE-HISTORY.md · CREDITS.md(그 밖은 새 파일).
-- 먼저 볼 파일: js/real-duty.js(근무 순서) · js/real-look.js(빛) · js/real-flow.js(차)
+# HANDOFF 2026-12-26 — 사실적인 그림을 게임 전체로(v0.10.197)
+- 이번 결과: `real.html` 의 빛·재질을 게임 모든 근무·보여주기·지도에 입혔다(js/skin.js). 단속은 도로 오른쪽 끝, 기둥은 차도 밖. 자세한 것은 CLAUDE-HISTORY.md v0.10.197.
+- 상태: PR. **병합·공개는 소유자가 화면을 보고 말할 때만.** (앞 PR #19 의 내용을 모두 품는다)
+- 남은 일: 유입 조절 나머지 세 곳을 직접 하는 근무로, 실제 폰에서 빠르기·조작 확인, promo.html 새 그림.
+- 집 PC 의 커밋 안 한 변경 4건과 겹칠 수 있는 파일 = index.html · net.html · promo.html · today.html · patrol.html · js/config.js · js/main.js · js/world.js · js/traffic.js · js/net*.js · sw.js · CLAUDE.md · CLAUDE-HISTORY.md · CREDITS.md · ROADMAP.md
+- 먼저 볼 파일: js/skin.js(그림층) · js/real-look.js(빛 굽기) · js/real-kit.js(외벽·나무)
