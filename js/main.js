@@ -459,7 +459,7 @@
     if (TG.Intro) {
       G.state = 'intro'; intro.t = 0; intro.done = false;
       hud.hideTitle(); hud.hideEnd(); hud.showHud(false); hud.showTouch(false);   // 타이틀에서 「다시 보기」로 들어올 수도 있다. 인트로 동안 조작판을 숨긴다
-      cine = TG.Trailer && !G.trailerBad && TG.Trailer.ok() ? new TG.Trailer(G) : new TG.Intro(G); G.cine = cine; cine.start();   // 🎬 예고편(v0.10.201) — 못 트는 기기는 전의 인트로
+      cine = TG.Trailer && !G.trailerBad && TG.Trailer.ok() ? new TG.Trailer(G) : new TG.Intro(G); G.cine = cine; cine.start();   // 🎬 예고편(v0.10.203) — 못 트는 기기는 전의 인트로
       TG.audio.setSiren(false);
       return;
     }
@@ -595,7 +595,7 @@
       var ok = function () { $('clsCopy').textContent = '✅ 복사됨'; setTimeout(function () { $('clsCopy').textContent = '📋 주소 복사'; }, 1600); };
       try { navigator.clipboard.writeText(u).then(ok, function () { window.prompt('주소', u); }); } catch (e) { window.prompt('주소', u); } });
     if ($('btnClassHub')) input.bindTap($('btnClassHub'), function () { if (G.classLv) G.classLv.hub(); });   // 🎖 교실 성장판(세 교실 레벨 · 남은 미션)
-    // 🎬 운전 고르기(v0.10.201) — 소유자 「게임 운전도 되도록이면 조작은 자동운전으로」: 처음 값은 자동. 직접 운전을 고르면 전과 같다(캠페인 지금 장)
+    // 🎬 운전 고르기(v0.10.203) — 소유자 「게임 운전도 되도록이면 조작은 자동운전으로」: 처음 값은 자동. 직접 운전을 고르면 전과 같다(캠페인 지금 장)
     var driveNow = function () { return TG.save.get('drive', 'auto') === 'self' ? 'self' : 'auto'; }, paintDrive = function () { var d = driveNow(); [].forEach.call(document.querySelectorAll('.drpick'), function (b) { b.classList.toggle('sel', b.getAttribute('data-drive') === d); }); var sm = $('btnStart').querySelector('small'); if (d === 'auto' && sm) sm.textContent = '운전은 자동 · 시범 보고 직접 단속과 사고 조치'; else if (G.campaign) G.campaign.paint(); };
     G.paintDrive = paintDrive;
     [].forEach.call(document.querySelectorAll('.drpick'), function (b) { input.bindTap(b, function () { TG.save.set('drive', b.getAttribute('data-drive')); paintDrive(); TG.audio.ui && TG.audio.ui(); }); });

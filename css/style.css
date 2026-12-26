@@ -2400,7 +2400,7 @@ body:not(.ingame) #autoPanel,body.showmode #autoPanel,body.replaying #autoPanel{
 #title .todaylink:active{transform:scale(.98)}
 /* v0.10.189 🏢 지구대 업무 구경 입구 — 오늘의 출동과 같은 줄 모양, 색만 청색 */
 #title .patrollink{margin-top:6px;color:#cfe3ff;background:linear-gradient(90deg,rgba(47,140,255,.18),rgba(80,120,255,.14));border-color:rgba(120,170,255,.5)}
-/* 🎬 자동운전 근무(v0.10.201) — 걸음표와 차례 카드 · 첫 화면 운전 고르기 */
+/* 🎬 자동운전 근무(v0.10.203) — 걸음표와 차례 카드 · 첫 화면 운전 고르기 */
 .drivesel{display:flex;gap:6px;justify-content:center;margin:0 auto 10px;width:min(100%,360px)}
 .drpick{flex:1;min-height:44px;border-radius:14px;border:1.5px solid rgba(255,255,255,.28);background:rgba(255,255,255,.07);color:#dfe8f6;font-size:15px;font-weight:800;pointer-events:auto}
 .drpick.sel{background:#fff;color:#123a7a;border-color:#fff}
@@ -2437,7 +2437,7 @@ body.learning:not(.portrait) .notice{top:calc(92px + var(--sa-t))}
 @media (prefers-reduced-motion:reduce){#lessonCard{animation:none}}
 #lessonFade{position:fixed;inset:0;z-index:30;background:#05080f;opacity:0;pointer-events:none;transition:opacity .34s}
 #lessonFade.on{opacity:1}
-/* 🎬 예고편(v0.10.201) */
+/* 🎬 예고편(v0.10.203) */
 #introVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#05070c;opacity:0;transition:opacity .5s;z-index:-1}
 #intro.live #introVideo{opacity:1}
 body.trailer .overlay.intro{background:none}

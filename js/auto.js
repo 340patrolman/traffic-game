@@ -28,7 +28,7 @@
     { id: 'animal', car: { type: 'hatch', trait: 'animal' } },
     { id: 'tint', car: { type: 'sedan', trait: 'tint' } }
   ];
-  /* 🎬 자동운전 근무(v0.10.201 · learn) — 소유자(2026-12-26) 「게임 운전도 되도록이면 조작은 자동운전으로 하고 어떻게 단속 사고 조치등을 하는지등을 보여주고 할수 있게 하는게 목적」.
+  /* 🎬 자동운전 근무(v0.10.203 · learn) — 소유자(2026-12-26) 「게임 운전도 되도록이면 조작은 자동운전으로 하고 어떻게 단속 사고 조치등을 하는지등을 보여주고 할수 있게 하는게 목적」.
      운전은 모두 오토가 한다. 처음 만나는 일은 **시범**(오토가 끝까지 보여 준다) → **직접**(같은 일을 사람이 판단하고 누른다). 네 가지를 하면 한 근무가 끝난다.
      걸음 이름은 단추와 화면 안내에 쓰는 짧은 말이다(법령 문구는 여기 없다). 운전대를 만지면 전처럼 바로 직접 운전으로 바뀐다. */
   var STEPS = {
@@ -542,7 +542,7 @@
         else { self.off('이 판단은 직접 해 주세요'); }
       } else if (q.answered && q.t > 4) { G.hud.closeTicketNow(); autoDone(); }
     };
-    // 오토가 답한 뒤 이어 몬다 — 결과 창이 4.5초 뒤 저절로 닫혀 먼저 풀려도 같은 길로(v0.10.201 · 전에는 그때 단속을 놓고 다시 순찰했다)
+    // 오토가 답한 뒤 이어 몬다 — 결과 창이 4.5초 뒤 저절로 닫혀 먼저 풀려도 같은 길로(v0.10.203 · 전에는 그때 단속을 놓고 다시 순찰했다)
     function autoDone() {
       var E = G.enforcement, q = st.quiz || {};
       if (q.answered && E.target && (E.state === 'yielding' || E.state === 'stopped' || E.state === 'await')) { st.car = E.target; st.drunk = q.id === 'drunk'; st.crumbs = []; st.retreat = false; st.still = 0; st.v = Math.max(0, G.player.vF || 0); setPhase('chase'); return; }
@@ -555,7 +555,7 @@
       if (!inList(c) || G.enforcement.target !== c) { endCase('대상을 놓쳤습니다'); return; }
       if (G.enforcement.state === 'await') { st.v = 0; hold(dt); setPhase('exit'); return; }
       if (st.pt > (st.L ? 60 : 100)) { endCase('정차가 안 됩니다 — 이번 건은 접습니다'); return; }
-      var cf = [Math.sin(c.heading), Math.cos(c.heading)], cr = [-cf[1], cf[0]], back = (c.len + pl.len) / 2 + 4.2;   // 순찰차는 대상 뒤 8~10m(차 가운데끼리) — 뒤에서 받혀도 앞차에 닿지 않게(v0.10.201)
+      var cf = [Math.sin(c.heading), Math.cos(c.heading)], cr = [-cf[1], cf[0]], back = (c.len + pl.len) / 2 + 4.2;   // 순찰차는 대상 뒤 8~10m(차 가운데끼리) — 뒤에서 받혀도 앞차에 닿지 않게(v0.10.203)
       var gx = c.pos.x - cf[0] * back, gz = c.pos.z - cf[1] * back, dx = pl.pos.x - gx, dz = pl.pos.z - gz, a = dx * cf[0] + dz * cf[1], e = dx * cr[0] + dz * cr[1];
       var fe = city.frameAt(pl.pos.x, pl.pos.z, c.heading);   // 순찰차도 제 폭에 맞춰 길 오른쪽 끝(연석 0.3m)에 — 버스 뒤에서 차로 쪽으로 나와 서지 않게(v0.10.197)
       var fc = city.frameAt(c.pos.x, c.pos.z, c.heading);
@@ -570,7 +570,7 @@
         while (st.crumbs.length > 1) { var q = st.crumbs[0], qx = q.x - pl.pos.x, qz = q.z - pl.pos.z; if (qx * pf[0] + qz * pf[1] < 4.5) st.crumbs.shift(); else break; }
         var aim = st.crumbs[0] || { x: gx, z: gz };
         if ((aim.x - gx) * cf[0] + (aim.z - gz) * cf[1] > 0 || Math.hypot(aim.x - pl.pos.x, aim.z - pl.pos.z) < 4) aim = { x: gx + cf[0] * 3, z: gz + cf[1] * 3 };
-        var gap = Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z) - back, vt = TG.clamp((gap - (stopped ? 0 : 8)) * 0.7 + c.v, 0, 13);   // 대상이 붙는 동안은 8m 더 뒤에서 — 다 선 뒤에 오른쪽 끝으로 나란히 붙을 거리가 남는다(v0.10.201)
+        var gap = Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z) - back, vt = TG.clamp((gap - (stopped ? 0 : 8)) * 0.7 + c.v, 0, 13);   // 대상이 붙는 동안은 8m 더 뒤에서 — 다 선 뒤에 오른쪽 끝으로 나란히 붙을 거리가 남는다(v0.10.203)
         if (stopped) vt = Math.min(vt, Math.sqrt(Math.max(0, 4.4 * -a)) + 0.8);
         if (city.nearIntersectionZone(pl.pos.x, pl.pos.z)) vt = Math.min(vt, 8);
         approach(Math.atan2(aim.x - pl.pos.x, aim.z - pl.pos.z), vt, dt, null);
@@ -581,7 +581,7 @@
         st.status = '자리를 다시 잡습니다';
       } else {
         var vs = a < -0.25 ? Math.min(Math.abs(e) > 0.45 ? 2.6 : 6, Math.sqrt(3.6 * (-a - 0.25)) + 0.5) : 0;
-        approach(c.heading + (a > -2.2 ? TG.clamp(e * 0.5, -0.12, 0.12) : Math.atan2(e, TG.clamp((-a - 3.2) * 0.5, 1.8, 6))), vs, dt, null);   // 설 자리 3m 앞에서 다 붙이고 마지막은 나란히(v0.10.201 — 전에는 비스듬히 섰다)
+        approach(c.heading + (a > -2.2 ? TG.clamp(e * 0.5, -0.12, 0.12) : Math.atan2(e, TG.clamp((-a - 3.2) * 0.5, 1.8, 6))), vs, dt, null);   // 설 자리 3m 앞에서 다 붙이고 마지막은 나란히(v0.10.203 — 전에는 비스듬히 섰다)
         if (Math.abs(st.v) < 0.1) st.still = (st.still || 0) + dt; else st.still = 0;
         if (st.still > 5 && (Math.abs(e) > 0.6 || a > 1.2 || a < -8)) { st.still = 0; st.retreat = a > -8; }
         st.status = '대상 뒤에 정차합니다';

@@ -350,7 +350,7 @@ TG.Enforcement = function (game) {
           var dx = pl.pos.x - c2.pos.x, dz = pl.pos.z - c2.pos.z, along = dx * cf[0] + dz * cf[1], lat = dx * crx + dz * crz;
           var frame = city.frameAt(pl.pos.x, pl.pos.z, pl.heading);
           var behind = along <= -cfg.STOP_BEHIND_MIN && along >= -cfg.STOP_BEHIND_MAX && Math.abs(lat) < 3.5;
-          var sMin = frame.kind === 'grid' ? Math.min(frame.shoulderMin, city.halfOf(frame.axis, frame.idx) - 1.5) : frame.shoulderMin;   // 좁은 길(한 차로)은 연석에 붙여도 기준에 못 닿아 정차가 끝나지 않았다(v0.10.201)
+          var sMin = frame.kind === 'grid' ? Math.min(frame.shoulderMin, city.halfOf(frame.axis, frame.idx) - 1.5) : frame.shoulderMin;   // 좁은 길(한 차로)은 연석에 붙여도 기준에 못 닿아 정차가 끝나지 않았다(v0.10.203)
           var shoulder = frame.lateral >= sMin, lenient = false;
           // (v0.10.46) 소유자 「너무 딱딱하다」 — 3~15m·가장자리 칸을 한 치도 안 봐주면 세워 놓고도 끝나지 않았다.
           //  **대충 뒤(2~25m · 옆 5m 안)에 3초 서 있고 가장자리 쪽으로 붙었으면**(기준 −0.5m · v0.10.197 종전 −1.2m 는 끝 차로 한가운데까지 받아 주었다 — 소유자 2026-12-26 「도로 우측으로 정차하여 단속」) 받아 주고, 바른 자리는 💭 로 알린다.
