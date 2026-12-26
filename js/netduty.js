@@ -159,7 +159,7 @@
     // 낮은 조도(해질녘) — 불꽃신호기·경광등이 보이게
     var amb = scene.children.filter(function (o) { return o.isHemisphereLight; })[0], sun = TGN.sun();
     S.saved = { bg: scene.background.getHex(), fog: scene.fog.color.getHex(), hemi: amb ? amb.intensity : 1, sun: sun.intensity };
-    scene.background.setHex(0x3a4766); scene.fog.color.setHex(0x3a4766); if (amb) amb.intensity = 0.62; sun.intensity = 0.32;
+    if (TG.Skin && TG.Skin.on) TG.Skin.look('dusk'); else { scene.background.setHex(0x3a4766); scene.fog.color.setHex(0x3a4766); if (amb) amb.intensity = 0.62; sun.intensity = 0.32; }
     // 사고(고장) 차량 — 맨 오른쪽 차로
     var bp = posOn(scn, S.sb, TGN.laneOff(scn, lane));
     S.broken = { mesh: TGN.carMesh('sedan', 0xd9dce0), s: S.sb, off: TGN.laneOff(scn, lane), T: null }; S.broken.T = S.broken.mesh.userData.T;
@@ -185,7 +185,7 @@
     if (S.hooks) S.hooks.forEach(function (m) { scene.remove(m); });
     TGN.obst.length = 0; TGN.scripted = false; TGN.dutyLock = false; TGN.camHook = null; TGN.timeK = 1;
     if (S.pm) { [S.lb.red, S.lb.blue].concat(S.lb.hz).forEach(function (m) { S.pm.remove(m); }); S.pm.visible = true; }
-    var amb = scene.children.filter(function (o) { return o.isHemisphereLight; })[0]; scene.background.setHex(S.saved.bg); scene.fog.color.setHex(S.saved.fog); if (amb) amb.intensity = S.saved.hemi; TGN.sun().intensity = S.saved.sun;
+    var amb = scene.children.filter(function (o) { return o.isHemisphereLight; })[0]; if (TG.Skin && TG.Skin.on) TG.Skin.look('clear'); else { scene.background.setHex(S.saved.bg); scene.fog.color.setHex(S.saved.fog); if (amb) amb.intensity = S.saved.hemi; TGN.sun().intensity = S.saved.sun; }
     document.body.classList.remove('onduty'); ui.style.display = 'none'; document.getElementById('dgauge').style.display = 'none'; CAP = null; D.active = false; S = null;
     var pcx = TGN.patrol(); if (pcx) { pcx.route = null; pcx.stopS = null; pcx.vcap = 0; pcx.sceneLane = false; }
   };

@@ -117,7 +117,7 @@
       for (var i = 0; i < r.length; i++) wall(isle, r[i], r[(i + 1) % r.length], 0.02, 0.17, CURB);
     });
     AREAS.H.forEach(function (a) { fillArea(road, a, 0.05, BUMP); n.bump++; });
-    [H.toMesh(road, false, true), H.toMesh(walk, false, true), H.toMesh(isle, false, true)].forEach(function (m) { scene.add(m); });
+    [H.toMesh(road, false, true, 'road'), H.toMesh(walk, false, true, 'walk'), H.toMesh(isle, false, true, 'walk')].forEach(function (m) { scene.add(m); });
     M.stats.area = n;
   };
 
@@ -438,7 +438,8 @@
     var geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
     var tex = new THREE.CanvasTexture(cv); tex.anisotropy = 8; tex.encoding = THREE.sRGBEncoding;
-    var mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xd8d8d4 }));
+    var SK = TG.Skin && TG.Skin.on ? TG.Skin : null, tm = SK ? SK.text(tex) : null; if (tm) { tm.side = THREE.DoubleSide; geo.computeVertexNormals(); }
+    var mesh = new THREE.Mesh(geo, tm || new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0xd8d8d4 }));
     scene.add(mesh);
     return m;
   }
@@ -458,7 +459,7 @@
       var rad = A.ang * Math.PI / 180, tx = Math.cos(rad), tz = -Math.sin(rad);
       arrowPaths(A.kind).forEach(function (p) { arrowShape(g, A.x, A.z, tx, tz, p, 0.057, H.hex(0xeeeeea)); }); n.arrows++;
     });
-    scene.add(H.toMesh(g, false, false));
+    scene.add(H.toMesh(g, false, false, 'mark'));
     n.text = roadTexts(scene);
     M.stats.drawn = n;
   };
