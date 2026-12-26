@@ -1019,6 +1019,12 @@
         hud.hint(G.iscene.next(car).hint || ''); addScore(oa.step === 'move' && oa.canMove ? (C.SCORE.sceneMove || 20) : (C.SCORE.sceneOrder || 5), null);
         return;
       }
+      if (nx.check) {   // 안전한 곳으로 옮긴 뒤: 운전면허증 → 종합보험 → 음주(v0.10.199)
+        var ck = G.iscene.checkAct(car); if (!ck) return;
+        hud.notice(nx.ico + ' ' + ck.msg, ck.bad ? 'warn' : 'good', 3400); hud.hint(G.iscene.next(car).hint || ''); addScore(C.SCORE.sceneOrder || 5, null);
+        TG.audio.say(ck.step === 'lic' ? '운전면허증 확인하겠습니다' : ck.step === 'ins' ? '종합보험 가입하셨는지 확인하겠습니다' : '음주 여부 확인하겠습니다', { kind: 'officer', queue: true });
+        return;
+      }
       if (nx.step === 'laying') { hud.notice('🚧 라바콘을 맨 뒤부터 놓는 중입니다', 'info', 2200); return; }
       if (nx.step === 'moving') { hud.notice('↗ ' + OM('moving'), 'info', 2200); return; }
       if (nx.step === 'done' && car.incident.moved) { hud.notice('✅ ' + OM('moved'), 'info', 3200); return; }

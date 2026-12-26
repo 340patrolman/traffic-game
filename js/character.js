@@ -265,8 +265,8 @@ TG.Character = (function () {
     if (R.glb) TG.Humans.sync(R);
   }
   // ---- 자율 배우(홍보 장면·어린이 교실 동행 경찰관): 목표점으로 걷고 바라보고 몸짓한다 ----
-  function actor(scene, terrain, kind, x, z, h) {
-    var rig = build(kind), a = { kind: kind, rig: rig, pos: { x: x, z: z }, heading: h || 0, v: 0, target: null, speed: kind === 'kid' ? 1.15 : 1.35, hand: 0, gesture: null, look: 0, lookScan: false, smile: false, len: 0.6, wid: 0.6, vF: 0, radius: 0.4, telemetry: { speed: 0 } };
+  function actor(scene, terrain, kind, x, z, h, opts) {
+    var rig = build(kind, opts), a = { kind: kind, rig: rig, pos: { x: x, z: z }, heading: h || 0, v: 0, target: null, speed: kind === 'kid' ? 1.15 : 1.35, hand: 0, gesture: null, look: 0, lookScan: false, smile: false, len: 0.6, wid: 0.6, vF: 0, radius: 0.4, telemetry: { speed: 0 } };
     a.forward = function () { return [Math.sin(a.heading), Math.cos(a.heading)]; };
     a.goTo = function (tx, tz, spd) { a.target = { x: tx, z: tz }; if (spd) a.speed = spd; };
     a.face = function (hh) { a.faceTo = hh; };

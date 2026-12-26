@@ -166,7 +166,7 @@ TG.Show = function (G) {
     [0, 1, 2, 3].forEach(function (k) { var t = k / 3, p = P(186 - t * 22, outer + (inner - outer) * t), m = S.flarePool[k] || (S.flarePool[k] = G.iscene.flareMesh(p.x, p.z)); m.position.set(p.x, 0, p.z); m.scale.set(1.6, 1.6, 1.6); S.group.add(m); S.flares.push(m); });
   }
   function officer(on) {
-    S.officer = null; if (S.officerA) S.officerA.rig.group.visible = false;
+    S.officer = null; if (S.officerA) S.officerA.rig.group.visible = false; if (S.folk) S.folk.forEach(function (a) { a.rig.group.visible = false; });
     if (!on || !TG.Character || !TG.Character.actor) return;
     var s = P(42, lane(S.L.n - 1) + 1.2), t = P(30, S.L.half + 2.2), a = S.officerA;
     if (!a) a = S.officerA = TG.Character.actor(scene, G.terrain, 'officer', s.x, s.z, Math.PI / 2);
@@ -661,6 +661,14 @@ TG.Show = function (G) {
       ruler(OA); label(T[0], OA, l0, 2.8, '#ff6b5a'); label(T[1], 176, lane(n - 1), 1.2, '#ffcf3f');
       var sp = shoulderSpot(); towOfficer(sp.back, sp.lat, 50, l0);
     }
+    if (id === 'check') {   // 안전한 곳으로 옮긴 뒤(소유자 2026-12-26) — 보도 위에서 면허증·종합보험·음주
+      patrol(54, edge, 0, true); traffic.control.zones = []; S.maxLane = n - 1;
+      A.back = 34; B.back = 41.5; putCar(A.m, A.back, edge, 0); putCar(B.m, B.back, edge, 0);
+      var pl0 = half + 1.6; CSHOTS.check = [[33.2, pl0 + 1.15, 2.3], [38.0, pl0 - 0.05, 1.05], 'abs']; towOfficer(36.3, pl0 - 0.6, 38.1, pl0);
+      if (!S.folk && TG.Character && TG.Character.actor) S.folk = [[{ shirt: 0x39506b, pants: 0x23262c }], [{ shirt: 0xc9a26b, pants: 0x3a4a63, female: true }]].map(function (o) { return TG.Character.actor(scene, G.terrain, 'civilian', 0, 0, 0, o[0]); });
+      (S.folk || []).forEach(function (a, k) { var p = P(38.1 + k * 0.15, pl0 + (k ? -0.45 : 0.6)), q = P(36.3, pl0 - 0.6); a.pos.x = p.x; a.pos.z = p.z; a.v = 0; a.target = null; a.heading = Math.atan2(q.x - p.x, q.z - p.z); a.face(a.heading); a.rig.group.visible = true; });
+      Q.tags = [0, 1, 2].map(function (k) { return label(T[k], 37.4, pl0, 2.45, '#ffcf3f'); });
+    }
     if (id === 'end') {
       patrol(54, edge, 0, true); traffic.control.zones = []; S.maxLane = n - 1; label(T[0], 37, edge, 2.8, '#7ee08f'); label(T[1], 60, l0, 1.4, '#9fd0ff');
       towOfficer(44, half + 0.8, 38, edge);
@@ -669,6 +677,10 @@ TG.Show = function (G) {
   function updateOrder() {
     var Q = S.tow, t = S.t;
     if (Q.ring) { Q.ring.visible = (t % 0.9) < 0.62; }
+    if (Q.id === 'check') {
+      var kk = Math.floor(t / 3.6) % 3, pp = t % 3.6; Q.tags.forEach(function (m, i) { m.visible = i === kk; });
+      if (S.officer && S.folk) { var w0 = S.folk[pp < 1.8 ? 0 : 1]; S.officer.gesture = pp < 3.2 ? 'operate' : null; S.officer.face(Math.atan2(w0.pos.x - S.officer.pos.x, w0.pos.z - S.officer.pos.z)); }
+    } else if (S.officer && S.officer.gesture === 'operate') S.officer.gesture = null;
     if (Q.id === 'photo') {
       var k = Math.min(2, Math.floor(t / 4.2));
       if (k !== Q.k) { Q.k = k; if (k > 0 && S.officer) { var w = P(Q.shots[k][0], Q.shots[k][1]); S.officer.goTo(w.x, w.z, 1.9); } }
@@ -921,7 +933,7 @@ TG.Show = function (G) {
     pull: [[66, 27, 16], [30, 12, 0]], crash: [[77, 24, 18], [42, 8.6, 0], 'near'], end: [[56, 28, 12], [24, 13, 0]]
   };
   var CSHOTS = {   // 사고 처리 순서 편(v0.10.198)
-    bb: [[59, 15.5, 5.2], [49, 8.2, 0.8], 'near'], photo: [[66, 17, 8.5], [51, 8, 0.4], 'near'], move: [[80, 22, 15], [42, 9.5, 0], 'near'], cant: [[240, 18, 30], [128, 10, 0]], end: [[78, 24, 13], [40, 9.5, 0], 'near']
+    bb: [[59, 15.5, 5.2], [49, 8.2, 0.8], 'near'], photo: [[66, 17, 8.5], [51, 8, 0.4], 'near'], move: [[80, 22, 15], [42, 9.5, 0], 'near'], cant: [[240, 18, 30], [128, 10, 0]], check: [[29.6, 13.2, 3.4], [38.6, 15.4, 1.1], 'near'], end: [[78, 24, 13], [40, 9.5, 0], 'near']
   };
   // 교차로 편: [남쪽, 동쪽, 높이] 에서 [남쪽, 동쪽, 높이] 를 본다
   var JSHOTS = {
@@ -1043,6 +1055,7 @@ TG.Show = function (G) {
     updateSlide(dt); updatePair(dt); updateTow(dt); updateJunction(dt); updateInflow(dt);
     for (var i = 0; i < S.flares.length; i++) { var g = S.flares[i].userData.glow; if (g) { var s = 2.6 * (1 + 0.24 * Math.sin(S.t * 9 + i * 2)); g.scale.set(s, s, 1); } }
     if (S.officer) S.officer.update(dt);
+    if (S.folk && S.folk[0].rig.group.visible) S.folk.forEach(function (a) { a.update(dt); });
     updateCamera(dt);
     if (G.weather && G.weather.update) G.weather.update(dt, camera.position);   // ❄️ 눈 입자는 카메라를 따라 내린다
   };

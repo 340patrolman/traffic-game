@@ -47,7 +47,7 @@ TG.HighwayDuty = function (L, ui) {
   this.warm = function () { flow.cars.length = 0; flow.warn = 0; flow.closed = 0; flow.shut2 = flow.shut3 = undefined; flow.hotOn = false; flow.hotT = undefined; flow.hots = flow.okHot = flow.miss = 0; flow.hold = null; flow.obstacles = H.solid(); for (var q = 0; q < 62; q += 1 / 12) flow.step(1 / 12); };
   function park(q, x, z, h) { q.x = x; q.z = z; q.h = h === undefined ? HP : h; q.v = 0; q.steer = q.pitch = q.roll = 0; q.brake = false; q.ind = 0; q.hazard = true; q.go = null; }
   this.reset = function () {
-    st = 'intro'; stT = 0; t = 0; step = 0; done = C.map(function () { return false; }); placed = 0; carry = 0; act = null; hearts = 3; safe = true; M = null; handT = 0; self.warm(); PP.cones.length = 0; self.top = self.fast = false; self.result = null; target = null; shake = 0;
+    st = 'intro'; stT = 0; t = 0; step = 0; done = C.map(function () { return false; }); placed = 0; carry = 0; act = null; ps = 0; if (tool) tool.visible = false; hearts = 3; safe = true; M = null; handT = 0; self.warm(); PP.cones.length = 0; self.top = self.fast = false; self.result = null; target = null; shake = 0;
     park(car1, -2000, 12.25); park(car2, -2000, 12); park(car3, -2000, 12); tow.x = -2000; tow.g.visible = false;
     [me, pal, o3].forEach(function (p) { p.show(false); p.set('idle'); p.v = 0; p.crouch = 0; p.y = 0; p.n = 0; p.job = ''; if (p.R.parts.baton) p.R.parts.baton.visible = false; }); [[d1, 0.2, 15.0, -HP], [d2, 6.6, 15.3, Math.PI]].forEach(function (d) { d[0].show(true); d[0].x = d[1]; d[0].z = d[2]; d[0].h = d[3]; d[0].v = 0; d[0].y = 0; d[0].job = ''; d[0].set('worry'); });
     bay.visible = false; ring.visible = false; I.yaw = I.pit = 0; yaw = HP; ui.say(''); ui.mode('none');
@@ -101,7 +101,7 @@ TG.HighwayDuty = function (L, ui) {
   function mineLeft() { var n = 0, i; for (i = 0; i < MINE; i++) if (!done[i]) n++; return n; }
   function nextOf(a, b) { for (var i = a; i < b; i++) if (!done[i]) return i; return -1; }
   function placing() {
-    self.spot = -1; if (!mineLeft()) { ring.visible = false; target = null; ui.hint('4차로를 막았어요. 이제 가드레일 밖으로 나가요'); ui.action('가드레일 밖으로'); return 'post'; }
+    self.spot = -1; if (!mineLeft()) { ring.visible = false; target = null; ui.hint('4차로를 막았어요. 이제 가드레일 밖으로 나가요'); ui.action('가드레일 밖으로'); return 'papers'; }
     if (!carry) { target = { x: pal.x, y: 1.9, z: pal.z }; if (pal.job !== 'bring') { pal.job = 'bring'; pal.n = X.min(8, mineLeft()); } var nr = X.hypot(me.x - pal.x, me.z - pal.z) < 2.3; ui.hint('김 순경에게 라바콘을 더 받아요'); ui.action(nr ? '라바콘 받기' : ''); return nr ? 'give' : ''; }
     var i = self.spot = nextOf(0, MINE), c = C[i], d = X.hypot(me.x - c.x, me.z - c.z), bad = flow.canPlace(i); target = { x: c.x, y: 0.9, z: c.z }; ring.visible = false; if (d < 1.4 && !bad) { ui.action('여기에 놓기'); ui.hint(placed < 2 ? '갓길 쪽 맨 뒤부터 비스듬히 놓아요' : '조금씩 왼쪽으로, 노란 자리에 놓아요'); return 'lay'; }
     ui.action(''); ui.hint(bad && d < 6 ? '차가 와요. 지나가면 놓아요' : '차가 오는 쪽 맨 뒤부터 차례로 놓아요'); return '';
@@ -110,13 +110,28 @@ TG.HighwayDuty = function (L, ui) {
     st = 'place'; stT = 0; I.yaw = I.pit = 0; clearRoad(S1 - 60, S1 + 8, 10.4); park(car2, TAIL, 15.45); me.x = S1 - 6.5; me.z = 13.7; me.h = HP; me.v = me.y = 0; yaw = HP; carry = me.n = CAP; flow.shut3 = S1; pal.show(true); pal.x = S1 - 11.5; pal.z = 13.5; pal.h = -HP; pal.n = 0; pal.v = 0; pal.y = 0; pal.job = 'watch'; for (var q = 0; q < 12; q += 1 / 12) { obst(); flow.step(1 / 12); }
     clearRoad(S1 - 40, S1 + 4, 10.9); CP.set(me.x - 5, 2, me.z); CL.set(me.x + 6, 1.1, me.z); ui.mode('walk'); ui.toast('2호차가 맨 뒤에 섰어요. 라바콘을 받았어요');
   }
+  // ───── 안전한 곳에서 확인(소유자 2026-12-26 「안전한곳으로 이동후 운전면허증 확인 종합보험 가입여부 확인 음주여부 확인도하지」) — 가드레일 밖, 차가 오는 쪽을 보고 선다 ─────
+  var PQ = [{ k: 'lic', btn: '운전면허증 확인', hint: '여기는 안전해요. 운전면허증부터 확인해요', d: 2.3, ok: '두 사람 모두 면허증을 확인했어요' }, { k: 'ins', btn: '종합보험 확인', hint: '종합보험에 들었는지 확인해요', d: 2.3, ok: '두 차 모두 종합보험에 들었어요' }, { k: 'alc', btn: '음주 확인', hint: '술을 마셨는지 감지기로 확인해요', d: 3.0, ok: '감지기에 반응이 없어요. 두 사람 모두 마시지 않았어요' }], ps = 0, tool = null, HV = new T3.Vector3();
+  function toPapers() {
+    st = 'papers'; stT = 0; ps = 0; target = null; ring.visible = false; I.yaw = I.pit = 0; pal.job = 'rest'; carry = me.n = 0; me.crouch = 0; me.x = 2.5; me.z = 19.5; me.y = 0; me.h = -HP; me.v = 0; me.set('idle');
+    [[d1, 0.75, 20.05, HP + 0.25], [d2, 0.95, 18.95, HP - 0.25]].forEach(function (d) { d[0].job = 'talk'; d[0].x = d[1]; d[0].z = d[2]; d[0].h = d[3]; d[0].v = 0; d[0].y = 0; d[0].set('idle'); });
+    if (!tool) { tool = new T3.Group(); var W = L.mat({ color: 0xf4f6f8, roughness: 0.5 }, { key: 'card' }), B = L.mat({ color: 0x1c2a3c, roughness: 0.4 }, { key: 'sens' }), a = new T3.Mesh(new T3.BoxGeometry(0.004, 0.056, 0.088), W), b = new T3.Mesh(new T3.BoxGeometry(0.006, 0.21, 0.15), W), c = new T3.Mesh(new T3.BoxGeometry(0.17, 0.045, 0.045), B), e = new T3.Mesh(new T3.BoxGeometry(0.012, 0.028, 0.028), new T3.MeshBasicMaterial({ color: 0x35e07a })); e.position.set(0.0, 0.0, 0.029); c.add(e); [a, b, c].forEach(function (m) { m.castShadow = true; tool.add(m); }); tool.kinds = { lic: a, ins: b, alc: c }; L.scene.add(tool); }
+    CP.set(4.7, 2.15, 21.1); CL.set(-1.5, 1.1, 18.4); ui.mode('papers'); ui.toast('운전자들이 기다리는 가드레일 밖으로 왔어요');
+  }
+  function papers(dt) {
+    me.v = 0; var q = PQ[ps];
+    if (!act) { me.set('idle'); turn(me, -HP, dt); if (tool) tool.visible = false; if (!q) { ui.hint('확인을 마쳤어요. 이제 뒤차를 살펴요'); ui.action('뒤차 살피러 가기'); return 'post'; } ui.hint(q.hint); ui.action(stT > 0.7 ? q.btn : ''); return stT > 0.7 ? 'paper' : ''; }
+    ui.hint(''); ui.action(''); act.t += dt; var k = act.t / act.d, who = k < 0.5 ? d1 : d2, h = X.atan2(who.x - me.x, who.z - me.z); turn(me, h, dt); me.set(act.k === 'alc' ? 'point' : 'look');
+    var hb = me.B && me.B.RightHand, f = act.k === 'alc' ? 0.15 : 0.09; tool.visible = !!hb && k > 0.12 && k < 0.94; if (hb) { hb.getWorldPosition(HV); tool.position.set(HV.x + X.sin(me.h) * f, HV.y + (act.k === 'alc' ? 0.0 : 0.05), HV.z + X.cos(me.h) * f); } tool.rotation.y = me.h - HP; Object.keys(tool.kinds).forEach(function (n) { tool.kinds[n].visible = n === act.k; });
+    if (k >= 1) { ui.toast(q.ok); ui.sound('cone'); ps++; act = null; stT = 0; } return '';
+  }
   function toPost() {
-    st = 'signal'; stT = 0; self.ready = false; flow.hold = null; handT = 0; me.x = -142; me.z = 18.75; me.y = 0; me.h = -HP + 0.25; me.v = 0; me.n = 0; carry = 0; me.crouch = 0; me.set('rest'); yaw = -HP + 0.12; I.yaw = I.pit = 0; pal.job = 'rest'; target = null; CP.set(me.x + 5, 2.8, me.z + 0.6); CL.set(me.x - 6, 1.2, me.z); ui.mode('signal'); ui.hand(true); ui.toast('사람은 모두 가드레일 밖에 있어요');
+    st = 'signal'; stT = 0; self.ready = false; flow.hold = null; handT = 0; me.x = -142; me.z = 18.75; me.y = 0; me.h = -HP + 0.25; me.v = 0; me.n = 0; carry = 0; me.crouch = 0; me.set('rest'); yaw = -HP + 0.12; I.yaw = I.pit = 0; pal.job = 'rest'; target = null; CP.set(me.x + 5, 2.8, me.z + 0.6); CL.set(me.x - 6, 1.2, me.z); if (tool) tool.visible = false; d1.job = d2.job = 'out'; ui.mode('signal'); ui.hand(true); ui.toast('사람은 모두 가드레일 밖에 있어요');
   }
   this.act = function () {
     if (st === 'drive') { if (!(self.okPark && car1.v < 0.6)) return; car1.v = 0; ui.action(''); st = 'wait'; ui.fade(function () { st = 'check'; stT = 0; bay.visible = false; park(car1, BAY[0], 11.35, HP + ANG); flow.warn = 1; clearRoad(-150, 12, 10.2); me.show(true); me.x = -6.5; me.z = 15.6; me.h = HP; me.v = 0; yaw = HP; I.yaw = I.pit = 0; CP.set(-12, 2.2, 16.2); CL.set(0, 1.1, 14); ui.mode('walk'); }); return; }
-    if (st === 'signal') { if (!self.ready) self.fast = !self.fast; return; } if (act || (st !== 'check' && st !== 'place')) return;
-    if (can === 'check') act = { k: CK[step].k, t: 0, d: CK[step].d }; else if (can === 'tail') { st = 'wait'; ui.action(''); ui.hint(''); ui.fade(toTail); } else if (can === 'post') { st = 'wait'; ui.action(''); ui.hint(''); ui.fade(toPost); } else if (can === 'give') act = { k: 'give', t: 0, d: 0.7 }; else if (can === 'lay') act = { k: 'lay', t: 0, d: 0.85, i: self.spot };
+    if (st === 'signal') { if (!self.ready) self.fast = !self.fast; return; } if (act || (st !== 'check' && st !== 'place' && st !== 'papers')) return;
+    if (can === 'check') act = { k: CK[step].k, t: 0, d: CK[step].d }; else if (can === 'tail') { st = 'wait'; ui.action(''); ui.hint(''); ui.fade(toTail); } else if (can === 'papers') { st = 'wait'; ui.action(''); ui.hint(''); ui.fade(toPapers); } else if (can === 'paper') act = { k: PQ[ps].k, t: 0, d: PQ[ps].d }; else if (can === 'post') { st = 'wait'; ui.action(''); ui.hint(''); ui.fade(toPost); } else if (can === 'give') act = { k: 'give', t: 0, d: 0.7 }; else if (can === 'lay') act = { k: 'lay', t: 0, d: 0.85, i: self.spot };
   };
   function acting(dt) {
     shake = 0; if (!act) return; act.t += dt; var k = act.t / act.d; me.v = 0; function at(x, z) { turn(me, X.atan2(x - me.x, z - me.z), dt); }
@@ -131,7 +146,7 @@ TG.HighwayDuty = function (L, ui) {
   function helpers(dt) {
     // 운전자: 가드레일 밖으로
     [[d1, -2.6, 19.2], [d2, 0.6, 19.5]].forEach(function (d, i) { var p = d[0]; if (p.job !== 'out') { p.v = 0; return; } p.wait = (p.wait || 0) + dt; if (p.wait < i * 0.8) return; p.set('idle'); if (walkTo(p, d[1], d[2], 1.35, dt)) { turn(p, Math.PI + 0.3, dt); p.set(i ? 'idle' : 'worry'); } });
-    if (st !== 'place' && st !== 'signal' && st !== 'end') return;
+    if (st !== 'place' && st !== 'signal' && st !== 'end' && st !== 'papers') return;
     // 2호차: 라바콘을 놓는 사람 17m 뒤를 천천히 따라가며 막아 준다
     var x2 = X.min(S2 - 17, X.max(TAIL, (mineLeft() ? me.x : 1e9) - 17)); if (st === 'place') x2 = X.min(x2, (pal.job === 'rest' ? 1e9 : pal.x) - 6); along(car2, function (x) { return line1(x) + 1.75; }, 4.2, x2, dt);
     // 김 순경: 뒤에서 오는 차를 보며 따라간다 → 라바콘이 떨어지면 가져다준다
@@ -170,6 +185,7 @@ TG.HighwayDuty = function (L, ui) {
     else if (st === 'end' || st === 'fail') { if (st === 'end') { P.set(-31 + stT * 0.5, 6.4, 23.5); Q.set(-3, 0.6, 12); if (stT < 0.05) { CP.copy(P); CL.copy(Q); } } else { P.set(me.x - 14, 9, me.z + 12); Q.set(me.x, 0.5, me.z); } k = 1 - X.exp(-dt * 1.4); lerp3(CP, P, k); lerp3(CL, Q, k); fov = por ? 66 : 46; }
     else if (self.top) { var fx = st === 'drive' ? car1.x : me.x, back = st === 'signal' ? -1 : 1; P.set(fx - 34 * back, 34, 12); Q.set(fx + 16 * back, 0, 8); k = 1 - X.exp(-dt * 4); lerp3(CP, P, k); lerp3(CL, Q, k); fov = por ? 60 : 48; }
     else if (st === 'drive' || (st === 'wait' && !me.g.visible)) { var q = car1, y = q.h - wrap(q.h - HP) * 0.25 + I.yaw, D1 = por ? 8.6 : 7.1; P.set(q.x - X.sin(y) * D1, 2.6 + I.pit * 3, q.z - X.cos(y) * D1); Q.set(q.x + X.sin(y) * 7, 1.05, q.z + X.cos(y) * 7); k = 1 - X.exp(-dt * (3 + 22 * camK)); if (camK < 0.01) { CP.copy(P); CL.copy(Q); } camK = X.min(1, camK + dt * 0.8); lerp3(CP, P, k); lerp3(CL, Q, k); fov = (por ? 66 : 50) + q.v * 0.35; if (!I.drag) I.yaw *= X.exp(-dt * 1.2); }
+    else if (st === 'papers' || (st === 'wait' && ps > 0 && ps >= PQ.length && me.x > 0)) { var kq = act && act.k ? 1 : 0; P.set(4.75 - kq * 0.35, 2.12, por ? 21.6 : 21.1); Q.set(-1.2, 1.05, 18.7); k = 1 - X.exp(-dt * 2.5); lerp3(CP, P, k); lerp3(CL, Q, k); fov = por ? 66 : 50; }
     else if (act && /bb|photo|try/.test(act.k)) { var side = act.k === 'photo'; if (side) { P.set(8.6, 1.75, 16.9); Q.set(3.9, 0.62, 11.6); } else { P.set(-1.8, 2.1, 17.0); Q.set(3.0, 0.75, 12.0); } k = 1 - X.exp(-dt * 3.5); lerp3(CP, P, k); lerp3(CL, Q, k); fov = por ? 66 : 50; }   // 사고차를 옆에서 가까이 보여 준다
     else {
       var y2 = yaw + I.yaw, sig = st === 'signal', D2 = sig ? (por ? 5.6 : 4.8) : (por ? 4.6 : 3.9), sx = X.cos(y2) * -0.55 * (sig ? -1 : 1), sz = X.sin(y2) * 0.55 * (sig ? -1 : 1), up = 0; P.set(me.x - X.sin(y2) * D2 + sx, me.y + 1.95 + (sig ? 2.1 : 0) + I.pit * 2.4, me.z - X.cos(y2) * D2 + sz);
@@ -185,7 +201,7 @@ TG.HighwayDuty = function (L, ui) {
   function obst() { var O = WS.concat(PP.cones.map(function (c) { return { x: c.x, z: c.z, r: 0.2, v: 0 }; })); [car1, car2, car3].forEach(function (q) { if (q.x > -900) [-1.6, 0, 1.6].forEach(function (a) { O.push({ x: q.x + X.sin(q.h) * a, z: q.z + X.cos(q.h) * a, r: 0.95, v: q.v }); }); }); [me, pal, o3].forEach(function (p) { if (p.g.visible && p.z < 14.6) O.push({ x: p.x, z: p.z, r: 0.35, person: true, v: 0 }); }); flow.obstacles = O; }
   this.step = function (dt) {
     t += dt; stT += dt; if (st === 'intro' && stT > 9.2) self.start(); if (st === 'fail') dt = 0; if (dt > 0) {
-      if (st === 'drive') drive(dt); else if (st === 'check' || st === 'place') { can = st === 'check' ? check() : placing(); walk(dt); acting(dt); } else if (st === 'signal') signal(dt);
+      if (st === 'drive') drive(dt); else if (st === 'check' || st === 'place') { can = st === 'check' ? check() : placing(); walk(dt); acting(dt); } else if (st === 'papers') can = papers(dt); else if (st === 'signal') signal(dt);
       helpers(dt); if (st === 'place' || st === 'check') danger(dt); if (st === 'end') { along(tow, function (x) { return x < -58 ? 15.75 : 15.75 - 3.3 * sm((x + 58) / 34); }, 12, -7.2, dt, 1.5); }
       obst(); flow.step(dt); if ((st === 'place' || st === 'check') && !(act && /move1|bb|photo|try/.test(act.k))) me.set(carry > 0 && !(act && act.k === 'lay' && act.t > act.d * 0.4) ? 'carry' : 'idle');
     }

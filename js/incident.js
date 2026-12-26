@@ -169,11 +169,59 @@ TG.IncidentScene = function (game) {
     if (!i.bb && !i.photo) return 'photo';
     if (!i.tried) return 'move';
     if (!i.canMove) return 'block';
-    return i.moved ? 'moved' : 'moving';
+    return i.moved ? (i.chk >= 3 ? 'moved' : CHK[i.chk || 0]) : 'moving';
   };
+  // 🪪 안전한 곳으로 옮긴 뒤 확인 셋 — 소유자 2026-12-26 「안전한곳으로 이동후 운전면허증 확인 종합보험 가입여부 확인 음주여부 확인도하지」(v0.10.199)
+  //  옮긴 차는 가차로에 닿은 다음, 못 옮긴 차는 라바콘(밤에는 불꽃신호기까지)으로 막은 다음. 사람은 보도·가드레일 밖에 선다.
+  var CHK = ['lic', 'ins', 'alc'], CHKUI = { lic: ['📇', '면허증'], ins: ['📄', '보험'], alc: ['🌬', '음주'] };
+  function chkStep(k) { return { step: k, ico: CHKUI[k][0], short: CHKUI[k][1], label: CHKUI[k][0] + ' ' + CHKUI[k][1], need: 0, closed: 0, check: true, hint: omsg(k) }; }
+  self.checkAct = function (car) {
+    var i = car.incident, k = CHK[i.chk || 0]; if (!k) return null;
+    if (!i.res) { var x = Math.random(); i.res = { lic: x > 0.92, ins: Math.random() > 0.88, alc: Math.random() > 0.9 }; if (i.clean) i.res = {}; }   // 나오는 비율은 게임 설계값
+    i.chk = (i.chk || 0) + 1; talk(car, k); return { step: k, bad: !!i.res[k], msg: omsg(k + (i.res[k] ? 'Bad' : 'Ok')), last: i.chk >= 3 };
+  };
+  var TALK = null;   // 확인하는 동안 길가에 서는 사람 셋 { list, k, t }
+  function talkSpot(car) {   // 사람이 설 자리 — 보도 가운데(시내) · 가드레일 밖(고속도로)
+    var fr = frameOf(car), F = fr ? null : hwOf(car);
+    if (F) { var y = F.edge + 1.7; return { at: function (a, l) { return F.at(-a, y + l); }, h: F.at(0, 0).heading }; }
+    if (!fr) return null;
+    var f = TG.DIR_VEC[fr.d], r = [-f[1], f[0]], lat = city.sideOff(fr.axis, fr.idx) - 0.4;
+    return { h: TG.DIR_HEADING[fr.d], fr: fr, at: function (a, l) { var x = car.pos.x + f[0] * a, z = car.pos.z + f[1] * a; if (fr.axis === 'v') x = fr.center + r[0] * (lat + l); else z = fr.center + r[1] * (lat + l); return { x: x, z: z, y: 0 }; } };
+  }
+  // 기둥·지하철 입구·정류장·지나가는 사람과 겹치지 않는 자리를 차 옆에서 가까운 순서로 고른다
+  function clearSpot(Q) {
+    var B = [0, 2, -2, 4, -4, 6, -6, 9, -9, 12, -12, 16, -16], best = 0, bs = 1e9;
+    B.some(function (s) {
+      var A = Q.at(s - 1.2, 0), D = Q.at(s + 5, 1.2), dx = D.x - A.x, dz = D.z - A.z, L2 = dx * dx + dz * dz, bad = 0;
+      function near(x, z, r) { var u = Math.max(0, Math.min(1, ((x - A.x) * dx + (z - A.z) * dz) / L2)), ax = A.x + dx * u - x, az = A.z + dz * u - z; return ax * ax + az * az < r * r; }
+      (TG.FAC || []).forEach(function (f) { if (near(f.x, f.z, 1.25 + Math.min(f.r, 1.6))) bad += 3; });
+      if (game.peds) game.peds.peds.forEach(function (p) { if (near(p.pos.x, p.pos.z, 1.6)) bad += 1; });
+      if (Q.fr) { var ax2 = Q.fr.axis === 'v' ? 'h' : 'v', cs = ax2 === 'h' ? city.zs : city.xs, p0 = Q.at(s + 0.6, 0), v0 = ax2 === 'h' ? p0.z : p0.x; cs.forEach(function (c, j) { if (Math.abs(v0 - c) < city.halfOf(ax2, j) + 3) bad += 100; }); }   // 건너는 길·횡단보도에는 서지 않는다
+      if (bad < bs) { bs = bad; best = s; } return !bad;
+    });
+    return { h: Q.h, at: function (a, l) { return Q.at(a + best, l); } };
+  }
+  function talk(car, k) {
+    if (!TG.Character || !TG.Character.actor) return; var Q = TALK && TALK.car === car ? TALK.Q : talkSpot(car); if (!Q) return;
+    if (!TALK || TALK.car !== car) {
+      Q = clearSpot(Q);
+      endTalk(); TALK = { car: car, list: [], Q: Q };
+      // 경찰관은 차가 오는 쪽(뒤)을 보고, 운전자 둘은 경찰관을 본다
+      [['officer', 1.55, -0.55, Q.h + Math.PI], ['civilian', -0.15, 0.5, Q.h, { shirt: 0x39506b, pants: 0x23262c }], ['civilian', 0.0, -0.5, Q.h, { shirt: 0xc9a26b, pants: 0x3a4a63, female: true }]].forEach(function (o) { var p = Q.at(o[1], o[2]), a = TG.Character.actor(scene, game.traffic.terrain, o[0], p.x, p.z, o[3], o[4]); a.face(o[3]); TALK.list.push(a); });
+    }
+    TALK.k = k; TALK.t = 0; if (TALK.k) VIEW = { talk: true, car: car, Q: Q, t: 0 };
+  }
+  function endTalk() { if (TALK) TALK.list.forEach(function (a) { a.dispose(); }); TALK = null; }
+  function talkTick(dt) {
+    if (!TALK) return; TALK.t += dt; var O = TALK.list[0], on = TALK.t < 2.2, who = TALK.list[TALK.t < 1.1 ? 1 : 2];
+    O.gesture = on ? 'operate' : null; O.face(Math.atan2(who.pos.x - O.pos.x, who.pos.z - O.pos.z)); if (!on) O.face(TALK.Q.h + Math.PI);
+    TALK.list.forEach(function (a, n) { a.update(dt, n ? on && a === who : false); });
+    if (TALK.t > 40 || game.traffic.cars.indexOf(TALK.car) < 0) endTalk();
+  }
   self.orderAct = function (car) {
     var k = self.orderOf(car), i = car.incident;
     if (k === 'bb' || k === 'photo' || k === 'move') openView(car);
+    if (CHK.indexOf(k) >= 0) return self.checkAct(car);
     if (k === 'bb') { i.asked = true; return { step: k, bb: !!i.bb }; }
     if (k === 'photo') { i.photo = true; markWheels(car); return { step: k }; }
     if (k === 'move') { i.tried = true; if (i.canMove) startMove(car); return { step: k, canMove: !!i.canMove, why: i.cant || 0 }; }
@@ -243,6 +291,7 @@ TG.IncidentScene = function (game) {
   self.viewing = function () { return !!VIEW; };
   function viewTick(dt) {
     if (!VIEW) return;
+    if (VIEW.talk) { VIEW.t += dt; var pt = game.player; if (VIEW.t > 5.5 || !pt || pt.speedKmh() > 3 || !TALK) VIEW = null; return; }
     if (VIEW.line) {   // 🛣 라바콘 줄을 맨 뒤에서부터 훑어 보여 준다
       VIEW.t += dt; var pq = game.player;
       if (VIEW.t > 6.2 || !pq || pq.speedKmh() > 3 || !S || !S.hw || S.car !== VIEW.car) VIEW = null;
@@ -255,6 +304,9 @@ TG.IncidentScene = function (game) {
   }
   self.apply = function (camera) {
     if (!VIEW || (game.show && game.state === 'show')) return false;
+    if (VIEW.talk) {   // 경찰관 어깨 너머로 두 운전자를
+      var tq = VIEW.Q, tl = window.innerHeight > window.innerWidth, tc = tq.at(tl ? 5.0 : 4.2, 1.55), tt = tq.at(-0.9, -0.15); camera.position.set(tc.x, (tc.y || 0) + 2.15, tc.z); if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } camera.lookAt(tt.x, (tt.y || 0) + 1.05, tt.z); return true;
+    }
     if (VIEW.line) {
       var LV = VIEW, u = Math.min(1, LV.t / 5.4), eu = u * u * (3 - 2 * u), bk = LV.far + 42 - eu * (LV.far * 0.62), pa = LV.F.at(bk, LV.F.offs[LV.F.lanes - 1] + 1.5), pl2 = LV.F.at(bk - 62, LV.F.offs[LV.F.lanes - 2]);
       camera.position.set(pa.x, pa.y + (window.innerHeight > window.innerWidth ? 9 : 6.4), pa.z); if (camera.fov !== 52) { camera.fov = 52; camera.updateProjectionMatrix(); }
@@ -341,11 +393,13 @@ TG.IncidentScene = function (game) {
     if (od === 'photo') return { step: 'photo', ico: '📸', short: '사진', label: '📸 사진', need: 0, closed: 0, hint: omsg('photo') };
     if (od === 'move') return { step: 'move', ico: '↗', short: '가차로', label: '↗ 가차로로', need: 0, closed: 0, hint: omsg('move') };
     if (od === 'moving') return { step: 'moving', ico: '↗', short: '옮기는 중', label: '↗ 옮기는 중', need: 0, closed: 0, hint: omsg('moving') };
+    if (CHK.indexOf(od) >= 0) return chkStep(od);
     if (od === 'moved') return { step: 'done', ico: '✅', short: '완료', label: '✅ 완료', need: 0, closed: 0, hint: omsg('moved') };
     if (!st) { var la = lanesAt(car); return { step: 'cone', label: '🚧 라바콘', need: la ? la.need : needOf(2), closed: 0, hint: hintOf(car, 'cone') }; }
     if (st.closed < st.need) return { step: 'cone', label: '🚧 라바콘', need: st.need, closed: st.closed, hint: st.closed ? msg('coneMore') : hintOf(car, 'cone') };
     if (st.queue && st.queue.length) return { step: 'laying', ico: '🚧', short: '놓는 중', label: '🚧 놓는 중', need: st.need, closed: st.closed, hint: hintOf(car, 'cone') };
     if (dark() && !st.flares.length) return { step: 'flare', label: '🔥 불꽃', need: st.need, closed: st.closed, hint: msg('flare') };
+    if (car.incident && car.incident.kind === 'crash' && (car.incident.chk || 0) < 3) return chkStep(CHK[car.incident.chk || 0]);   // 막은 뒤, 가드레일 밖·보도에서
     return { step: 'done', label: '🚧 완료', need: st.need, closed: st.closed, hint: msg('keep') };
   };
 
@@ -354,12 +408,12 @@ TG.IncidentScene = function (game) {
     if (!car || !car.incident) return false;
     if (car.incident.kind !== 'crash') return true;
     var od = self.orderOf(car); if (od !== 'block') return od === 'moved';   // 옮겼으면 끝 — 라바콘은 못 옮길 때만
-    if (!lanesAt(car)) return true;   // 차로가 하나뿐인 연결로·교외길은 막지 않는다 — 순찰차 방패와 무전으로 지킨다
+    if (!lanesAt(car)) return (car.incident.chk || 0) >= 3;   // 차로가 하나뿐인 연결로·교외길은 막지 않는다 — 순찰차 방패와 무전으로 지킨다
     var st = (S && S.car === car) ? S : null;
     if (!st || st.closed < st.need) return false;
     if (st.queue && st.queue.length) return false;   // 라바콘이 다 놓일 때까지(고속도로)
     if (dark() && !st.flares.length) return false;
-    return true;
+    return (car.incident.chk || 0) >= 3;
   };
 
   // 후미 안전조치 순찰차 — 무전(📡)으로 부른다. 현장 뒤 45m, 막은 차로(없으면 맨 바깥 차로)에 선다.
@@ -533,7 +587,7 @@ TG.IncidentScene = function (game) {
   };
   self.towDone = function () { if (TOW && TOW.car) TOW.car.towing = false; self.towCut(); TOW = null; };
   self.update = function (dt) {
-    moveTick(dt); viewTick(dt);
+    moveTick(dt); viewTick(dt); talkTick(dt);
     if (!S) return;
     queueTick(dt);
     if (S.third > 0 && !S.queue.length) {   // 3호차 — 라바콘이 다 놓인 뒤 막은 바깥 차로 맨 뒤쪽에
@@ -561,7 +615,7 @@ TG.IncidentScene = function (game) {
   };
 
   self.clear = function () {
-    self.towDone(); MV = null; VIEW = null; LOOSE.forEach(function (m) { scene.remove(m); }); LOOSE = [];
+    self.towDone(); MV = null; VIEW = null; endTalk(); LOOSE.forEach(function (m) { scene.remove(m); }); LOOSE = [];
     if (S && S.group) { scene.remove(S.group); }
     if (game.traffic && game.traffic.control) game.traffic.control.zones = [];
     S = null;
