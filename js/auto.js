@@ -403,6 +403,8 @@
       if (st.pt > 100) { endCase('정차가 안 됩니다 — 이번 건은 접습니다'); return; }
       var cf = [Math.sin(c.heading), Math.cos(c.heading)], cr = [-cf[1], cf[0]], back = (c.len + pl.len) / 2 + 2.3;
       var gx = c.pos.x - cf[0] * back, gz = c.pos.z - cf[1] * back, dx = pl.pos.x - gx, dz = pl.pos.z - gz, a = dx * cf[0] + dz * cf[1], e = dx * cr[0] + dz * cr[1];
+      var fe = city.frameAt(pl.pos.x, pl.pos.z, c.heading);   // 순찰차도 제 폭에 맞춰 길 오른쪽 끝(연석 0.3m)에 — 버스 뒤에서 차로 쪽으로 나와 서지 않게(v0.10.197)
+      if (fe.kind === 'grid' && !city.nearIntersectionZone(pl.pos.x, pl.pos.z) && Math.abs(e) < 6) e = fe.lateral - Math.min(fe.shoulder, city.halfOf(fe.axis, fe.idx) - 1.25);
       var last = st.crumbs[st.crumbs.length - 1];
       if (!last || Math.hypot(c.pos.x - last.x, c.pos.z - last.z) > 1.2) st.crumbs.push({ x: c.pos.x, z: c.pos.z });
       var stopped = c.mode === 'stopped';
@@ -425,7 +427,7 @@
         var vs = a < -0.25 ? Math.min(6, Math.sqrt(3.6 * (-a - 0.25)) + 0.5) : 0;
         approach(c.heading + Math.atan2(e, TG.clamp(-a * 0.55, 2.5, 10)), vs, dt, null);
         if (Math.abs(st.v) < 0.1) st.still = (st.still || 0) + dt; else st.still = 0;
-        if (st.still > 5 && (Math.abs(e) > 1.8 || a > 1.2 || a < -8)) { st.still = 0; st.retreat = a > -8; }
+        if (st.still > 5 && (Math.abs(e) > 0.6 || a > 1.2 || a < -8)) { st.still = 0; st.retreat = a > -8; }
         st.status = '대상 뒤에 정차합니다';
       }
     }

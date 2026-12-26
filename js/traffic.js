@@ -1031,14 +1031,27 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       }
       extraT = TG.clamp(shoulder - laneOffNow, 0, shoulder);   // 교차로 안에서는 다른 도로의 가로값이 잡힐 수 있다 — 범위를 묶는다
       car.yieldT += dt; target = Math.min(target, 5);
-      var moved = frame.lateral >= shoulder - 0.8;
+      // (v0.10.197) 소유자 2026-12-26 「안전을 위해 도로 우측으로 정차하여 단속을 하여야」 — 격자 도로에서는 경로점이 아니라 **길 모양**을 보고 오른쪽 끝(연석에서 0.3m)에 나란히 붙인다.
+      //  종전 방식은 연석을 넘어 보도에 오르거나(실측 88대 중 6대) 비스듬히 끝 차로에 걸쳐 섰다(2대).
+      car.yG = false;
+      if (frame.kind === 'grid' && !city.nearIntersectionZone(car.pos.x, car.pos.z)) {
+        var hY = TG.DIR_HEADING[TG.headingToDir(car.heading)];
+        if (Math.abs(TG.wrapAngle(car.heading - hY)) < 0.75 && Math.abs(frame.lateral) < city.halfOf(frame.axis, frame.idx) + 2.5) {
+          car.yG = true; car.yH = hY; car.yE = Math.min(shoulder, city.halfOf(frame.axis, frame.idx) - (car.wid || 1.85) / 2 - 0.3); car.yLat = frame.lateral;
+          if (car.yLane === undefined) car.yLane = frame.lateral - car.extra;
+          extraT = TG.clamp(frame.lateral - car.yLane, -2, shoulder);
+        }
+      }
+      car.yStill = car.yG && car.v < 0.15 ? (car.yStill || 0) + dt : 0;
+      if (!onLink && !car.yG) { extraT = 0; car.yLane = undefined; }   // 교차로 안·비스듬한 자리: 길을 따라 다 돌고 나서 붙인다(가로지르는 도로의 가로값으로 서지 않게)
+      var moved = car.yG ? (Math.abs(car.yE - frame.lateral) < 0.35 && Math.abs(TG.wrapAngle(car.heading - car.yH)) < 0.07) || (car.yStill > 2 && Math.abs(car.yE - frame.lateral) < 1) : onLink && frame.kind !== 'grid' && frame.lateral >= shoulder - 0.8;   // 앞이 막혀 더 못 붙는 자리는 1m 안이면 선 것으로
       var clear = (onLink || !city.nearIntersectionZone(car.pos.x, car.pos.z)) && car.yieldT > 1.2 && moved;
       if (!moved && !emergency) target = Math.max(target, Math.min(car.v, 3.5));
       if (clear) { target = 0; if (car.v < 0.05) car.mode = 'stopped'; }
       if (car.mode === 'stopped' && !clear) car.mode = 'yield';
-    } else if (car.mode === 'release') { car.yieldT -= dt; if (car.yieldT <= 0) car.mode = 'drive'; }
+    } else if (car.mode === 'release') { car.yG = false; car.yLane = undefined; car.yieldT -= dt; if (car.yieldT <= 0) car.mode = 'drive'; }
     var exR = car.clT > 0 ? 4.2 : 2.0;   // 중앙선 넘어 앞지르기는 빨리 넘어간다(느리면 블록 안에서 끝나지 않는다)
-    car.extra += TG.clamp(extraT - car.extra, -exR * dt, exR * dt);
+    if (car.yG && (car.mode === 'yield' || car.mode === 'stopped')) car.extra = extraT; else car.extra += TG.clamp(extraT - car.extra, -exR * dt, exR * dt);
     // T-Book 「자주 단속하는 20항목」 ⑬ 과속 · ⑭ 안전띠 · ⑰ 선팅 · ⑱ 밤 무등화 · ⑲ 안전거리(v0.10.36): 습관을 **눈으로 보면** 기록한다
     car.hbChk = (car.hbChk || 0) - dt;
     if (car.hbChk <= 0) {
@@ -1107,6 +1120,10 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
           var wPerp = tPerp + (rdA.axis === 'v' ? rA[0] : rA[1]) * car.extra;
           if (rdA.axis === 'v') { tx = cA + wPerp; tz = car.pos.z + fA[1] * L; } else { tz = cA + wPerp; tx = car.pos.x + fA[0] * L; }
         }
+      }
+      if (car.yG && car.mode === 'yield') {   // 오른쪽 끝 줄 위의 앞쪽 점을 겨눈다 — 줄에 가까워질수록 길과 나란해진다
+        var fG = [Math.sin(car.yH), Math.cos(car.yH)], eG = car.yE - car.yLat, LG = 3.6 + car.v * 0.6;
+        tx = car.pos.x + fG[0] * LG - fG[1] * eG; tz = car.pos.z + fG[1] * LG + fG[0] * eG;
       }
       var dh = TG.wrapAngle(Math.atan2(tx - car.pos.x, tz - car.pos.z) - car.heading), maxYaw = Math.max(0.9, car.v * 0.42);
       if (car.v > 0.05) car.heading += TG.clamp(dh, -maxYaw * dt, maxYaw * dt);

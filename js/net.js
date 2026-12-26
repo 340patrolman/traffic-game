@@ -493,6 +493,24 @@
   }
   function stopOf(L) { return (L.stopS !== null && L.stopS !== undefined ? L.stopS : L.len - 6.2) - 2.7; }   // 차 중심이 서는 자리 = 정지선 − 앞 범퍼까지(약 2.4m) − 여유
   function laneOff(L, lane, s) { if (L.laneC && L.laneC[lane] !== undefined) return L.laneC[lane] + (s === undefined ? 0 : L.drift(s)); return (lane - (L.lanes - 1) / 2) * (L.laneW || LANE_W) + (L.shift || 0); }
+  // 단속·양보로 설 때의 가로 자리(v0.10.197 · 소유자 2026-12-26 「안전을 위해 도로 우측으로 정차하여 단속을 하여야」): 맨 오른쪽 차로 가운데가 아니라 길 오른쪽 끝에 바짝
+function roadEdge(L, s) {   // 연석이 있는 자리(중심선에서 오른쪽 +m). 실제 도로 면 자료가 있으면 그 면의 끝을 짚는다
+    var k = Math.round(s / 3), C = L.edgeC || (L.edgeC = {}); if (C[k] !== undefined) return C[k];
+    var a = L.at(s), base = L.half + (MK && L.covered ? 0.9 : 0), o = laneOff(L, L.lanes - 1, s), M = MK && TGN.Marks.hasArea && !L.elev, q = o, on = function (v) { return TGN.Marks.onRoad(a.x - a.tz * v, a.z + a.tx * v); };
+    if (M && on(o)) { while (q < o + 9 && on(q + 0.25)) q += 0.25; base = q; }
+    return (C[k] = L.deckHi ? Math.min(base, L.deckHi - 0.9) : base);
+  }
+  function edgeOff(L, s, T) { var w = (T && T.w) || 1.9; return Math.max(laneOff(L, L.lanes - 1, s) - 0.6, roadEdge(L, s) - w / 2 - 0.25); }
+  // 그 가장자리에 다른 길(우회전 길·나란한 길)의 차로가 지나가면 서지 않는다
+  function edgeFree(L, s, T) {
+    var a = L.at(s), o = edgeOff(L, s, T), x = a.x - a.tz * o, z = a.z + a.tx * o, y = L.yAt(s);
+    if (o - laneOff(L, L.lanes - 1, s) > 5 || [-12, -6, 6].some(function (d) { return Math.abs(edgeOff(L, clamp(s + d, 0, L.len), T) - o) > 1.2; })) return false;   // 넓은 빈 면·들쭉날쭉한 자리
+    return !LINKS.some(function (M) {
+      if (M === L) return false; var n = Math.max(2, Math.ceil(M.len / 3));
+      for (var i = 0; i <= n; i++) { var ms = M.len * i / n, b = M.at(ms), dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > 400 || Math.abs(M.yAt(ms) - y) > 2.5) continue; if (Math.abs(dx * b.tx + dz * b.tz) > 2.2) continue; var lt = -dx * b.tz + dz * b.tx; for (var k = 0; k < M.lanes; k++) if (Math.abs(laneOff(M, k, ms) - lt) < 1.9) return true; }
+      return false;
+    });
+  }
   function chooseNext(L, lane, want) {
     var node = NODES[L.t]; if (!node) return null;
     var cands = [], tw = 0, allow = L.laneDirs && L.laneDirs[lane] ? L.laneDirs[lane] : null;
@@ -689,7 +707,7 @@
       if (c.s >= L.len) { c.ph = 'conn'; c.cs = c.s - L.len; c.s = L.len; }
     } else { c.cs += dist; }
     if (c.ph === 'link') {
-      var a = L.at(c.s), tlo = laneOff(L, c.lane, c.s) + (c.nudge || 0);
+      var a = L.at(c.s), tlo = c.edge ? edgeOff(L, c.s, c.T) : laneOff(L, c.lane, c.s) + (c.nudge || 0);
       if (c.isPatrol && TGN.blink && TGN.blink.hold(c, tlo, dt)) tlo = c.loff;   // 방향지시등을 먼저 켜고 옮긴다
       var dlo = clamp(tlo - c.loff, -1.7 * dt, 1.7 * dt); c.loff += dlo;
       c.x = a.x - a.tz * c.loff; c.z = a.z + a.tx * c.loff; c.h = Math.atan2(a.tx, a.tz) - (dt > 0 ? Math.atan2(dlo / dt, Math.max(c.v, 2.5)) : 0);
@@ -890,7 +908,7 @@
   TGN.render = function () { updateCamera(0.2); if (TGN.fsd) TGN.fsd.draw(0.2); renderer.render(scene, camera); updateHud(); };
   TGN.links = function () { return LINKS; }; TGN.nodes = function () { return NODES; }; TGN.clusters = function () { return CLUSTERS; };
   TGN.carTarget = 48;
-  TGN.setAuto = setAuto; TGN.auto = function () { return AUTO; }; TGN.patrol = function () { return PC; }; TGN.obst = OBST; TGN.planRoute = planRoute; TGN.laneOff = laneOff; TGN.carMesh = carMesh;
+  TGN.setAuto = setAuto; TGN.auto = function () { return AUTO; }; TGN.patrol = function () { return PC; }; TGN.obst = OBST; TGN.planRoute = planRoute; TGN.laneOff = laneOff; TGN.edgeOff = edgeOff; TGN.edgeFree = edgeFree; TGN.carMesh = carMesh;
   TGN.scene = function () { return scene; }; TGN.camera = function () { return camera; }; TGN.playerMesh = function () { return player; }; TGN.cars = function () { return cars; }; TGN.sun = function () { return sunLight; };
   TGN.makePatrol = makePatrol; TGN.stepCar = stepCar; TGN.laneClear = laneClear; TGN.removeCar = removeCar; TGN.rnd = rnd; TGN.placePlayer = placePlayer;
   TGN._h = { GB: GB, vtx: vtx, tri: tri, hex: hex, toMesh: toMesh, inPoly: inPoly, sigState: sigState, LANE_W: LANE_W, CELL: CELL,
