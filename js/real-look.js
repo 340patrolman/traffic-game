@@ -125,6 +125,7 @@ TG.RealLook = (function () {
     var W2 = low ? 1024 : 2048, rt = new T3.WebGLRenderTarget(W2, W2 / 4, { minFilter: T3.LinearFilter, magFilter: T3.LinearFilter, depthBuffer: false }); rt.texture.wrapS = T3.RepeatWrapping;
     L.setSky = function (p) {
       if (p) { ['top', 'mid', 'low', 'glow', 'cl', 'cd'].forEach(function (k) { if (p[k]) un['u' + k[0].toUpperCase() + k.slice(1)].value.set(p[k][0], p[k][1], p[k][2]); }); if (p.cloud !== undefined) un.uCloud.value = p.cloud; if (p.ground) L.envGround.setRGB(p.ground[0], p.ground[1], p.ground[2]); if (p.city) box.forEach(function (q) { q[0].setRGB(q[1] * p.city[0], q[1] * 0.98 * p.city[1], q[1] * 0.95 * p.city[2]); }); }
+      R.info.reset();   // 한 장면 안에서 두 번 구우면 three 가 굽는 판을 다시 올리지 않아(장면 번호로 센다) 반사 그림이 새까매진다 → 번호를 넘긴다
       var pm = new T3.PMREMGenerator(R), tm = R.toneMapping, old = L.envRT; R.toneMapping = T3.NoToneMapping; L.envRT = pm.fromScene(ES, 0.012, 0.5, 900); S.environment = L.envRT.texture; R.toneMapping = tm; pm.dispose(); if (old) old.dispose();
       quad(R, new T3.ShaderMaterial({ uniforms: un, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: 'varying vec2 vU;' + SKF + '\nvoid main() { float a = vU.x * 6.28318, e = vU.y * vU.y * 1.5708; vec3 d = vec3(sin(a) * cos(e), sin(e), cos(a) * cos(e)); vec3 c = sky(d); gl_FragColor = vec4(sqrt(clamp(c * 0.5, 0.0, 1.0)), 1.0); }' }), rt);
     };
