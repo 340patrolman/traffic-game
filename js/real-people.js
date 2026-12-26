@@ -1,11 +1,11 @@
 /* 🚶 실제처럼 근무(v0.10.196) — 사람과 라바콘. 몸 모양은 게임이 쓰던 js/people-data.js 그대로이고, 만화 외곽선을 빼고 실제 옷감·살결 재질로 바꾼다.
-   걸음은 발부터 정한다: 땅에 닿은 발은 걷는 속도만큼 정확히 뒤로 가고(미끄러짐 0), 거기에 맞춰 무릎·엉덩이 각도를 거꾸로 푼다(두 마디 역운동학). */
+   걸음은 발부터 정한다(js/gait.js). */
 TG.RealPeople = function (L) {
   var T3 = THREE, S = L.scene, self = this, HP = Math.PI / 2, list = this.list = [];
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; }
   function sm(t) { t = cl(t, 0, 1); return t * t * (3 - 2 * t); }
   var NF = 'float nl0 = dot(diffuseColor.rgb, vec3(0.30, 0.59, 0.11)); totalEmissiveRadiance += diffuseColor.rgb * rNight * (0.10 + 0.34 * smoothstep(0.22, 0.55, nl0));';   // 밤: 조끼·모자·라바콘 흰 띠가 불빛을 되비춘다(v0.10.200)
-  var skinM = L.mat({ vertexColors: true, skinning: true, roughness: 0.74, envMapIntensity: 0.85 }, { key: 'skin', fe: NF }), faceM = L.mat({ vertexColors: true, roughness: 0.42 }, { key: 'faceN', fe: NF }), propM = L.mat({ vertexColors: true, roughness: 0.5 }, { key: 'std' }), labs = {};
+  var skinM = L.mat({ vertexColors: true, skinning: true, side: T3.DoubleSide, roughness: 0.74, envMapIntensity: 0.85 }, { key: 'skin', fe: NF }), faceM = L.mat({ vertexColors: true, roughness: 0.42 }, { key: 'faceN', fe: NF }), propM = L.mat({ vertexColors: true, roughness: 0.5 }, { key: 'std' }), labs = {};
   function labM(src) { var k = src.uuid; return labs[k] || (labs[k] = L.mat({ map: src.map, roughness: 0.6 }, { key: 'lab', fe: NF })); }
   // 바닥에 닿는 자리 그늘
   var bc = document.createElement('canvas'); bc.width = bc.height = 64; var bx = bc.getContext('2d'), gd = bx.createRadialGradient(32, 32, 2, 32, 32, 32); gd.addColorStop(0, '#fff'); gd.addColorStop(0.45, '#777'); gd.addColorStop(1, '#000'); bx.fillStyle = gd; bx.fillRect(0, 0, 64, 64);
@@ -15,17 +15,11 @@ TG.RealPeople = function (L) {
     o = o || {}; this.o = o; this.kind = kind; var R = this.R = TG.Character.build(kind, o), G = R.glb, me = this; this.g = R.group; this.x = 0; this.y = 0.0; this.z = 0; this.h = 0; this.v = 0; this.ph = o.ph || 0; this.act = 'idle'; this.at = 0; this.look = 0; this.pose = {}; this.w = 0; this.face = [];
     if (!G) throw new Error('사람 자료 없음');
     G.root.traverse(function (q) { if (!q.isMesh) return; if (q.isSkinnedMesh) { if (q === G.mesh) { q.material = skinM; q.castShadow = q.receiveShadow = true; } else q.visible = false; } else { if (q === R.parts.baton) { q.material = propM; return; } q.material = q.material.map ? labM(q.material) : faceM; me.face.push(q); } });
-    var B = this.B = G.bones, r = G.M.rest, K = G.K; this.K = K; this.a = r.LeftUpLeg.distanceTo(r.LeftLeg) * K; this.b = r.LeftLeg.distanceTo(r.LeftFoot) * K; this.hip = r.LeftUpLeg.y * K; this.ank = r.LeftFoot.y * K; if (B.Head) B.Head.scale.set(0.86, 0.90, 0.92);
+    var B = this.B = G.bones, r = G.M.rest, K = G.K * (R.group.scale.y || 1); this.K = K;   /* 아이는 묶음이 0.62배라 다리 길이도 그만큼(전에는 빠뜨려 아이 발이 크게 미끄러졌다) */  this.a = r.LeftUpLeg.distanceTo(r.LeftLeg) * K; this.b = r.LeftLeg.distanceTo(r.LeftFoot) * K; this.hip = r.LeftUpLeg.y * K; this.ank = r.LeftFoot.y * K; this.gait = new TG.Gait(this.a, this.b, this.hip, this.ank, Math.abs(r.LeftUpLeg.x) * K); this.gait.ph = this.ph; if (B.Head) B.Head.scale.set(0.86, 0.90, 0.92);
     if (R.parts.eyes) R.parts.eyes.forEach(function (e) { e.scale.setScalar(0.78); });
     if (R.parts.baton) R.parts.baton.visible = false; S.add(this.g); list.push(this);
   }
-  // 두 마디 역운동학: 엉덩이에서 본 발목 자리 → 엉덩이·무릎 각
-  function leg(me, J, side, fz, fy, pitch) { var a = me.a, b = me.b, d = cl(Math.hypot(fz, fy), 0.2, (a + b) * 0.9995), bend = Math.PI - Math.acos(cl((a * a + b * b - d * d) / (2 * a * b), -1, 1)), al = Math.acos(cl((a * a + d * d - b * b) / (2 * a * d), -1, 1)), ph = Math.atan2(fz, -fy), hp = ph + al; J['hp' + side].rotation.set(-hp, 0, side === 'L' ? 0.02 : -0.02); J['kn' + side].rotation.set(bend, 0, 0); me['ft' + side] = hp - bend + pitch; }
-  // 걸음 한 바퀴에서 발 자리. p = 0~1 (0 = 뒤꿈치 닿음), du = 땅에 닿아 있는 비율, S = 닿아 있는 동안 몸이 나아간 거리
-  function step(p, du, St, lift) {
-    if (p < du) { var q = p / du, heel = sm((q - 0.60) / 0.40), z = St * (0.5 - q); return [z + heel * 0.055, heel * 0.075, q < 0.12 ? -0.22 * (1 - q / 0.12) : heel * 0.62]; }
-    var u = (p - du) / (1 - du), e = u * u * (3 - 2 * u); return [-St * 0.5 + 0.055 + (St - 0.055) * e, 0.075 * (1 - e) + Math.sin(Math.PI * u) * lift, 0.62 * (1 - sm(u / 0.55)) - 0.22 * sm((u - 0.5) / 0.5)];
-  }
+  // 걸음(발 자리·엉덩이 높이·두 마디 역운동학)은 js/gait.js — 게임·교실 사람과 같은 것(2026-12-26)
   var HOLD = { up: 1, sit: 1, phone: 1, talk: 1, photo: 1, push: 1, worry: 1, look: 1 };
   var ARM = {   // 팔·몸통 자세: [어깨x, 어깨y, 어깨z, 팔꿈치x] 왼쪽 · 오른쪽, 허리x
     idle: { L: [0.02, 0, 0.07, -0.16], R: [0.02, 0, -0.07, -0.16], t: 0 },
@@ -41,23 +35,20 @@ TG.RealPeople = function (L) {
   };
   Man.prototype.set = function (a) { if (this.act !== a) { this.act = a; this.at = 0; } };
   Man.prototype.update = function (dt, t, far) {
-    var J = this.R.joints, me = this, v = this.v, sp = Math.abs(v); this.at += dt; this.w += ((sp > 0.05 ? 1 : 0) - this.w) * Math.min(1, dt * 9); if (sp > 0.05) this.w = Math.max(this.w, 0.35);
-    // 걸음 수: 빠를수록 보폭과 걸음 수가 같이 는다(1.4 m/s 에서 1초에 1.95걸음)
-    var run = sp > 2.4, f = run ? 1.25 + sp * 0.10 : 0.52 + 0.32 * sp, du = run ? 0.40 : 0.60, St = sp / f * du; this.ph = (this.ph + dt * f * (v < 0 ? -1 : 1) + 1) % 1; if (sp < 0.03 && this.w < 0.1) this.ph = 0.1;
-    var lift = (run ? 0.20 : 0.065), a = step(this.ph, du, St, lift), b = step((this.ph + 0.5) % 1, du, St, lift), w = this.w, cr = this.crouch || 0;
-    // 엉덩이 높이: 닿아 있는 다리가 늘 닿을 수 있게
-    var R0 = this.a + this.b - 0.012, need = function (q) { return Math.sqrt(Math.max(0.05, R0 * R0 - q[0] * q[0])) + q[1]; }, hy = this.hip - this.ank, hw = Math.min(hy, need(a) + (this.ph > du ? 1 : 0), need(b) + ((this.ph + 0.5) % 1 > du ? 1 : 0)) - (run ? 0.03 : 0.008); this.hw = this.hw === undefined ? hw : this.hw + (hw - this.hw) * Math.min(1, dt * 14); var H = hy + (Math.min(this.hw, hw + 0.004) - hy) * w - cr * 0.44;
-    var za = a[0] * w, zb = b[0] * w; if (cr > 0) { za += cr * 0.20; zb -= cr * 0.24; } if (this.sit) { H = (this.a + this.b) * 0.56; za = zb = this.a * 0.96; }   // 걸터앉기(v0.10.200)
-    leg(this, J, 'L', za, a[1] * w - H, a[2] * w); leg(this, J, 'R', zb, b[1] * w - H + cr * 0.05, b[2] * w + cr * 0.75);
-    var P = ARM[this.act] || ARM.idle, k = Math.min(1, dt * 9), q = this.pose, sw = (this.act === 'carry' ? 0.05 : 0.34 + sp * 0.10) * w * Math.cos(this.ph * 6.2832), i, tr = [P.L[0] + (HOLD[this.act] ? 0 : sw), P.L[1], P.L[2], P.L[3] - (run ? 1.1 : 0.12) * w - Math.max(0, -sw) * 0.35, P.R[0] - (this.act === 'stop' || this.act === 'radio' ? 0 : sw), P.R[1], P.R[2], P.R[3] - (this.act === 'stop' || this.act === 'radio' ? 0 : (run ? 1.1 : 0.12) * w + Math.max(0, sw) * 0.35), P.t + (run ? 0.12 : 0.03) * w + cr * 0.72];
+    var J = this.R.joints, me = this, v = this.v, sp = Math.abs(v); this.at += dt; var GT = this.gait, cr = this.crouch || 0, X = this.x, Z = this.z;
+    GT.step(dt, X, Z, this.h, v); var w = this.w = GT.w, run = GT.run; this.ph = GT.ph; var H = GT.H - cr * 0.44;
+    if (this.sit) { H = (this.a + this.b) * 0.56; GT.pose(J, H, this.a * 0.96, this.a * 0.96); GT.f[0].ft = GT.f[0].hp - GT.f[0].kn; GT.f[1].ft = GT.f[1].hp - GT.f[1].kn; }   // 걸터앉기(v0.10.200)
+    else if (cr > 0) { GT.pose(J, H, GT.f[0].oz + cr * 0.20, GT.f[1].oz - cr * 0.24, 1); GT.f[1].ft += cr * 0.75; } else GT.pose(J, H);
+    this.ftL = GT.f[0].ft; this.ftR = GT.f[1].ft;
+    var P = ARM[this.act] || ARM.idle, k = 1 - Math.exp(-dt * 10), q = this.pose, sw = (this.act === 'carry' ? 0.05 : 0.34 + sp * 0.10) * w * Math.cos(this.ph * 6.2832), i, tr = [P.L[0] + (HOLD[this.act] ? 0 : sw), P.L[1], P.L[2], P.L[3] - (0.12 + 0.98 * run) * w - Math.max(0, -sw) * 0.35, P.R[0] - (this.act === 'stop' || this.act === 'radio' ? 0 : sw), P.R[1], P.R[2], P.R[3] - (this.act === 'stop' || this.act === 'radio' ? 0 : (0.12 + 0.98 * run) * w + Math.max(0, sw) * 0.35), P.t + (0.03 + 0.09 * run) * w + cr * 0.72];
     if (this.act === 'go') { var g = t * 1.5 % 1, s = g < 0.5 ? sm(g * 2) : 1 - sm(g * 2 - 1); tr[4] = -1.30 + s * 0.25; tr[5] = -0.75 + s * 0.35; tr[6] = -0.35; tr[7] = -0.25 - s * 1.55; tr[0] = 0.02; }
     if (this.act === 'slow') { tr[0] = -0.34; tr[2] = 1.18 + 0.42 * Math.sin(t * 4.4); tr[3] = -0.08; }   // 경광봉을 위아래로 크게 저어 천천히 오라고 한다
     if (cr > 0) { tr[4] = -0.95 * cr + tr[4] * (1 - cr); tr[5] = 0; tr[7] = -0.18 * cr + tr[7] * (1 - cr); if (this.act !== 'carry') { tr[0] = -0.35 * cr; tr[3] = -0.8 * cr; } }
-    if (!q.v) q.v = tr.slice(); for (i = 0; i < 9; i++) q.v[i] += (tr[i] - q.v[i]) * k; var V = q.v; if (sp > 0.05 && this.act !== 'carry') { V[0] += (tr[0] - V[0]) * Math.min(1, dt * 14); }
+    if (!q.v) q.v = tr.slice(); for (i = 0; i < 9; i++) q.v[i] += (tr[i] - q.v[i]) * k; var V = q.v; if (sp > 0.05 && this.act !== 'carry') { V[0] += (tr[0] - V[0]) * (1 - Math.exp(-dt * 16)); }
     J.shL.rotation.set(V[0], V[1], V[2]); J.elL.rotation.set(V[3], 0, 0); J.shR.rotation.set(V[4], V[5], V[6]); J.elR.rotation.set(V[7], 0, 0);
-    var br = Math.sin(t * 1.7 + this.x) * 0.006; this.R.parts.torso.rotation.set(V[8] + br, Math.sin(this.ph * 6.2832) * 0.05 * w, 0); this.lk = (this.lk || 0) + (cl(this.look, -1.1, 1.1) - (this.lk || 0)) * Math.min(1, dt * 6); J.neck.rotation.set(V[8] * -0.4, this.lk, 0);
+    var br = Math.sin(t * 1.7 + this.x) * 0.006; this.R.parts.torso.rotation.set(V[8] + br, Math.cos(this.ph * 6.2832) * -0.06 * w, -GT.sway * 0.9); this.lk = (this.lk || 0) + (cl(this.look, -1.1, 1.1) - (this.lk || 0)) * Math.min(1, dt * 6); J.neck.rotation.set(V[8] * -0.4, this.lk, 0);
     TG.Humans.sync(this.R); if (this.act === 'stop') this.B.RightHand.quaternion.multiply(WR); this.B.LeftFoot.quaternion.setFromAxisAngle(XA, this.ftL); this.B.RightFoot.quaternion.setFromAxisAngle(XA, this.ftR);
-    this.hipY = H + this.ank; this.g.position.set(this.x, this.y + (this.hipY - this.hip) - (this.hid ? 60 : 0), this.z); this.g.rotation.y = this.h; var fv = !far; if (this.fv !== fv) { this.fv = fv; this.face.forEach(function (m) { if (!m.material.map) m.visible = fv; }); }
+    this.hipY = H + this.ank; this.g.position.set(X + Math.cos(this.h) * GT.sway, this.y + (this.hipY - this.hip) - (this.hid ? 60 : 0), Z - Math.sin(this.h) * GT.sway); this.g.rotation.y = this.h; var fv = !far; if (this.fv !== fv) { this.fv = fv; this.face.forEach(function (m) { if (!m.material.map) m.visible = fv; }); }
   };
   var XA = new T3.Vector3(1, 0, 0), WR = new T3.Quaternion().setFromAxisAngle(XA, -1.35);
   Man.prototype.show = function (b) { this.g.visible = b; };

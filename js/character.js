@@ -209,18 +209,22 @@ TG.Character = (function () {
     return R;
   }
   function lerp(a, b, k) { return a + (b - a) * k; }
+  // 이 사람의 다리 길이(m)에 맞는 걸음. 키를 다시 맞추면(Humans.fit) 새로 만든다
+  function gaitOf(R) {
+    var gs = R.group.scale.y || 1, G = R.glb, K = G ? G.K * gs : gs, r; if (R.gait && R.gaitK === K) return R.gait; R.gaitK = K; r = G && G.M.rest;
+    var hip = r ? r.LeftUpLeg.y * K : R.hipY * K, ank = r ? r.LeftFoot.y * K : 0.09 * K, a = r ? r.LeftUpLeg.distanceTo(r.LeftLeg) * K : (hip - ank) * 0.51, b = r ? r.LeftLeg.distanceTo(r.LeftFoot) * K : (hip - ank) * 0.492, o = R.gait;
+    R.gait = new TG.Gait(a, b, hip, ank, r ? Math.abs(r.LeftUpLeg.x) * K : 0.105 * K); R.gait.hip0 = hip; R.gait.ank0 = ank; if (o) R.gait.ph = o.ph; return R.gait;
+  }
   // ---- 애니메이션 ----
   function animate(R, s, dt) {
     var J = R.joints, sp = s.speed || 0, run = sp > 2.4, amp = TG.clamp(sp / 1.5, 0, 1.35);
     if (R.kid) amp *= 0.82;                                                        // 어린이는 팔다리를 작게 흔든다(보폭이 짧다)
     R.t += dt;
-    var cad = R.kid ? 6.6 : 4.6;                                                   // 어린이는 보폭이 짧아 발걸음이 더 빠르다
-    if (s.moving) R.ph += dt * sp * cad; else { var k0 = R.ph % (Math.PI * 2); if (k0 > 0.05) R.ph += dt * 6; }   // 멈추면 발을 모은다
-    var ph = R.ph, k = Math.min(1, dt * 10);
-    var sw = Math.sin(ph) * (0.42 + 0.1 * amp) * amp;
-    // 다리: 앞으로 흔들 때(−) 무릎은 지나갈 때 굽힌다. 뒤로 찰 때 살짝 굽힘
-    function legPose(hp, kn, p) { var swing = -Math.sin(p) * (0.45 + 0.15 * (run ? 1 : 0)) * amp, bend = Math.max(0, Math.cos(p)) * (0.9 + 0.5 * (run ? 1 : 0)) * amp + Math.max(0, -Math.sin(p)) * 0.15 * amp; hp.rotation.x = lerp(hp.rotation.x, swing, k); kn.rotation.x = lerp(kn.rotation.x, bend, k); }
-    legPose(J.hpL, J.knL, ph); legPose(J.hpR, J.knR, ph + Math.PI);
+    // 다리·엉덩이 높이는 js/gait.js — 디딘 발이 땅에 붙어 있고, 멈추면 발을 모은다(2026-12-26 「걸음걸이 동작이 뚝뚝 끊어져」)
+    var GT = gaitOf(R), gp = R.group.position, par = R.group.parent, k = 1 - Math.exp(-dt * 11);
+    GT.step(dt, gp.x, gp.z, R.group.rotation.y, s.moving ? sp : 0, par && par.isScene ? null : { free: true }); GT.pose(J, GT.H);
+    var a0 = GT.ph * Math.PI * 2 - R.ph; R.ph += a0 - Math.round(a0 / (Math.PI * 2)) * Math.PI * 2;   // 0 = 왼발 뒤꿈치가 닿는 때 · π = 오른발(발소리가 여기에 맞는다)
+    var ph = R.ph + Math.PI / 2; amp = Math.min(amp, 1.35) * GT.w; R.feet = R.feet || {}; R.feet.L = GT.f[0].ft; R.feet.R = GT.f[1].ft;
     // 팔: 반대쪽 다리와 함께. 팔꿈치는 항상 약간 굽고, 앞으로 갈 때 더 굽는다
     var hand = s.hand > 0, ges = s.gesture || null;
     R.handAmt = lerp(R.handAmt, hand ? 1 : 0, Math.min(1, dt * 7)); R.gestureAmt = lerp(R.gestureAmt, ges ? 1 : 0, Math.min(1, dt * 6));
@@ -242,9 +246,9 @@ TG.Character = (function () {
     }
     J.shR.rotation.x = lerp(J.shR.rotation.x, rx, k); J.shR.rotation.z = lerp(J.shR.rotation.z, rz, k); J.elR.rotation.x = lerp(J.elR.rotation.x, rel, k);
     // 몸통: 위아래 흔들림·좌우 기울기·달릴 때 앞으로 숙임·숨쉬기
-    var bob = Math.abs(Math.cos(ph)) * (R.kid ? 0.055 : 0.035) * amp, breathe = (1 - Math.min(1, amp)) * Math.sin(R.t * 1.6) * 0.008;
-    R.group.position.y = (R.baseY || 0) + bob + breathe;
-    R.parts.torso.rotation.z = lerp(R.parts.torso.rotation.z, Math.sin(ph) * 0.035 * amp, k);
+    var breathe = (1 - Math.min(1, amp)) * Math.sin(R.t * 1.6) * 0.008;
+    R.group.position.y = (R.baseY || 0) + GT.H + GT.ank0 - GT.hip0 + breathe;
+    R.parts.torso.rotation.z = lerp(R.parts.torso.rotation.z, -GT.sway * 1.2, k);
     R.parts.torso.rotation.x = lerp(R.parts.torso.rotation.x, run ? -0.1 : -0.02 * amp, k);
     R.parts.torso.rotation.y = lerp(R.parts.torso.rotation.y, -Math.sin(ph) * 0.05 * amp, k);
     // 머리: 시선(look) + 가끔 두리번, 걷는 리듬에 살짝
@@ -326,7 +330,7 @@ TG.Character = (function () {
       J.elL.rotation.x = -0.22; J.elR.rotation.x = -0.22;
       J.neck.rotation.x = 0.06;
     }
-    rig.poseKind = kind;
+    rig.poseKind = kind; rig.feet = null; if (rig.gait) rig.gait.reset();
     rig.frozen = true;
     if (rig.glb) TG.Humans.sync(rig);
     return rig;

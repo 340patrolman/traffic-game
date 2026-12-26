@@ -33,8 +33,16 @@
   UI.idle = function () { };
 
   // ───────── 켜기 ─────────
-  function size() { var w = innerWidth, h = innerHeight; film.size(w, h, Math.min(window.devicePixelRatio || 1, film.L.q === 'low' ? 1.25 : 1.75)); }
-  var mt = 0; function loop(now) { requestAnimationFrame(loop); var dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now; tick(dt); }
+  // 화면이 느려지면 스스로 가볍게: 그림을 조금 성기게 → 그늘을 두 장면에 한 번. 빨라지면 되돌린다(2026-12-26 — 폰에서 걸음이 끊겨 보이지 않게)
+  var PM = 1, PR = 0, ema = 16, wait = 0, half = false, odd = 0, sdt = 1 / 60;
+  function size() { var w = innerWidth, h = innerHeight; PM = Math.min(window.devicePixelRatio || 1, film.L.q === 'low' ? 1.25 : 1.75); if (!PR || PR > PM) PR = PM; film.size(w, h, PR); }
+  function pace(ms) {
+    if (ms > 250 || document.hidden) return; ema += (ms - ema) * 0.05; wait -= ms; if (wait > 0) return; var min = Math.min(PM, 0.8), n = PR;
+    if (ema > 24 && PR > min) n = Math.max(min, PR * (ema > 38 ? 0.72 : 0.86)); else if (ema > 30 && !half) { half = true; wait = 3000; } else if (ema < 17.4 && half) { half = false; wait = 6000; } else if (ema < 17.4 && PR < PM && pace.up < 2) { n = Math.min(PM, PR * 1.12); pace.up++; }
+    if (n !== PR) { PR = n; size(); wait = n < PM ? 1600 : 4000; ema = 20; }
+  }
+  pace.up = 0;
+  var mt = 0; function loop(now) { requestAnimationFrame(loop); var ms = now - last, dt = Math.min(0.1, Math.max(0.001, ms / 1000)); last = now; pace(ms); sdt += (dt - sdt) * (Math.abs(dt - sdt) > 0.02 ? 0.6 : 0.2); /* 화면 간격이 들쭉날쭉해도 움직임은 고르게 */ var sm = film.L.renderer.shadowMap; if (half) { sm.autoUpdate = false; if (++odd % 2) sm.needsUpdate = true; } else sm.autoUpdate = true; tick(sdt); }
   function tick(dt) { if (running && !document.hidden) film.frame(dt); else if (document.body.dataset.scr === 'menu') { mt += dt; var a = mt * 0.045, c = film.cam; c.position.set(-14 + 9 * Math.sin(a), 4.6 + Math.sin(a * 1.7) * 0.8, 19 + 3 * Math.cos(a)); c.lookAt(1 + 3 * Math.sin(a * 0.6), 1.6, 5); var f = c.aspect < 1 ? 62 : 44; if (c.fov !== f) { c.fov = f; c.updateProjectionMatrix(); } film.still(dt); } }
   function boot() {
     var touch = 'ontouchstart' in window; film = new TG.SafeFilm($('cv'), UI, { q: LOW ? 'low' : (q ? q[1] : touch ? 'mid' : 'high'), keep: /[?&]keep=1/.test(location.search), auto: auto, face: +(/[?&]face=([123])/.exec(location.search) || [])[1] || 0 }); film.UI = UI; cards = TG.SafeStories.map(function (f) { return f(); }); size(); addEventListener('resize', size); film.setMood('day', 116, 36);
@@ -44,6 +52,6 @@
     try { fetch('data/laws.json?v=' + TG.VERSION).then(function (r) { return r.json(); }).then(function (j) { laws = j; }).catch(function () { }); } catch (e) { }
     $('load').classList.remove('on'); menu(); var s = /[?&]story=(\w+)/.exec(location.search); if (s) cards.forEach(function (c, i) { if (c.id === s[1]) start(i); }); requestAnimationFrame(loop);
   }
-  TG.safe = { get film() { return film; }, start: start, menu: menu, tick: tick, get cards() { return cards; }, UI: UI };
+  TG.safe = { get film() { return film; }, get pace() { return { pr: PR, max: PM, ms: ema, half: half }; }, start: start, menu: menu, tick: tick, get cards() { return cards; }, UI: UI };
   setTimeout(function () { try { boot(); } catch (e) { $('load').innerHTML = '<div style="text-align:center;padding:24px;line-height:1.6">이 기기에서는 3D 이야기를 열 수 없어요.<br>크롬이나 삼성 인터넷 새 판으로 열어 보세요.<br><a href="./" style="color:#ffc82e">게임 첫 화면으로</a></div>'; $('load').classList.add('on'); if (window.console) console.error(e); } }, 40);
 })();
