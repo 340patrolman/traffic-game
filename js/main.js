@@ -190,7 +190,10 @@
     };
     minimap.layers = layers;   // 미니맵에도 레이어를 겹쳐 그린다
     TG.audio.setMuted(!settings.sound);
-    TG.perf.onChange(function (scale, shadows) { world.sun.castShadow = shadows; });
+    TG.perf.onChange(function (scale, shadows) {
+      world.sun.castShadow = shadows;
+      if (TG.Skin && TG.Skin.on) { var pk = scale >= 0.95 ? 1 : 0.66 + 0.34 * (scale - 0.3) / 0.7; if (Math.abs(pk - (G.prK || 1)) > 0.03) { G.prK = pk; applyQuality(); } }   // 🖼 새 그림이 무거운 기기: 화면 점 수부터 줄인다(0.66배까지)
+    });
     if (isStress) { C.TRAFFIC_MAX = 40; C.PED_MAX = 40; log('stress 모드: 교통 최대 40, 행인 40'); }
 
     bindUI();
@@ -330,7 +333,7 @@
   function applyQuality() {
     var hq = settings.hq === true, dpr = window.devicePixelRatio || 1;
     if (hq && TG.Bloom) { if (!G.bloom) G.bloom = new TG.Bloom(renderer); G.bloom.on = true; } else if (G.bloom) { G.bloom.on = false; G.bloom.dispose(); }   // ✨ 빛 번짐은 고화질에서만
-    renderer.setPixelRatio(Math.min(dpr, hq ? (input.isTouch ? 2 : 3) : (input.isTouch ? 1.5 : 2)));
+    renderer.setPixelRatio(Math.min(dpr, hq ? (input.isTouch ? 2 : 3) : (input.isTouch ? 1.5 : 2)) * (G.prK || 1));
     if (world && world.sun && world.sun.shadow) {
       var sz = hq ? 4096 : 2048;
       if (world.sun.shadow.mapSize.x !== sz) {

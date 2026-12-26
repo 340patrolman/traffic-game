@@ -58,15 +58,17 @@ TG.Skin = (function () {
   S.mark = function (o) { o.traverse(function (m) { if (m.isMesh) { m.userData.st = true; m.castShadow = false; } }); S.dirty = true; };
   function markAll() { S.scene.children.forEach(function (o) { if (!o.isMesh || o.matrixAutoUpdate || o.userData.st || o.userData.noBake || o === L.dome) return; var g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); o.userData.st = true; o.castShadow = false; }); }
   S.area = null;
-  S.bake = function (x, z) {
-    markAll(); if (!S.city) { var hn = L.q === 'low' ? 210 : 260; S.roam = true; S.area = [x || 0, z || 0, hn]; S.dirty = false; S.beforeBake(x || 0, z || 0, hn); return L.bake(hn, x || 0, z || 0); } var c = S.city, X = c.xs, Z = c.zs, cx = (X[0] + X[X.length - 1]) / 2, cz = (Z[0] + Z[Z.length - 1]) / 2, h = Math.max(X[X.length - 1] - X[0], Z[Z.length - 1] - Z[0]) / 2 + 60, HM = L.q === 'low' ? 230 : 280;
+  var JOB = null;
+  function go(soft, h, x, z) { if (JOB) { JOB.drop(); JOB = null; } if (!soft) return L.bake(h, x, z); JOB = L.bakeJobs(h, x, z, 4); return 0; }   // 달리는 중이면 토막으로 나눠 굽는다(멎지 않게)
+  S.bake = function (x, z, soft) {
+    if (!L.beforeBake) L.beforeBake = S.beforeBake; markAll(); if (!S.city) { var hn = L.q === 'low' ? 210 : 260; S.roam = true; S.area = [x || 0, z || 0, hn]; S.dirty = false; return go(soft, hn, x || 0, z || 0); } var c = S.city, X = c.xs, Z = c.zs, cx = (X[0] + X[X.length - 1]) / 2, cz = (Z[0] + Z[Z.length - 1]) / 2, h = Math.max(X[X.length - 1] - X[0], Z[Z.length - 1] - Z[0]) / 2 + 60, HM = L.q === 'low' ? 230 : 280;
     var out = x !== undefined && Math.max(Math.abs(x - cx), Math.abs(z - cz)) > h - 20; S.roam = false;   // 도시 밖(연습 서킷·순환도로·따로 세운 무대)은 보는 자리를 가운데로
-    if (h > HM || out) { h = HM; cx = x === undefined ? cx : x; cz = z === undefined ? cz : z; S.roam = true; } S.area = [cx, cz, h]; S.dirty = false; S.beforeBake(cx, cz, h); return L.bake(h, cx, cz);
+    if (h > HM || out) { h = HM; cx = x === undefined ? cx : x; cz = z === undefined ? cz : z; S.roam = true; } S.area = [cx, cz, h]; S.dirty = false; return go(soft, h, cx, cz);
   };
-  S.focus = function (x, z) { L.focus(x, z); L.sun.target.updateMatrixWorld(); S.fx = x; S.fz = z; if (S.area && Math.max(Math.abs(x - S.area[0]), Math.abs(z - S.area[1])) > S.area[2] - (S.roam ? 95 : 20)) S.dirty = true; };
+  S.focus = function (x, z) { L.focus(x, z); L.sun.target.updateMatrixWorld(); S.fx = x; S.fz = z; if (S.area && Math.max(Math.abs(x - S.area[0]), Math.abs(z - S.area[1])) > S.area[2] - (S.roam ? 95 : 20)) S.moved = true; };
   var t0 = 0, lodT = 0, V = new T3.Vector3();
   S.frame = function (cam) {
-    var t = performance.now(), dt = Math.min(0.1, (t - t0) / 1000); t0 = t; L.U.rTime.value += dt; cam.getWorldPosition(V); L.dome.position.copy(V); if (!S.city && !S.net) return; if (S.dirty) S.bake(S.fx, S.fz);
+    var t = performance.now(), dt = Math.min(0.1, (t - t0) / 1000); t0 = t; L.U.rTime.value += dt; cam.getWorldPosition(V); L.dome.position.copy(V); if (!S.city && !S.net) return; if (S.moved && !S.dirty && !JOB) { var far0 = S.area && Math.max(Math.abs(S.fx - S.area[0]), Math.abs(S.fz - S.area[1])) > S.area[2] - 10; S.bake(S.fx, S.fz, !far0); } S.moved = false; if (S.dirty) S.bake(S.fx, S.fz); if (JOB) { JOB.shift()(); if (!JOB.length) JOB = null; }
     lod(V, cam);
   };
 
