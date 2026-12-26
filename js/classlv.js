@@ -177,7 +177,7 @@ TG.ClassLv = function (game) {
     ks.forEach(function (k) {
       var t = TR[k], l = lvOf(k), b2 = D[k].best;
       h += '<section class="cu-tr"><div class="cu-trh"><img alt="" src="' + badge(k, l) + '"><div><b>' + esc(t.icon + ' ' + t.name) + '</b><small>' + esc(t.who) + '</small><em>' + esc(lvLabel(k, l)) + ' / ' + t.L.length + '단계</em></div>' +
-        (l ? '<button class="cu-cert" data-clv="cert:' + k + '" title="확인증·수료증 그림">📜</button>' : '') + (only ? '' : '<button data-clv="go:' + t.mode + '">시작 ›</button>') + '</div><ol class="cu-lv">';
+        (l ? '<button class="cu-cert" data-clv="cert:' + k + '" title="확인증·수료증 그림">📜</button>' : '') + (only ? '' : '<button data-clv="go:' + t.mode + '">시작 ›</button>') + '</div><a class="cu-film" href="promo.html?class=' + k + '" target="_blank" rel="noopener" style="display:inline-block;margin:8px 0 2px;padding:9px 14px;border-radius:12px;background:rgba(250,204,21,.16);border:1.5px solid #facc15;color:#fde68a;font-weight:800;text-decoration:none">🎬 영상 이야기 먼저 보기</a><ol class="cu-lv">';
       t.L.forEach(function (L, i) { var ok = i < l, cur = i === l, n = needOf(t, L);
         h += '<li class="' + (ok ? 'ok' : cur ? 'cur' : 'lock') + '"><span>' + (ok ? '✅' : cur ? '▶' : '🔒') + ' ' + L.icon + ' ' + esc((t.nums ? 'Lv.' + (i + 1) + ' ' : '') + L.name) + '</span>' +
           (cur ? '<div class="cu-ms">' + Object.keys(n).map(function (id) { var q = b2[id] || 0, done = q >= n[id]; return '<i class="' + (done ? 'd' : '') + '">' + (done ? '✔ ' : '· ') + esc(t.m[id] || id) + (t.nums ? ' ' + stars(q) + (n[id] > q ? ' <u>(' + stars(n[id]) + ' 필요)</u>' : '') : '') + '</i>'; }).join('') + '</div>' : '') + '</li>'; });
