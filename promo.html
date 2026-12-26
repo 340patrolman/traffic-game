@@ -65,7 +65,7 @@ canvas#cv{position:fixed;inset:0;display:block;width:100%;height:100%}
 #menu h1{font-size:clamp(34px,8vmin,76px);font-weight:900;line-height:1.1;text-shadow:0 3px 18px rgba(6,16,38,.6)}
 #menu header p{font-size:clamp(17px,2.9vmin,26px);font-weight:700;margin-top:8px;text-shadow:0 2px 10px rgba(6,16,38,.7)}
 #menu header canvas{width:92px;height:92px;background:#fff;border-radius:10px;padding:5px;flex:none}
-#cards{display:flex;gap:14px;overflow-x:auto;padding:8px 22px 14px;scroll-snap-type:x mandatory;touch-action:pan-x;scrollbar-width:none}
+#cards{display:flex;gap:14px;overflow-x:auto;padding:8px 22px 14px;scroll-snap-type:x mandatory;scroll-padding:0 22px;touch-action:pan-x;scrollbar-width:none}
 .card{position:relative;flex:0 0 clamp(168px,25vw,250px);min-height:clamp(170px,28vh,240px);scroll-snap-align:start;text-align:left;display:flex;flex-direction:column;gap:6px;justify-content:flex-end;background:var(--paper);border-radius:24px;padding:18px;box-shadow:0 7px 0 #d9c98f,0 18px 34px rgba(4,12,28,.35)}
 .card:active{transform:translateY(5px);box-shadow:0 2px 0 #d9c98f}.card i{font-style:normal;font-size:clamp(46px,8.5vmin,74px);line-height:1;margin-bottom:auto}.card em{font-style:normal;font-size:15px;font-weight:800;color:var(--blue)}.card strong{font-size:clamp(20px,3vmin,27px);font-weight:900;line-height:1.22}.card u{position:absolute;right:14px;top:12px;text-decoration:none;font-size:30px;color:#f2a900}
 #filt{display:flex;gap:8px;overflow-x:auto;padding:0 22px 4px;scrollbar-width:none;touch-action:pan-x}#filt button{flex:none;font-size:17px;font-weight:800;color:#fff;background:rgba(12,20,34,.62);border-radius:999px;padding:10px 18px;min-height:44px}#filt button[aria-pressed=true]{background:var(--sun);color:var(--ink)}

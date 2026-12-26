@@ -45,5 +45,5 @@
     $('load').classList.remove('on'); menu(); var s = /[?&]story=(\w+)/.exec(location.search); if (s) cards.forEach(function (c, i) { if (c.id === s[1]) start(i); }); requestAnimationFrame(loop);
   }
   TG.safe = { get film() { return film; }, start: start, menu: menu, tick: tick, get cards() { return cards; }, UI: UI };
-  setTimeout(boot, 40);
+  setTimeout(function () { try { boot(); } catch (e) { $('load').innerHTML = '<div style="text-align:center;padding:24px;line-height:1.6">이 기기에서는 3D 이야기를 열 수 없어요.<br>크롬이나 삼성 인터넷 새 판으로 열어 보세요.<br><a href="./" style="color:#ffc82e">게임 첫 화면으로</a></div>'; $('load').classList.add('on'); if (window.console) console.error(e); } }, 40);
 })();

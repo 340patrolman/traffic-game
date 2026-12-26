@@ -165,7 +165,7 @@ TG.SafeFilm = function (cv, UI, o) {
   function draw(dt, dT) {
     var all = [], k; for (k in cars) if (!cars[k].def.patrol) all.push(cars[k]); (self.extraCars || []).forEach(function (c) { all.push(c); }); RC.update(all, cam); for (k in patrol) patrol[k].sync(wall);
     var d = cl(Math.abs(dT), 0, 0.06), far; for (k in pool) { var m = pool[k]; if (!m.g.visible) continue; } PP.update(Math.max(d, dt * 0.25), wall, cam); for (k in pool) if (pool[k].g.visible) { extra(pool[k], Math.max(d, dt * 0.35), wall); if (pool[k].cyc !== undefined) cyclist(pool[k]); mood2(pool[k]); } if (ST && ST.late) ST.late(self, T); if (self.after) self.after(dt, dT);
-    if (L.U.rNight.value > 0.3) lights.update(all.concat(Object.keys(patrol).map(function (p) { return patrol[p]; }).filter(function (p) { return p.g.visible; }))); if (fall) fall.update(dt); var c = C && C.foc ? acts[C.foc] || cars[C.foc] : null; if (c) L.focus(c.x, c.z); else { V.set(0, 0, -1).applyQuaternion(cam.quaternion); L.focus(cam.position.x + V.x * 14, cam.position.z + V.z * 14); } L.render(dt);
+    lights.update(L.U.rNight.value > 0.3 ? all.concat(Object.keys(patrol).map(function (p) { return patrol[p]; }).filter(function (p) { return p.g.visible; })) : []);   /* 낮에도 불러야 밤 이야기의 앞등 빛이 남지 않는다 */ if (fall) fall.update(dt); var c = C && C.foc ? acts[C.foc] || cars[C.foc] : null; if (c) L.focus(c.x, c.z); else { V.set(0, 0, -1).applyQuaternion(cam.quaternion); L.focus(cam.position.x + V.x * 14, cam.position.z + V.z * 14); } L.render(dt);
   }
   self.still = function (dt) { draw(dt, dt); };
   function autoPick() { var P = C.pick.o, i; for (i = 0; i < P.length; i++) if (!P[i].ok && !played[P[i].go]) return i; for (i = 0; i < P.length; i++) if (P[i].ok) return i; return 0; }
