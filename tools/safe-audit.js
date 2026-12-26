@@ -23,6 +23,9 @@ TG.safeAudit = function (id, D) {
       for (j in A) if (j < k && !A[j].hidd && m.lift === undefined && Math.hypot(A[j].x - m.x, A[j].z - m.z) < 0.42) add('pp' + j + k, j + ' 와 ' + k + ' 겹침', T);
       (st.poles || []).forEach(function (p) { var x = p[0] !== undefined ? p[0] : p.x, z = p[1] !== undefined ? p[1] : p.z; if (Math.hypot(x - m.x, z - m.z) < 0.26) add('pp' + k + x, k + ' 가 기둥에 닿음', T); });
       prev[k] = [m.x, m.z]; }
+    if (!F.povCar && dT > 0) {   // 카메라 바로 앞을 기둥이나 사람이 가리는가(화면의 큰 덩어리)
+      var cam = F.L.camera, e = cam.matrixWorld.elements, hw = Math.tan(cam.fov * Math.PI / 360) * cam.aspect, blk = function (x, z, r, lim, name) { var dx = x - cam.position.x, dz = z - cam.position.z, f = -(dx * e[8] + dz * e[10]), sd = dx * e[0] + dz * e[2]; if (f > -0.1 && f < lim && Math.abs(sd) - r < Math.max(f, 0.05) * hw) add('cam' + name + s.br + s.clip, '카메라 앞을 ' + name + ' 이(가) 가림 ' + f.toFixed(2) + 'm', T); };
+      (st.poles || []).forEach(function (p) { blk(p[0] !== undefined ? p[0] : p.x, p[1] !== undefined ? p[1] : p.z, 0.12, 1.5, '기둥'); }); for (k in A) if (!A[k].hidd && A[k].y + 1.6 > cam.position.y - 0.3) blk(A[k].x, A[k].z, 0.2, 0.7, k); }
     for (j in C) { c = C[j]; var ax = Math.abs(c.x), az = Math.abs(c.z), fx = Math.sin(c.h), fz = Math.cos(c.h);
       if (ax > 9 && az < 3.6 && Math.abs(fx) > 0.9 && fx * c.z < 0) add('wrong' + j, j + ' 역주행', T); if (az > 9 && ax < 3.6 && Math.abs(fz) > 0.9 && fz * c.x > 0) add('wrong' + j, j + ' 역주행', T);
       if (dT > 0 && prev['c' + j]) { var o = prev['c' + j], d = (DIM[c.def.type] || DIM.sedan)[0], L = 14.9, main = Math.abs(fx) > 0.9 && az < 3.6, a0 = main ? -(o[0] * Math.sign(fx)) : -(o[1] * Math.sign(fz)), a1 = main ? -(c.x * Math.sign(fx)) : -(c.z * Math.sign(fz)), red = main ? sig[0] === 'r' : sig[0] === 'g' || sig[0] === 'y'; if (red && a0 - d >= L && a1 - d < L) add('red' + j + s.br, j + ' 빨간불에 정지선 넘음', T); }
