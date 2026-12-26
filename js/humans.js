@@ -45,6 +45,7 @@ TG.Humans = (function () {
     if (mats.ink) return mats.ink;
     var m = mats.ink = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x1a1c26).convertSRGBToLinear(), side: THREE.BackSide, skinning: true });
     m.onBeforeCompile = function (s) { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.0045;'); };
+    if (TG.Skin && TG.Skin.on) m.visible = false;   // 사실적인 그림에서는 만화 테두리를 그리지 않는다
     return m;
   }
   // 등판·가슴 글자판

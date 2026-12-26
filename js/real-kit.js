@@ -27,9 +27,10 @@ TG.RealKit = function (L) {
     g.fillStyle = 'rgba(0,0,0,.30)'; g.fillRect(x * s, Y * s, w * s, 0.10 * s); g.fillStyle = 'rgba(0,0,0,.14)'; g.fillRect(x * s, Y * s, 0.06 * s, h * s);
   };
   Face.prototype.grain = function (k) { var c = this.c, g = this.g, d = g.getImageData(0, 0, c.width, c.height), a = d.data, r = TG.makeRNG(3); for (var i = 0; i < a.length; i += 4) { var v = 1 + (r() - 0.5) * k; a[i] *= v; a[i + 1] *= v; a[i + 2] *= v; } g.putImageData(d, 0, 0); };
-  Face.prototype.mat = function (o) {
+  Face.prototype.mat = function (o, cell) {
     this.grain(0.07); var W = this.hgt.width, H = this.hgt.height, d = this.gh.getImageData(0, 0, W, H).data, h = new Float32Array(W * H), i; for (i = 0; i < h.length; i++) h[i] = d[i * 4] / 255; var rm = L.tex(this.rgh, { lin: 1 });
-    return L.mat(Object.assign({ map: L.tex(this.c), normalMap: L.tex(L.normalFrom(h, W, 3.2, H), { lin: 1 }), normalScale: new T3.Vector2(0.9, 0.9), roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: 1.0 }, o || {}), { key: 'face', un: { rMac: { value: L.macro() } }, fp: 'uniform sampler2D rMac;\n', fc: 'float fa = texture2D(rMac, vec2((vRW.x + vRW.z) / 70.0, vRW.y / 46.0)).r, fb = texture2D(rMac, vec2((vRW.x + vRW.z) / 9.0, vRW.y / 60.0)).b; diffuseColor.rgb *= (0.86 + 0.26 * fa) * (0.92 + 0.14 * fb); diffuseColor.rgb *= mix(0.80, 1.0, smoothstep(0.0, 5.0, vRW.y));' });
+    return L.mat(Object.assign({ map: L.tex(this.c), normalMap: L.tex(L.normalFrom(h, W, 3.2, H), { lin: 1 }), normalScale: new T3.Vector2(0.9, 0.9), roughnessMap: rm, metalnessMap: rm, roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: 1.0 }, o || {}), { key: 'face', un: { rMac: { value: L.macro() }, rCell: { value: new T3.Vector4(cell[0], cell[1], cell[2] || 0, cell[3] || 0) } }, fp: 'uniform sampler2D rMac; uniform vec4 rCell;\n', fc: 'float fa = texture2D(rMac, vec2((vRW.x + vRW.z) / 70.0, vRW.y / 46.0)).r, fb = texture2D(rMac, vec2((vRW.x + vRW.z) / 9.0, vRW.y / 60.0)).b; diffuseColor.rgb *= (0.86 + 0.26 * fa) * (0.92 + 0.14 * fb); diffuseColor.rgb *= mix(0.80, 1.0, smoothstep(0.0, 5.0, vRW.y));',
+      fe: 'if (rNight > 0.0) { float gl = smoothstep(0.38, 0.45, metalnessFactor); vec2 cu = vUv * rCell.xy; float cx = floor(cu.x); if (rCell.z > 0.5) cx = cx * 2.0 + step(0.72, fract(cu.x)); float hs = fract(sin(dot(vec3(cx, floor(cu.y), floor(vRW.x / 9.0) + floor(vRW.z / 9.0) * 3.0 * 0.0), vec3(12.99, 78.23, 37.7))) * 43758.5); float on = rCell.w > 0.5 ? 1.0 : step(1.0 - 0.52 * rNight, hs); vec3 wc = mix(vec3(1.0, 0.72, 0.42), vec3(0.86, 0.93, 1.0), step(0.72, fract(hs * 7.3))); totalEmissiveRadiance += gl * on * wc * (0.10 + 0.34 * fract(hs * 3.7)) * (0.4 + 1.6 * dot(diffuseColor.rgb, vec3(0.5))) * 2.2 * rNight; }' });
   };
   var F = {};
   function face(k) {
@@ -49,7 +50,7 @@ TG.RealKit = function (L) {
       if (br) { for (j = 0; j < 132; j++) for (i = -1; i < 53; i++) { var bx = i * 0.23 + (j % 2) * 0.115, v = 0.82 + r() * 0.36; f.r(bx + 0.008, j * 0.075 + 0.006, 0.214, 0.063, { c: 'rgb(' + [150 * v | 0, 88 * v | 0, 66 * v | 0] + ')', h: 135 }); } } else if (tl) { for (j = 0; j < 33; j++) for (i = 0; i < 20; i++) f.r(i * 0.6 + 0.008, j * 0.3 + 0.008, 0.584, 0.284, { c: 'rgb(' + [208, 202, 190].map(function (v2) { return v2 + (r() - 0.5) * 18 | 0; }) + ')', h: 132, r: 120 }); } else { for (j = 0; j < 11; j++) for (i = 0; i < 10; i++) f.r(i * 1.2 + 0.012, j * 0.9 + 0.012, 1.176, 0.876, { c: 'rgb(' + [122, 122, 123].map(function (v3) { return v3 + (r() - 0.5) * 16 | 0; }) + ')', h: 134, r: 120 }); }
       for (j = 0; j < 3; j++) for (i = 0; i < (tl ? 3 : 4); i++) { var ww = tl ? 3.3 : 2.1, cx = tl ? 0.35 + i * 4 : 0.45 + i * 3; f.r(cx - 0.12, j * fl + 0.78, ww + 0.24, 0.12, { c: '#b9b4a8', h: 180, r: 200 }); f.win(cx, j * fl + 0.92, ww, 1.85, r, { n: tl ? 3 : 2, tr: 0.68, fc: br ? '#e4e2dc' : '#8e9497' }); }
     }
-    return (F[k] = { m: f.mat(), w: f.w, h: f.h });
+    return (F[k] = { m: f.mat(null, { apt: [2, 5, 1], hosp: [6, 4], dept: [3, 3], hotel: [4, 4], office: [8, 4], inst: [4, 4], low1: [3, 3] }[k] || [4, 3]), w: f.w, h: f.h });
   }
   // 1층 상가 띠 40m: 유리문·간판(업종 이름만 — 실제 상호 아님)
   function shops() {
@@ -57,9 +58,9 @@ TG.RealKit = function (L) {
     for (var i = 0; i < 10; i++) { var x = i * 4; f.r(x, 0, 0.3, 5, { c: '#8f8b84', h: 170, r: 190 }); f.r(x + 0.3, 0, 3.7, 0.35, { c: '#5e5a55', h: 150, r: 170 }); f.win(x + 0.36, 0.35, 2.3, 2.75, r, { n: 2, t0: '#6d7f8a', t1: '#4d5b63', fc: '#2f3235' }); g.fillStyle = 'rgba(255,214,150,' + (0.10 + r() * 0.22) + ')'; g.fillRect((x + 0.36) * s, (5 - 3.1) * s, 2.3 * s, 2.0 * s); f.win(x + 2.75, 0.05, 1.15, 3.05, r, { n: 1, t0: '#73848e', t1: '#55636b', fc: '#2f3235' });
       for (var q = 0; q < 5; q++) { g.fillStyle = ['#c9b48f', '#93a58c', '#b9705a', '#d8cfc0', '#6d7f97'][(q + i) % 5]; g.globalAlpha = 0.5; g.fillRect((x + 0.5 + q * 0.43) * s, (5 - 0.4 - 0.5 - r() * 0.7) * s, 0.34 * s, (0.5 + r() * 0.4) * s); g.globalAlpha = 1; }
       f.r(x + 0.32, 3.3, 3.64, 1.15, { c: B[i], h: 215, r: 120 }); g.fillStyle = '#fff'; g.font = '800 ' + (0.72 * s | 0) + 'px "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(N[i], (x + 2.14) * s, (5 - 3.86) * s, 3.2 * s); f.r(x + 0.3, 4.55, 3.7, 0.45, { c: '#a49f95', h: 160, r: 200 }); }
-    return (F.shop = { m: f.mat(), w: 40, h: 5 });
+    return (F.shop = { m: f.mat(null, [10, 1, 0, 1]), w: 40, h: 5 });
   }
-  function lobby() { if (F.lob) return F.lob; var f = new Face(12, 5, low ? 512 : 1024), r = TG.makeRNG(6); f.r(0, 0, 12, 5, { c: '#8d8a84', h: 128, r: 110 }); for (var i = 0; i < 4; i++) { f.win(i * 3 + 0.35, 0.12, 2.4, 3.9, r, { n: 2, tr: 0.7, t0: '#7c93a2', t1: '#566874', fc: '#54595d' }); } f.r(0, 4.2, 12, 0.8, { c: '#b7b2a8', h: 175, r: 120 }); return (F.lob = { m: f.mat(), w: 12, h: 5 }); }
+  function lobby() { if (F.lob) return F.lob; var f = new Face(12, 5, low ? 512 : 1024), r = TG.makeRNG(6); f.r(0, 0, 12, 5, { c: '#8d8a84', h: 128, r: 110 }); for (var i = 0; i < 4; i++) { f.win(i * 3 + 0.35, 0.12, 2.4, 3.9, r, { n: 2, tr: 0.7, t0: '#7c93a2', t1: '#566874', fc: '#54595d' }); } f.r(0, 4.2, 12, 0.8, { c: '#b7b2a8', h: 175, r: 120 }); return (F.lob = { m: f.mat(null, [4, 1, 0, 1]), w: 12, h: 5 }); }
 
   // ───────── 나무 잎 ─────────
   var n = 256, c = L.canvas(n), g = c.getContext('2d'), r = TG.makeRNG(21), i, k; g.clearRect(0, 0, n, n);

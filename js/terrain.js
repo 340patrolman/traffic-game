@@ -709,7 +709,7 @@ TG.buildTerrain = function (scene, city, cfg) {
   function shoulderOf(p) { return p.f > 0.5 ? cfg.HW_SHOULDER : (p.link.oneWay ? 3.4 : cfg.SHOULDER_OFF); }
 
   // ---------- 메시 ----------
-  var G = TG.GeoBuilder, lambertVC = new THREE.MeshLambertMaterial({ vertexColors: true });
+  var G = TG.GeoBuilder, lambertVC = TG.Skin && TG.Skin.on ? TG.Skin.solid() : new THREE.MeshLambertMaterial({ vertexColors: true });
   TG.mats = TG.mats || { road: [], ground: [] }; TG.mats.ground.push(lambertVC);
   function mesh(geo, mat, cast, receive) { var m = new THREE.Mesh(geo, mat); m.castShadow = !!cast; m.receiveShadow = !!receive; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); return m; }
   function rgb(hex) { return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]; }
@@ -738,7 +738,7 @@ TG.buildTerrain = function (scene, city, cfg) {
   }
   for (var iz2 = 0; iz2 < NZ - 1; iz2++) for (var ix2 = 0; ix2 < NX - 1; ix2++) { var a0 = iz2 * NX + ix2, b0 = a0 + 1, c0 = a0 + NX, d0 = c0 + 1; ti.push(a0, c0, b0, b0, c0, d0); }
   tg.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); tg.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); tg.setIndex(ti); tg.computeVertexNormals();
-  mesh(tg, lambertVC, false, true);
+  var SK = TG.Skin && TG.Skin.on ? TG.Skin : null; mesh(tg, SK ? SK.earth() : lambertVC, false, true);
 
   var waterMat = new THREE.MeshLambertMaterial({ map: TG.tex.water(), transparent: true, opacity: 0.88 });
   var wg = new G(); wg.rect(1120, 100, 700, 2300, 0, -1.0, 0xffffff);
@@ -1027,10 +1027,10 @@ TG.buildTerrain = function (scene, city, cfg) {
     gantry(ring, ((ex.atIndex - 45) % ring.N + ring.N) % ring.N, '↗ ' + info[0] + ' 출구 500m|' + info[1], '본선|계속 주행');
     gantry(ring, ((ex.atIndex - 12) % ring.N + ring.N) % ring.N, '↗ ' + info[0] + ' 출구|' + info[1] + ' · 우측', '본선|계속 주행');
   });
-  mesh(busTextGeo.build(), new THREE.MeshBasicMaterial({ map: TG.tex.roadText('버스전용', '#2f6fd6'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false, false);
+  mesh(busTextGeo.build(), SK ? SK.text(TG.tex.roadText('버스전용', '#2f6fd6')) : new THREE.MeshBasicMaterial({ map: TG.tex.roadText('버스전용', '#2f6fd6'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false, false);
   var roadMatT = new THREE.MeshLambertMaterial({ map: TG.tex.asphalt(), vertexColors: true }); roadMatT.userData.asphalt = true; TG.mats.road.push(roadMatT);
-  mesh(road.build(), roadMatT, false, true);
-  mesh(mark.build(), new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), false, false);
+  mesh(road.build(), SK ? SK.link() : roadMatT, false, true);
+  mesh(mark.build(), SK ? SK.marks() : new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), false, !!SK);
   Object.keys(signFaces).forEach(function (k) {
     var tex = k.indexOf('hw:') === 0 ? TG.tex.hwSign(k.slice(3)) : TG.tex.sign(k);
     mesh(signFaces[k].build(), new THREE.MeshBasicMaterial({ map: tex, transparent: true }), false, false);   // 뒷면에 글씨가 거울로 비치지 않게 단면
@@ -1050,6 +1050,7 @@ TG.buildTerrain = function (scene, city, cfg) {
   function tree(x, z, sc, dark) {
     if (!treeOK(x, z)) { treeSkip++; return; }
     var y = groundAt(x, z), col = dark ? [0x3f6b32, 0x476f38, 0x385f2c][placed % 3] : [0x4f8a3a, 0x5c9a42, 0x437a33][placed % 3];
+    if (SK) { SK.tree(x, y - 0.1, z, sc * 0.92, dark); TG.facReg('tree', x, z, 0.22 * sc, y, y + 2.4 * sc); placed++; return; }
     trees.cylinder(x, y, z, 0.22 * sc, 0.16 * sc, 2.4 * sc, 5, 0x6b4a2b); TG.facReg('tree', x, z, 0.22 * sc, y, y + 2.4 * sc);
     trees.cylinder(x, y + 1.6 * sc, z, 2.1 * sc, 0.9 * sc, 2.2 * sc, 6, col, false);
     trees.cylinder(x, y + 3.2 * sc, z, 1.6 * sc, 0.6 * sc, 2.0 * sc, 6, col, false);
@@ -1111,9 +1112,10 @@ TG.buildTerrain = function (scene, city, cfg) {
     if (farFromRoad(UM.x, UM.z, 40)) {
       var y0 = groundAt(UM.x, UM.z);
       // GeoBuilder.cylinder 의 반경은 (아래, 위) 순서다 — 뒤집어 넣으면 사발처럼 위가 벌어진다.
-      props.cylinder(UM.x, y0, UM.z, UM.r, UM.r * 0.72, UM.h * 0.42, 26, 0x6f8f52, true);
+      if (SK) SK.hill({ x: UM.x, y: y0, z: UM.z, r: UM.r, h: UM.h });
+      else { props.cylinder(UM.x, y0, UM.z, UM.r, UM.r * 0.72, UM.h * 0.42, 26, 0x6f8f52, true);
       props.cylinder(UM.x + 6, y0 + UM.h * 0.42, UM.z - 4, UM.r * 0.72, UM.r * 0.40, UM.h * 0.36, 24, 0x5f8348, true);
-      props.cylinder(UM.x + 10, y0 + UM.h * 0.78, UM.z - 7, UM.r * 0.40, UM.r * 0.10, UM.h * 0.24, 20, 0x54783f, true);
+      props.cylinder(UM.x + 10, y0 + UM.h * 0.78, UM.z - 7, UM.r * 0.40, UM.r * 0.10, UM.h * 0.24, 20, 0x54783f, true); }
       // 산의 숲. **경사면 높이를 원뿔 식으로 정확히 구해 그 위에 세운다** — 대충 놓으면 나무가 산 속에 파묻힌다.
       function slopeY(ur) {                                         // 아래 원뿔: 바닥 반경 r → 위 0.72r, 높이 h*0.42
         if (ur >= UM.r) return y0;
@@ -1121,7 +1123,7 @@ TG.buildTerrain = function (scene, city, cfg) {
         if (ur >= UM.r * 0.40) return y0 + UM.h * 0.42 + (UM.r * 0.72 - ur) / (UM.r * 0.32) * UM.h * 0.36;
         return y0 + UM.h * 0.78;
       }
-      for (var ut = 0; ut < 54; ut++) {
+      for (var ut = 0; ut < (SK ? 0 : 54); ut++) {
         var ua = ut * 2.399, ur = UM.r * (0.42 + 0.56 * ((ut % 8) / 8));
         var ux = UM.x + Math.cos(ua) * ur, uz = UM.z + Math.sin(ua) * ur;
         var uy = slopeY(ur) + 0.2;

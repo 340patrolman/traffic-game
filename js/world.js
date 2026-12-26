@@ -214,9 +214,9 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
 
   TG.buildWorld = function (scene, city, cfg) {
     var SW = cfg.SIDEWALK_W, xs = city.xs, zs = city.zs, hV = city.halfV, hH = city.halfH, EXT = city.EXT;
-    var statics = [];
+    var statics = [], SK = TG.Skin && TG.Skin.on ? TG.Skin : null;   // 🖼 사실적인 그림층(js/skin.js)
     function addMesh(geo, mat, cast, receive) { var m = new THREE.Mesh(geo, mat); m.castShadow = !!cast; m.receiveShadow = !!receive; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); statics.push(m); return m; }
-    var lambertVC = new THREE.MeshLambertMaterial({ vertexColors: true });
+    var lambertVC = SK ? SK.solid() : new THREE.MeshLambertMaterial({ vertexColors: true });
     TG.mats = TG.mats || { road: [], ground: [] }; TG.mats.ground.push(lambertVC);
     var basicVC = new THREE.MeshBasicMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
 
@@ -227,7 +227,7 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
     for (var i = 0; i < xs.length; i++) { var sv = city.hasStub('v', i, 0), za = zs[0] - (sv ? EXT : hH[0]), zb = zL + (sv ? EXT : hH[zs.length - 1]); road.rect(xs[i], (za + zb) / 2, hV[i] * 2, zb - za, 0, 0.05, 0xffffff, 8); }
     for (var j = 0; j < zs.length; j++) { var sh = city.hasStub('h', j, 0), xa = xs[0] - (sh ? EXT : hV[0]), xb = xL + (sh ? EXT : hV[xs.length - 1]); road.rect((xa + xb) / 2, zs[j], xb - xa, hH[j] * 2, 0, 0.05, 0xffffff, 8); }
     var roadMatW = new THREE.MeshLambertMaterial({ map: TG.tex.asphalt(), vertexColors: true }); roadMatW.userData.asphalt = true; TG.mats.road.push(roadMatW);
-    addMesh(road.build(), roadMatW, false, true);
+    if (SK) SK.road(city, cfg); else addMesh(road.build(), roadMatW, false, true);
 
     // 보도 + 연석 + 공원
     var walk = new GeoBuilder(), curb = new GeoBuilder();
@@ -241,11 +241,11 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
     var o0 = xs[0] - hV[0], o1 = xs[xs.length - 1] + hV[xs.length - 1], p0 = zs[0] - hH[0], p1 = zs[zs.length - 1] + hH[zs.length - 1];
     slab(o0 - SW, p0 - SW, o1 + SW, p0); slab(o0 - SW, p1, o1 + SW, p1 + SW); slab(o0 - SW, p0, o0, p1); slab(o1, p0, o1 + SW, p1);
     var walkMat = new THREE.MeshLambertMaterial({ map: TG.tex.paving(), vertexColors: true }); TG.mats.road.push(walkMat);
-    addMesh(walk.build(), walkMat, false, true);
-    addMesh(curb.build(), lambertVC, false, true);
+    addMesh(walk.build(), SK ? SK.walk() : walkMat, false, true);
+    addMesh(curb.build(), SK ? SK.curb() : lambertVC, false, true);
     var park = new GeoBuilder();
     city.parks.forEach(function (p) { park.rect((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, p.x1 - p.x0, p.z1 - p.z0, 0, 0.21, 0x6f9a4c); });
-    addMesh(park.build(), lambertVC, false, true);
+    addMesh(park.build(), SK ? SK.park() : lambertVC, false, true);
 
     // 노면 표시: 중앙 황색 복선, 차로 경계(4차로면 3.7 점선), 가장자리 실선
     var mk = new GeoBuilder(), Y = 0.07, YEL = 0xf0c000, WHT = 0xf2f2ee;
@@ -353,22 +353,24 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
         }
       }
     }
-    addMesh(mk.build(), basicVC, false, false);
+    addMesh(mk.build(), SK ? SK.marks() : basicVC, false, !!SK);
     var textGroups = {};
     city.roadTexts.forEach(function (t) {
       if (!textGroups[t.text]) textGroups[t.text] = new GeoBuilder();
       var n = t.text.length;
       textGroups[t.text].rect(t.x + Math.sin(t.rot) * n * 1.2, t.z + Math.cos(t.rot) * n * 1.2, 2.0, n * 2.4, t.rot + Math.PI, Y + 0.005, 0xffffff);
     });
-    Object.keys(textGroups).forEach(function (txt) { addMesh(textGroups[txt].build(), new THREE.MeshBasicMaterial({ map: TG.tex.roadText(txt), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false, false); });
+    Object.keys(textGroups).forEach(function (txt) { addMesh(textGroups[txt].build(), SK ? SK.text(TG.tex.roadText(txt)) : new THREE.MeshBasicMaterial({ map: TG.tex.roadText(txt), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), false, false); });
 
     // 건물
     var walls = { apt: new GeoBuilder(), office: new GeoBuilder(), shop: new GeoBuilder(), tower: new GeoBuilder() };
+    if (SK) ['office', 'tower'].forEach(function (st) { walls[st].box = function (cx, cy, cz, w, h, d, tint) { SK.wallBox(st, cx, cy, cz, w, h, d, tint); }; });
     var roofs = new GeoBuilder(), strips = [new GeoBuilder(), new GeoBuilder(), new GeoBuilder()], labels = new GeoBuilder(), glass = new GeoBuilder();
     var tints = { apt: [0xf1efe9, 0xe8e3d6, 0xdfe4ea], office: [0xffffff, 0xd8dee6, 0xc9d3dd], shop: [0xffffff, 0xe6d9c8, 0xd9cfc0], tower: [0x9fc4e8, 0x8fd0c8, 0xd9c39a] };
     // 🏢 1:1 지도(realBuildings)에서는 **네모 블록 건물을 그리지 않는다** — 그 자리에 실제 윤곽이 선다(js/realbuild.js).
     var skipBlocks = !!(TG.MAP && TG.MAP.realBuildings);
     (skipBlocks ? [] : city.buildings).forEach(function (b) {
+      if (SK) { SK.building(b); return; }
       var w = b.x1 - b.x0, dd = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, tint = tints[b.style][b.seed % 3];
       if (b.style === 'tower') {   // 고층 타워: 본체 + 셋백 상층부 + 크라운 + 첨탑/헬리패드(심시티 느낌의 스카이라인)
         var h1 = b.h * 0.62, w2 = w * 0.78, d2 = dd * 0.78;
@@ -413,22 +415,24 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
     });
     // 랜드마크(강남·서초 축약): 무역센터형 계단식 유리 타워 + 전시장 / 법원(백색 열주) / 예술의전당형 돔 / 강남대로 쌍둥이 타워 / 종합운동장형 원형 경기장
     (city.landmarks || []).forEach(function (L) {
+      var lg = SK ? { box: function () {} } : glass;   // 새 그림에서는 창이 외벽 무늬에 들어 있다
+      var body = function (kind, cx, cy, cz, w, h, d, c) { if (SK) SK.body(kind, roofs, cx, cy, cz, w, h, d, c); else roofs.box(cx, cy, cz, w, h, d, c, {}); };
       var w = L.x1 - L.x0, dd = L.z1 - L.z0, cx = (L.x0 + L.x1) / 2, cz = (L.z0 + L.z1) / 2;
       if (L.kind === 'trade') {
         var tx = L.x1 - 16, tz = L.z0 + 18;
         for (var s = 0; s < 4; s++) walls.tower.box(tx - s * 2.2, 0.2 + (s + 0.5) * 27, tz, 22 - s * 3, 27, 22, 0x9fc4e8, { sidesOnly: true, uvScale: [3, 3] });
         roofs.box(tx - 6.6, 108.4, tz, 13, 0.6, 22, 0x3a3f47, { noBottom: true }); roofs.box(tx - 6.6, 112, tz, 0.5, 8, 0.5, 0xc9ccd0, {}); roofs.box(tx - 6.6, 116.4, tz, 1.0, 0.6, 1.0, 0xff4040, {});
-        roofs.box(cx - 8, 7.2, cz + dd * 0.22, w - 20, 14, dd * 0.5, 0xdfe3e8, {});                        // 전시장(넓고 낮은 유리·금속 지붕)
-        glass.box(cx - 8, 6.5, cz + dd * 0.22, w - 19.5, 10, dd * 0.5 + 0.5, 0x3a5470, { sidesOnly: true });
+        body('office', cx - 8, 7.2, cz + dd * 0.22, w - 20, 14, dd * 0.5, 0xdfe3e8);                        // 전시장(넓고 낮은 유리·금속 지붕)
+        lg.box(cx - 8, 6.5, cz + dd * 0.22, w - 19.5, 10, dd * 0.5 + 0.5, 0x3a5470, { sidesOnly: true });
         for (var a = 0; a < 6; a++) roofs.box(L.x0 + 6 + a * (w - 24) / 5, 15.2, cz + dd * 0.22, 1.2, 2.4, dd * 0.5, 0xb9bec4, {});   // 지붕 아치 뼈대
         roofs.box(cx, 0.35, cz - dd * 0.3, w * 0.9, 0.3, 10, 0xc9c5ba, {});                                 // 앞 광장
       } else if (L.kind === 'court') {
-        roofs.box(cx, 6.2, cz, w * 0.78, 12, dd * 0.55, 0xe9e6de, {});                                       // 법원 본관(백색)
+        body('dept', cx, 6.2, cz, w * 0.78, 12, dd * 0.55, 0xe9e6de);                                       // 법원 본관(백색)
         roofs.box(cx, 12.5, cz, w * 0.82, 0.8, dd * 0.6, 0x8b8f96, { noBottom: true });
         for (var c = 0; c < 9; c++) roofs.cylinder(L.x0 + w * 0.13 + c * (w * 0.74) / 8, 0.3, cz - dd * 0.29, 0.8, 0.8, 11.5, 10, 0xf2f0ea, true);   // 열주
         roofs.box(cx, 11.9, cz - dd * 0.29, w * 0.8, 1.0, 3, 0xe9e6de, {});
         roofs.box(cx, 0.6, cz - dd * 0.42, w * 0.5, 1.2, 3, 0xd7d3c8, {});                                   // 계단
-        roofs.box(cx - w * 0.3, 4.2, cz + dd * 0.35, w * 0.35, 8, dd * 0.2, 0xe4e1d9, {}); roofs.box(cx + w * 0.3, 4.2, cz + dd * 0.35, w * 0.35, 8, dd * 0.2, 0xe4e1d9, {});   // 별관
+        body('inst', cx - w * 0.3, 4.2, cz + dd * 0.35, w * 0.35, 8, dd * 0.2, 0xe4e1d9); body('inst', cx + w * 0.3, 4.2, cz + dd * 0.35, w * 0.35, 8, dd * 0.2, 0xe4e1d9);   // 별관
         roofs.cylinder(cx, 0.3, cz - dd * 0.42 - 6, 0.14, 0.12, 9, 6, 0x8f959c); roofs.box(cx, 9.5, cz - dd * 0.42 - 6, 1.2, 0.8, 0.05, 0xffffff, {});   // 국기 게양대
       } else if (L.kind === 'arts') {
         var r = Math.min(w, dd) * 0.28;
@@ -436,33 +440,33 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
         roofs.cylinder(cx, 10.3, cz, r * 1.08, r * 0.9, 3, 28, 0x6b5d4c, true);                              // 갓 모양 처마
         roofs.cylinder(cx, 13.3, cz, r * 0.8, r * 0.35, 6, 28, 0x8a7a63, true);                              // 돔(원뿔대)
         roofs.cylinder(cx, 19.3, cz, r * 0.35, 0.6, 3, 16, 0x8a7a63, true);
-        roofs.box(cx - w * 0.3, 5.2, cz + dd * 0.3, w * 0.3, 10, dd * 0.25, 0xd9d3c4, {}); roofs.box(cx + w * 0.3, 5.2, cz + dd * 0.3, w * 0.3, 10, dd * 0.25, 0xd9d3c4, {});   // 음악당·미술관
+        body('dept', cx - w * 0.3, 5.2, cz + dd * 0.3, w * 0.3, 10, dd * 0.25, 0xd9d3c4); body('dept', cx + w * 0.3, 5.2, cz + dd * 0.3, w * 0.3, 10, dd * 0.25, 0xd9d3c4);   // 음악당·미술관
         roofs.box(cx, 0.3, cz - dd * 0.3, w * 0.8, 0.25, dd * 0.25, 0xc9c5ba, {});
       } else if (L.kind === 'twin') {
         for (var t = -1; t <= 1; t += 2) { walls.office.box(cx + t * w * 0.22, 0.2 + 34, cz, w * 0.3, 68, dd * 0.55, 0xb3563a, { sidesOnly: true, uvScale: [4, 3] }); roofs.box(cx + t * w * 0.22, 68.5, cz, w * 0.32, 0.6, dd * 0.57, 0x4a2c22, { noBottom: true }); }
         glass.box(cx, 42, cz, w * 0.16, 4, dd * 0.3, 0x3a5470, {});                                          // 연결 다리
-        roofs.box(cx, 2.2, cz, w * 0.75, 4.4, dd * 0.6, 0x9a4b33, {});                                       // 저층부
+        body('lobby', cx, 2.2, cz, w * 0.75, 4.4, dd * 0.6, 0x9a4b33);                                       // 저층부
       } else if (L.kind === 'terminal') {   // 고속버스터미널: 긴 승강장 캐노피 + 대합실 + 서 있는 버스들
-        roofs.box(cx, 5.2, cz + dd * 0.22, w * 0.86, 10, dd * 0.36, 0xd9d6cf, {});                              // 대합실·상가
-        glass.box(cx, 4.4, cz + dd * 0.22, w * 0.86 + 0.4, 5, dd * 0.36 + 0.4, 0x3a5470, { sidesOnly: true });
+        body('dept', cx, 5.2, cz + dd * 0.22, w * 0.86, 10, dd * 0.36, 0xd9d6cf);                              // 대합실·상가
+        lg.box(cx, 4.4, cz + dd * 0.22, w * 0.86 + 0.4, 5, dd * 0.36 + 0.4, 0x3a5470, { sidesOnly: true });
         roofs.box(cx, 7.4, cz - dd * 0.18, w * 0.9, 0.5, dd * 0.4, 0x8b8f96, { noBottom: true });                 // 승강장 캐노피
         for (var pc = 0; pc < 8; pc++) roofs.box(L.x0 + w * 0.08 + pc * (w * 0.84) / 7, 3.6, cz - dd * 0.18, 0.5, 7.4, 0.5, 0xb9bec4, {});
         for (var bb = 0; bb < 5; bb++) { var bx = L.x0 + w * 0.14 + bb * (w * 0.72) / 4; roofs.box(bx, 1.8, cz - dd * 0.2, 2.5, 3.2, 11, [0x2f6fd6, 0xd7262b, 0x2ea043, 0xf3c418, 0x1f4fa8][bb], {}); roofs.box(bx, 2.6, cz - dd * 0.2, 2.55, 1.0, 11.05, 0xdfe4ea, {}); }   // 정차한 고속버스
         roofs.box(cx, 0.3, cz - dd * 0.42, w * 0.9, 0.25, dd * 0.12, 0xc9c5ba, {});
         roofs.box(cx, 13.5, cz + dd * 0.22, w * 0.5, 2.2, 0.4, 0x1f4fa8, {});                                     // 옥상 간판 띠
       } else if (L.kind === 'gu') {   // 서초구청: 8층 백색 청사 + 앞 광장·국기 게양대·「서초구청」 표지
-        roofs.box(cx, 14.2, cz + dd * 0.12, w * 0.62, 28, dd * 0.42, 0xe9ebee, {});
-        for (var fl = 1; fl < 8; fl++) glass.box(cx, 1.5 + fl * 3.5, cz + dd * 0.12, w * 0.62 + 0.2, 1.6, dd * 0.42 + 0.2, 0x3a5470, { sidesOnly: true });
+        body('hosp', cx, 14.2, cz + dd * 0.12, w * 0.62, 28, dd * 0.42, 0xe9ebee);
+        for (var fl = 1; fl < 8; fl++) lg.box(cx, 1.5 + fl * 3.5, cz + dd * 0.12, w * 0.62 + 0.2, 1.6, dd * 0.42 + 0.2, 0x3a5470, { sidesOnly: true });
         roofs.box(cx, 28.6, cz + dd * 0.12, w * 0.66, 0.8, dd * 0.46, 0x9aa0a8, { noBottom: true });
-        roofs.box(cx, 2.4, cz - dd * 0.22, w * 0.5, 4.8, dd * 0.2, 0xe2e4e8, {});                                 // 민원실(저층)
+        body('lobby', cx, 2.4, cz - dd * 0.22, w * 0.5, 4.8, dd * 0.2, 0xe2e4e8);                                 // 민원실(저층)
         roofs.box(cx, 0.3, cz - dd * 0.4, w * 0.8, 0.25, dd * 0.14, 0xc9c5ba, {});                                // 광장
         for (var fp = -1; fp <= 1; fp++) { roofs.cylinder(cx + fp * 4, 0.3, cz - dd * 0.44, 0.12, 0.1, 10, 6, 0x8f959c); roofs.box(cx + fp * 4 + 0.7, 9.3, cz - dd * 0.44, 1.4, 0.9, 0.05, fp === 0 ? 0xffffff : 0x2f6fd6, {}); }   // 국기·구기
         roofs.box(cx, 5.6, cz - dd * 0.22 - dd * 0.1 - 0.3, w * 0.36, 1.2, 0.3, 0x1f4fa8, {});                    // 정문 간판 띠
       } else if (L.kind === 'library') {   // 국립중앙도서관: 낮고 넓은 석재 본관 + 긴 가로 창띠 + 앞 광장
-        roofs.box(cx, 8.2, cz + dd * 0.08, w * 0.74, 16, dd * 0.44, 0xe3ded2, {});
-        for (var lb = 0; lb < 4; lb++) glass.box(cx, 3.0 + lb * 3.6, cz + dd * 0.08, w * 0.75, 1.5, dd * 0.44 + 0.2, 0x44607e, { sidesOnly: true });
+        body('dept', cx, 8.2, cz + dd * 0.08, w * 0.74, 16, dd * 0.44, 0xe3ded2);
+        for (var lb = 0; lb < 4; lb++) lg.box(cx, 3.0 + lb * 3.6, cz + dd * 0.08, w * 0.75, 1.5, dd * 0.44 + 0.2, 0x44607e, { sidesOnly: true });
         roofs.box(cx, 16.6, cz + dd * 0.08, w * 0.78, 0.9, dd * 0.48, 0x8b8f96, { noBottom: true });
-        roofs.box(cx, 2.6, cz - dd * 0.26, w * 0.44, 5.2, dd * 0.16, 0xece7db, {});                          // 열람동(저층)
+        body('lobby', cx, 2.6, cz - dd * 0.26, w * 0.44, 5.2, dd * 0.16, 0xece7db);                          // 열람동(저층)
         roofs.box(cx, 0.32, cz - dd * 0.42, w * 0.8, 0.28, dd * 0.16, 0xc9c5ba, {});                         // 앞 광장
         for (var lt = -1; lt <= 1; lt += 2) roofs.box(cx + lt * w * 0.3, 1.4, cz - dd * 0.42, 1.6, 2.8, 1.6, 0xd7d3c8, {});   // 광장 조형물
       } else if (L.kind === 'hospital') {   // 서울성모병원: 흰 병동 타워 + 저층 외래동 + 응급실 캐노피 + 옥상 헬리포트
@@ -471,7 +475,7 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
         roofs.box(hx, 42.4, hz, w * 0.54, 0.8, dd * 0.4, 0xdfe3e8, { noBottom: true });
         roofs.cylinder(hx, 43.0, hz, Math.min(w, dd) * 0.11, Math.min(w, dd) * 0.11, 0.3, 20, 0x6f7680, true);   // 헬리포트
         roofs.cylinder(hx, 43.4, hz, Math.min(w, dd) * 0.075, Math.min(w, dd) * 0.075, 0.12, 20, 0xf4f6f8, true);
-        roofs.box(hx, 4.6, cz - dd * 0.28, w * 0.66, 9.2, dd * 0.2, 0xe9ecef, {});                            // 외래·응급동
+        body('hosp', hx, 4.6, cz - dd * 0.28, w * 0.66, 9.2, dd * 0.2, 0xe9ecef);                            // 외래·응급동
         roofs.box(hx, 9.6, cz - dd * 0.28, w * 0.68, 0.7, dd * 0.24, 0x9aa0a8, { noBottom: true });
         roofs.box(hx, 3.2, cz - dd * 0.42, w * 0.3, 0.35, 5.5, 0xdfe3e8, {});                                 // 응급실 진입 캐노피
         for (var hp = -1; hp <= 1; hp += 2) roofs.cylinder(hx + hp * w * 0.14, 0.3, cz - dd * 0.42, 0.16, 0.14, 3.1, 8, 0xb9bec4);
@@ -488,7 +492,7 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
     TG.mats.facade = TG.mats.facade || [];
     Object.keys(walls).forEach(function (st) { if (!walls[st].empty()) { var fm = new THREE.MeshLambertMaterial({ map: TG.tex.facade(st), vertexColors: true }); TG.mats.facade.push(fm); addMesh(walls[st].build(), fm, true, true); } });
     addMesh(roofs.build(), lambertVC, true, false);
-    addMesh(glass.build(), new THREE.MeshLambertMaterial({ vertexColors: true }), false, false);
+    addMesh(glass.build(), SK ? SK.glass() : new THREE.MeshLambertMaterial({ vertexColors: true }), false, !!SK);
     strips.forEach(function (s, k) { if (!s.empty()) addMesh(s.build(), new THREE.MeshLambertMaterial({ map: TG.tex.shopStrip(k + 1), vertexColors: true }), false, false); });
     if (!labels.empty()) addMesh(labels.build(), new THREE.MeshBasicMaterial({ map: TG.tex.label('101동', '#1f4fa8'), transparent: true, side: THREE.DoubleSide }), false, false);
 
@@ -502,12 +506,15 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
       for (var k = -1; k <= 1; k++) props.box(cx + (vert ? 0 : k * len / 3), 0.55, cz + (vert ? k * len / 3 : 0), vert ? 0.32 : 1.2, 0.52, vert ? 1.2 : 0.32, 0x15171a, {});
       props.box(cx, 0.15, cz, vert ? 0.4 : len + 0.2, 0.3, vert ? len + 0.2 : 0.4, 0xc9c5ba, {});
     });
+    if (SK) SK.buildings();
     city.trees.forEach(function (t) {
+      if (SK) { SK.tree(t.x, 0.2, t.z, t.s, false); TG.facReg('tree', t.x, t.z, 0.2 * t.s, 0.2, 2.4 * t.s); return; }
       props.cylinder(t.x, 0.2, t.z, 0.2 * t.s, 0.14 * t.s, 2.2 * t.s, 6, 0x6b4a2b); TG.facReg('tree', t.x, t.z, 0.2 * t.s, 0.2, 2.4 * t.s);
       var col = [0x4f8a3a, 0x5c9a42, 0x437a33][Math.floor(t.s * 10) % 3];
       if (Math.floor(t.s * 100) % 2 === 0) { props.cylinder(t.x, 1.8 * t.s, t.z, 1.9 * t.s, 0.9 * t.s, 2.0 * t.s, 7, col, false); props.cylinder(t.x, 3.2 * t.s, t.z, 1.4 * t.s, 0.15, 2.0 * t.s, 7, col, true); }
       else { props.cylinder(t.x, 2.0 * t.s, t.z, 1.2 * t.s, 1.9 * t.s, 1.4 * t.s, 8, col, false); props.cylinder(t.x, 3.4 * t.s, t.z, 1.9 * t.s, 0.9 * t.s, 1.6 * t.s, 8, col, true); }
     });
+    if (SK) city.lamps.forEach(function (l) { SK.L.lamps.push([l.x + Math.sin(l.rot) * 2.3, l.z + Math.cos(l.rot) * 2.3]); });
     city.lamps.forEach(function (l) {
       props.cylinder(l.x, 0.2, l.z, 0.14, 0.1, 7, 6, 0x8f959c); TG.facReg('lamp', l.x, l.z, 0.14, 0.2, 7.2);
       var fx = Math.sin(l.rot), fz = Math.cos(l.rot);
@@ -584,14 +591,15 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
       // 향나무: 수백 년 묵은 나무라 **줄기가 굵고 낮으며 수관이 옆으로 넓게 퍼진다**(뾰족한 침엽수와 다르다).
       props.cylinder(M.x, 0.3, M.z, 0.95, 0.72, 2.6, 12, 0x6b5340, true); TG.facReg('bigtree', M.x, M.z, 0.95, 0.3, 6.6);              // 굵은 밑동
       props.cylinder(M.x - 0.35, 2.9, M.z + 0.2, 0.56, 0.34, 1.8, 10, 0x6b5340, true);  // 살짝 기운 줄기
-      for (var br = 0; br < 7; br++) {
+      if (SK) { SK.tree(M.x, 0.1, M.z, 1.55, true); for (var jq = 0; jq < 5; jq++) SK.tree(M.x + Math.cos(jq * 1.257 + 0.3) * 3.6, 0.6, M.z + Math.sin(jq * 1.257 + 0.3) * 3.6, 0.8, true); }
+      for (var br = 0; br < (SK ? 0 : 7); br++) {
         var ba = br / 7 * Math.PI * 2 + 0.35, bl = 4.2 + (br % 3) * 1.0, by = 2.9 + (br % 2) * 0.7;
         props.box(M.x + Math.cos(ba) * bl * 0.5, by, M.z + Math.sin(ba) * bl * 0.5, bl, 0.3, 0.3, 0x6b5340, { rotY: -ba });   // 옆으로 뻗은 가지
         props.cylinder(M.x + Math.cos(ba) * bl, by - 0.5, M.z + Math.sin(ba) * bl, 2.5, 1.5, 1.5, 10, 0x2f6b3a, true);        // 가지 끝 잎덩이
       }
-      props.cylinder(M.x, 3.6, M.z, 5.4, 4.0, 1.9, 16, 0x35753f, true);                 // 넓게 퍼진 수관(아래층)
+      if (!SK) { props.cylinder(M.x, 3.6, M.z, 5.4, 4.0, 1.9, 16, 0x35753f, true);                 // 넓게 퍼진 수관(아래층)
       props.cylinder(M.x, 5.3, M.z, 3.9, 2.2, 1.5, 14, 0x2f6b3a, true);                 // 수관(위층)
-      props.cylinder(M.x, 6.6, M.z, 2.0, 0.7, 1.1, 12, 0x35753f, true);                 // 꼭대기(둥글게 마감)
+      props.cylinder(M.x, 6.6, M.z, 2.0, 0.7, 1.1, 12, 0x35753f, true); }                 // 꼭대기(둥글게 마감)
       for (var pr = 0; pr < 3; pr++) {                                                   // 가지를 받친 지주목(노거수 보호)
         var pa = pr / 3 * Math.PI * 2 + 0.9;
         props.cylinder(M.x + Math.cos(pa) * 4.0, 0.3, M.z + Math.sin(pa) * 4.0, 0.11, 0.09, 3.0, 6, 0x8a7250);
@@ -715,8 +723,8 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
     sun.position.set(60, 110, 40); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.near = 10; sun.shadow.camera.far = 340;
     sun.shadow.camera.left = -90; sun.shadow.camera.right = 90; sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90; sun.shadow.bias = -0.0012;
-    scene.add(sun); scene.add(sun.target);
-    scene.fog = new THREE.Fog(0xcfe0f3, 220, 1500);
-    return { statics: statics, heads: heads, sigPoles: sigPoles, sun: sun, hemi: hemi, followSun: function (x, z) { sun.position.set(x + 60, this.sunHeight || 110, z + 40); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld(); } };
+    if (SK) { SK.plant(); sun = SK.L.sun; } else { scene.add(sun); scene.add(sun.target); }
+    if (!SK) scene.fog = new THREE.Fog(0xcfe0f3, 220, 1500);
+    return { statics: statics, heads: heads, sigPoles: sigPoles, sun: sun, hemi: hemi, followSun: function (x, z) { if (SK) { SK.focus(x, z); return; } sun.position.set(x + 60, this.sunHeight || 110, z + 40); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld(); } };
   };
 })();

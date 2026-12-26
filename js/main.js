@@ -48,6 +48,7 @@
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(62, 1, 0.5, 2600);
 
+    if (TG.Skin && TG.Skin.on) TG.Skin.open(renderer, scene, camera, settings.hq === true, input.isTouch);   // 🖼 사실적인 그림층
     city = TG.buildCity(C);
     if (TG.warp) TG.warp.setGrid(city.xs, city.zs);   // 고무판 변환의 목표 격자(자료가 없으면 ok=false 로 종전대로)
     // **순서가 중요하다.** world 가 terrain 보다 먼저 만들어지면 `city.exitFor` 가 아직 null 이라
@@ -64,7 +65,7 @@
       var r = TG.tileSplit(scene, 600, 3000, 700);
       G.tiles = r.meshes; log('큰 지도: 정적 메시 ' + r.split + '개를 조각 ' + r.meshes.length + '개로 나눴다');
     })();
-    if (TG.EnvMap) TG.EnvMap.init(renderer);   // ✨ 반사 환경 — weather.set 이 날씨별로 구워 건다(파일 0)
+    if (TG.EnvMap && !(TG.Skin && TG.Skin.on)) TG.EnvMap.init(renderer);   // ✨ 반사 환경 — weather.set 이 날씨별로 구워 건다(파일 0)
     weather = new TG.Weather(scene, world, terrain, city, renderer); G.weather = weather;
     if (!TG.WEATHERS[settings.weather]) settings.weather = 'auto';
     // 티북 연동: 티북의 「교통경찰GAME」 링크가 ?w=날씨종류&temp=기온&t=테마 를 붙여 오면 그 값으로 시간대·날씨를 맞춘다(설정보다 우선, 이번 실행만)
@@ -301,7 +302,7 @@
   }
   function renderFrame() {
     var w = window.innerWidth, h = window.innerHeight;
-    tileFog();
+    tileFog(); if (TG.Skin && TG.Skin.on) TG.Skin.frame(camera);
     // 🌤 하늘·구름이 카메라를 따라온다(v0.10.52) — 하늘 구(반지름 2.2km)와 구름판이 원점에 묶여 있어 큰 지도(서초구 1:1)에서는 하늘이 검게 비었다
     if (terrain && terrain.skyMesh && camera) {
       terrain.skyMesh.position.set(camera.position.x, 0, camera.position.z);

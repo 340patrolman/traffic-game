@@ -15,23 +15,23 @@ TG.RealLook = (function () {
       'vec3 CustomToneMapping( vec3 color ) {', ' color *= toneMappingExposure; color = (color * (2.43 * color + 0.06)) / (color * (2.35 * color + 0.66) + 0.13);',
       ' float l = dot(color, vec3(0.2126, 0.7152, 0.0722)); color = mix(vec3(l), color, 1.12); color *= mix(vec3(0.985, 0.995, 1.03), vec3(1.015, 1.0, 0.975), smoothstep(0.15, 0.8, l)); return saturate(color); }'].join('\n'));
   }
-  var VP = 'varying vec3 vRW;\n', FP = ['varying vec3 vRW;', 'uniform sampler2D rLM; uniform sampler2D rSD; uniform vec4 rB; uniform mat4 rSM; uniform float rOn; uniform float rSZ; uniform float rSnow; uniform float rWet; uniform float rLamp;',
+  var VP = 'varying vec3 vRW;\n', FP = ['varying vec3 vRW;', 'uniform sampler2D rLM; uniform sampler2D rSD; uniform vec4 rB; uniform mat4 rSM; uniform float rOn; uniform float rSZ; uniform float rSnow; uniform float rWet; uniform float rLamp; uniform float rNight;',
     'float rSunF(vec3 w, vec3 n) { if (rOn < 0.5) return 1.0;', '#ifdef R_GROUND', ' vec2 u = (w.xz - rB.xy) * rB.zw; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 1.0; return texture2D(rLM, u).r;', '#else',
     ' vec4 p = rSM * vec4(w + n * 0.12, 1.0); if (p.x < 0.002 || p.y < 0.002 || p.x > 0.998 || p.y > 0.998) return 1.0; float z = p.z - 0.0006, s = 0.0;',
     ' vec2 g = p.xy * rSZ - 0.5, f = fract(g), b = (floor(g) + 0.5) / rSZ; float e = 1.0 / rSZ;',
-    ' for (int j = -1; j <= 2; j++) { float wy = j == -1 ? 1.0 - f.y : j == 2 ? f.y : 1.0; for (int i = -1; i <= 2; i++) { float wx = i == -1 ? 1.0 - f.x : i == 2 ? f.x : 1.0; s += wx * wy * step(z, unpackRGBAToDepth(texture2D(rSD, b + vec2(float(i), float(j)) * e))); } } return s / 9.0;', '#endif', '}',
+    ' \n#ifdef R_LOW\n for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) s += (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y) * step(z, unpackRGBAToDepth(texture2D(rSD, b + vec2(float(i), float(j)) * e)));\n return s;\n#else\n for (int j = -1; j <= 2; j++) { float wy = j == -1 ? 1.0 - f.y : j == 2 ? f.y : 1.0; for (int i = -1; i <= 2; i++) { float wx = i == -1 ? 1.0 - f.x : i == 2 ? f.x : 1.0; s += wx * wy * step(z, unpackRGBAToDepth(texture2D(rSD, b + vec2(float(i), float(j)) * e))); } } return s / 9.0;\n#endif', '#endif', '}',
     'float rAOF(vec3 w, vec3 n) { if (rOn < 0.5) return 1.0; vec2 u = (w.xz + n.xz * 1.6 - rB.xy) * rB.zw; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 1.0; float a = texture2D(rLM, u).g;', '#ifdef R_GROUND', ' return a;', '#else', ' return mix(a, 1.0, clamp(w.y / 11.0, 0.0, 1.0));', '#endif', '}',
     'float rLampF(vec3 w) { if (rOn < 0.5) return 0.0; vec2 u = (w.xz - rB.xy) * rB.zw; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 0.0; return texture2D(rLM, u).b * (1.0 - smoothstep(4.0, 9.5, w.y)); }'].join('\n') + '\n';
-  var U = { rLM: { value: null }, rSD: { value: null }, rB: { value: new T3.Vector4(-150, -150, 1 / 300, 1 / 300) }, rSM: { value: new T3.Matrix4() }, rOn: { value: 0 }, rSZ: { value: 4096 }, rTime: { value: 0 }, rSnow: { value: 0 }, rWet: { value: 0 }, rLamp: { value: 0 } };
+  var U = { rLM: { value: null }, rSD: { value: null }, rB: { value: new T3.Vector4(-150, -150, 1 / 300, 1 / 300) }, rSM: { value: new T3.Matrix4() }, rOn: { value: 0 }, rSZ: { value: 4096 }, rTime: { value: 0 }, rSnow: { value: 0 }, rWet: { value: 0 }, rLamp: { value: 0 }, rNight: { value: 0 } };
   // 날씨: 눈은 위를 보는 면에 쌓이고, 비는 바닥을 어둡고 번들거리게 한다
-  var WX = ['if (rSnow > 0.0) { float sn = smoothstep(0.45, 0.85, rN.y) * rSnow; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.84, 0.90), sn); roughnessFactor = mix(roughnessFactor, 0.9, sn); metalnessFactor *= 1.0 - sn; }',
-    'if (rWet > 0.0) { float wt = smoothstep(0.6, 0.95, rN.y) * rWet; diffuseColor.rgb *= 1.0 - 0.42 * wt; roughnessFactor = mix(roughnessFactor, 0.16, wt * 0.85); }'].join('\n') + '\n';
+  function WX(sn) { return ['if (rSnow > 0.0) { float sn = smoothstep(0.45, 0.85, rN.y) * rSnow * (' + sn + '); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.84, 0.90), sn); roughnessFactor = mix(roughnessFactor, 0.9, sn); metalnessFactor *= 1.0 - sn; }',
+    'if (rWet > 0.0) { float wt = smoothstep(0.6, 0.95, rN.y) * rWet; diffuseColor.rgb *= 1.0 - 0.42 * wt; roughnessFactor = mix(roughnessFactor, 0.16, wt * 0.85); }'].join('\n') + '\n'; }
   /* 재질 하나. o = MeshStandardMaterial 값 · x = {ground, vp, vb(꼭짓점 끝), vn(법선 전), fp, fc(색), fr(거칠기 뒤), fn(법선 뒤), fe(발광), un} */
   var serial = 0;
   function mat(o, x) { return dress(new SM0(o), x); }
   /* 이미 있는 MeshStandardMaterial 에 같은 빛·날씨를 입힌다(본 게임 그림층 skin.js 도 쓴다) */
   function dress(m, x) {
-    x = x || {}; m.defines = { STANDARD: '', R_LOOK: '' }; if (x.ground) m.defines.R_GROUND = ''; var key = 'rl' + (x.key || (x.vp || x.vb || x.fp || x.fc || x.fr || x.fn || x.fe ? 'x' + (++serial) : 'std')) + (x.ground ? 'g' : '');
+    x = x || {}; m.defines = { STANDARD: '', R_LOOK: '' }; if (x.ground) m.defines.R_GROUND = ''; if (L.q === 'low') m.defines.R_LOW = ''; var key = 'rl' + (x.key || (x.vp || x.vb || x.fp || x.fc || x.fr || x.fn || x.fe ? 'x' + (++serial) : 'std')) + (x.ground ? 'g' : '');
     m.customProgramCacheKey = function () { return key; };
     m.onBeforeCompile = function (s) {
       var k; for (k in U) s.uniforms[k] = U[k]; for (k in (x.un || {})) s.uniforms[k] = x.un[k];
@@ -39,7 +39,7 @@ TG.RealLook = (function () {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n#include <packing>').replace('#include <packing>\n#include <dithering_pars_fragment>', '#include <dithering_pars_fragment>')
         .replace('void main() {', FP + (x.fp || '') + 'void main() {')
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + (x.fc || '')).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + (x.fr || '')).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (x.fn || '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (x.fe || ''))
-        .replace('#include <lights_physical_fragment>', 'vec3 rN = inverseTransformDirection(normal, viewMatrix); float rSunV = rSunF(vRW, rN); float rAOV = rAOF(vRW, rN);\n' + WX + '#include <lights_physical_fragment>')
+        .replace('#include <lights_physical_fragment>', 'vec3 rN = inverseTransformDirection(normal, viewMatrix); float rSunV = rSunF(vRW, rN); float rAOV = rAOF(vRW, rN);\n' + WX(x.sn || '1.0') + '#include <lights_physical_fragment>')
         .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(0.34, 0.42, 0.24))) * diffuseColor.rgb / max(dot(diffuseColor.rgb, vec3(0.34, 0.42, 0.24)), 0.001), 0.45) * rAOV * 1.75; reflectedLight.indirectSpecular *= mix(rAOV, 1.0, 0.25);\n if (rLamp > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.74, 0.44) * rLamp * rLampF(vRW);\n' + (x.fa || ''));
     };
     return m;
@@ -74,10 +74,10 @@ TG.RealLook = (function () {
   // 차도: 바퀴 자국(차로마다 두 줄)·얼룩·금. uv = 세계 좌표(m), aTrk = 차로 가로 자리(차로 단위)·세기
   function road() {
     return once('road', function () {
-      return mat({ color: 0xffffff, roughness: 0.93, metalness: 0, map: asphaltC(), normalMap: asphaltN(), normalScale: new T3.Vector2(0.55, 0.55), envMapIntensity: 0.55 }, { ground: true, key: 'road', un: { rMac: { value: macro() } }, vp: 'attribute vec2 aTrk; varying vec2 vTrk;\n', ve: 'vTrk = aTrk;', fp: 'uniform sampler2D rMac; varying vec2 vTrk; float rPol;\n',
+      return mat({ color: 0xffffff, roughness: 0.93, metalness: 0, map: asphaltC(), normalMap: asphaltN(), normalScale: new T3.Vector2(0.55, 0.55), envMapIntensity: 0.55 }, { ground: true, key: 'road', sn: 'mix(0.84, 0.46, smoothstep(0.35, 0.80, rPol * (0.7 + 0.6 * texture2D(rMac, vRW.xz / 9.0).b))) * (0.62 + 0.62 * texture2D(rMac, vRW.xz / 5.3).b)', un: { rMac: { value: macro() } }, vp: 'attribute vec2 aTrk; varying vec2 vTrk;\n', ve: 'vTrk = aTrk;', fp: 'uniform sampler2D rMac; varying vec2 vTrk; float rPol;\n',
         fc: ['vec3 q1 = texture2D(rMac, vRW.xz / 61.0).rgb, q2 = texture2D(rMac, vRW.zx / 13.7 + 0.31).rgb, q3 = texture2D(rMac, vTrk.y > 0.5 ? vec2(vTrk.x * 0.9, (abs(vTrk.y - 2.0) < 0.5 ? vRW.x : vRW.z) / 190.0) : vRW.xz / 40.0).rgb;',
           'float det = diffuseColor.r; float w = vTrk.y > 0.5 ? 0.5 - 0.5 * cos(vTrk.x * 6.2832 * 2.0) : 0.35; float mid = vTrk.y > 0.5 ? pow(0.5 + 0.5 * cos((vTrk.x - 0.5) * 6.2832), 6.0) : 0.0;',
-          'float v = 0.150 * (0.45 + det * 0.95) * (0.76 + q1.r * 0.50) * (0.84 + q2.b * 0.34) * (0.86 + q3.r * 0.30) * (1.05 - 0.17 * w) * (1.0 - 0.12 * mid);', 'float cr = texture2D(rMac, vRW.xz / 27.0).g; v *= 1.0 - 0.62 * cr; rPol = w;', 'diffuseColor.rgb = vec3(v * 1.02, v, v * 0.985);'].join('\n'), fr: 'roughnessFactor = 0.95 - 0.13 * rPol;' });
+          'float v = ' + (0.150 * (L.asp || 1)).toFixed(4) + ' * (0.45 + det * 0.95) * (0.76 + q1.r * 0.50) * (0.84 + q2.b * 0.34) * (0.86 + q3.r * 0.30) * (1.05 - 0.17 * w) * (1.0 - 0.12 * mid);', 'float cr = texture2D(rMac, vRW.xz / 27.0).g; v *= 1.0 - ' + (L.crack || 0.62).toFixed(2) + ' * cr; rPol = w;', 'diffuseColor.rgb = vec3(v * 1.02, v, v * 0.985);'].join('\n'), fr: 'roughnessFactor = 0.95 - 0.13 * rPol;' });
     });
   }
   // 노면 칠: 닳아서 군데군데 아스팔트가 비친다
