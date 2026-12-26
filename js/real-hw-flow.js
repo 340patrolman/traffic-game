@@ -1,6 +1,6 @@
 /* 🛣 실제처럼 근무(v0.10.199) — 고속도로 사고: 차가 가는 길과 차로 바꾸기, 라바콘 자리. 계산만 있다(node 에서 그대로 돌려 본다 — tools/real-audit-hw.js).
    소유자 2026-12-26 「고속도로도 만들어줘」 — 옮길 수 없는 사고차를 라바콘으로 막는 근무.
-   라바콘 거리·개수: 국토교통부 「도로 공사장 교통관리지침」(2024.6)의 시속 80km 값(사선 175m · 간격 15m)을 바탕으로 한 시안이다.
+   라바콘 개수: 소유자 2026-12-26 「라바콘갯수는 보유량과 차량속도 비례해서 설치」 — js/cone-rule.js. 거리: 국토교통부 「도로 공사장 교통관리지침」(2024.6)의 시속 80km 값(사선 175m · 간격 15m 이내)을 바탕으로 한 시안이다.
      공사장 기준이고 경찰 사고 현장 규정이 아니다 → 화면에도 그렇게 적는다. 1개 차로 사고라면 2개 차로를 막는다(T-Book 현장 기준).
    그림(실제와 다를 수 있음): 도로 모양 · 차 대수 · 차로를 바꾸는 거리 · 순찰차 세 대의 역할.
    좌표: x = 나아가는 쪽 m(사고 자리가 0) · z = 오른쪽 m(1차로 왼쪽 선이 0). 편도 4차로, 차로 3.5m, 갓길 3.2m. */
@@ -30,7 +30,7 @@
         if (q.x > c.x) { if (g < (near ? 2.2 : 5) + Math.max(0, c.v - q.v) * (near ? 1.3 : 2.4) + c.v * 0.28) return false; }
         else if (g < (near ? 2.4 : 6) + Math.max(0, q.v - c.v) * (near ? 1.7 : 2.8) + q.v * (near ? 0.22 : 0.45)) return false; } return true;
     },
-    trap: function (i, q, c) { return i > 12 && c.x < q.x && c.z + c.wid / 2 > q.z - 0.3 && c.z < 11 && q.x - c.x < 22 + c.v * c.v / 4; },   // 막을 차로에 달려오는 차가 있으면 아직 놓지 않는다
+    trap: function (i, q, c) { return q.g === 'pal' && c.x < q.x && c.z + c.wid / 2 > q.z - 0.3 && c.z < 11 && q.x - c.x < 22 + c.v * c.v / 4; },   // 막을 차로에 달려오는 차가 있으면 아직 놓지 않는다
     reroute: function (c, F, A) {
       if (c.w.ramp || c.sh) return; var l = +c.k[1], d = H.dist(F, l, c.x + c.len / 2), L;
       if (l > 0 && d < H.see(F, c)) { c.want = 'H' + (l - 1); if (d > 20 && H.clear(F, c, l - 1, d)) { L = Math.max(12, Math.min(d - 8, c.v * (3.6 + c.hue))); if (L > c.v * 2) { A.shift(c, c.want, L); c.last = F.time(); } } return; }
@@ -49,10 +49,12 @@
       for (i = 0; i < (F.mer || []).length; i++) { m = F.mer[i]; if (m.want !== c.k) continue; g = m.x - c.x - (m.len + c.len) / 2; if (g < -2 || g > 12 + c.v * 1.5 || H.dist(F, +m.k[1], m.x) > 130) continue; if (c.gv !== undefined && c.gv !== m.id) continue; if (m.gy !== undefined && m.gy !== c.id && F.cars.some(function (q) { return q.id === m.gy && q.x < m.x; })) continue; c.gv = m.id; m.gy = c.id; v = Math.min(v, Math.max(2.2, m.v + (g < 4 ? -1.5 : 0.8))); break; }
       return v;
     },
-    // 라바콘 28개: 첫 사선 13(4차로) · 둘째 사선 12(3차로) · 옆줄 3
+    // 라바콘 개수 = 순찰차 3대의 보유량 × 차 속도(js/cone-rule.js · 소유자 2026-12-26). 낮 36개: 첫 사선 16(4차로) · 둘째 사선 15(3차로) · 옆줄 5. 밤에는 차가 더 빨라 39개
+    CARS: 3, kmh: function () { return Math.round(this.KMH * (this.night === true ? 1.07 : 1)); },
+    coneN: function () { return TG.ConeRule.count(this.CARS, this.kmh(), 2); },
     cones: function () {
-      var L = [], k, z4 = 13.75, z3 = 10.5, z2 = 7.0; for (k = 0; k < 13; k++) L.push({ x: S1 + 175 * k / 12, z: z4 + (z3 - z4) * k / 12 + (k > 0 && k < 12 ? jt(k) : 0), g: 'me' });
-      for (k = 1; k < 13; k++) L.push({ x: S2 + 175 * k / 12, z: z3 + (z2 - z3) * k / 12 + (k < 12 ? jt(k + 2) : 0), g: 'pal' }); for (k = 1; k < 4; k++) L.push({ x: -D + 43.3 * k - 6, z: z2 + jt(k + 1) * 0.4, g: 'pal' }); return L;
+      var L = [], k, z4 = 13.75, z3 = 10.5, z2 = 7.0, sp = TG.ConeRule.split(this.coneN(), 2, 16), a = sp[0] - 1, b = sp[1], c = sp[2]; for (k = 0; k <= a; k++) L.push({ x: S1 + 175 * k / a, z: z4 + (z3 - z4) * k / a + (k > 0 && k < a ? jt(k) : 0), g: 'me' });
+      for (k = 1; k <= b; k++) L.push({ x: S2 + 175 * k / b, z: z3 + (z2 - z3) * k / b + (k < b ? jt(k + 2) : 0), g: 'pal' }); for (k = 1; k <= c; k++) L.push({ x: -D + 130 * k / c - 6, z: z2 + jt(k + 1) * 0.4, g: 'pal' }); return L;
     },
     // 사고차 두 대(앞바퀴가 꺾여 굴러가지 않는다): 차들이 보는 자리
     wreck: [{ type: 'sedan', x: 2.2, z: 11.95, h: Math.PI / 2 + 0.10 }, { type: 'suv', x: 8.4, z: 12.35, h: Math.PI / 2 - 0.16 }],
@@ -63,4 +65,7 @@
       M.out = function () { var m = Math.max(1, M.t) / 60; return { hard: M.hard / m, pass: M.pass / m, kmh: M.n ? M.sum / M.n : 0 }; }; return M;
     }
   };
+  // 밤(v0.10.200): 차는 절반 아래로 줄고 조금 더 빠르다(그림 — 실제 통행량을 잰 값이 아니다). 나머지 셈은 낮과 같다
+  H.night = Object.assign({}, H, { night: true, feed: { H0: 13, H1: 11.5, H2: 11.5, H3: 14, O0: 16, O1: 14, O2: 17 },
+    ways: function (W, way) { H.ways(W, function (a, b, c, o) { return way(a, b, c, Object.assign({}, o, { v: o.v * 1.07 })); }); } });
 })();

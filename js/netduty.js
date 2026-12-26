@@ -232,12 +232,14 @@
     // 후방 50 · 100 · 150m — 가까울수록 더 많이 가린다(점진 차단) · 일부러 어긋나게
     var n = S.n, W = S.W, half = S.half, e0 = half - 0.7, qs = [], rng = TGN.rnd;
     function band(lat0, lat1, cnt, back, jb) { for (var i = 0; i < cnt; i++) { var u = cnt === 1 ? 0.5 : i / (cnt - 1), lat = lerp(lat0, lat1, u) + (rng() - 0.5) * 0.7; qs.push({ s: S.sb - back + (rng() - 0.5) * jb * 2 + (i % 2 ? 0.9 : -0.9), lat: lat }); } }
+    // (v0.10.200) 개수 = 순찰차 2대의 보유량 × 이 길의 제한속도(js/cone-rule.js) — 시속 50km 면 15개. 50m 5 : 100m 4 : 150m 3 비율로 나누고 하나는 최초 충격용
+    var T = TG.ConeRule.count(2, (S.L && S.L.limit) || 50, 2) - 1, c1 = Math.round(T * 5 / 12), c2 = Math.round(T * 4 / 12), c3 = T - c1 - c2;
     var l1 = (n - 2 - n / 2) * W + 0.9;      // 닫는 두 차로의 안쪽 경계 근처
     var out = [];
     out.push({ back: 50, kind: 'cone', items: [], step: 'two' });
-    out[0].items = (function () { qs = []; band(l1, e0, 5, 50, 1.0); return qs; })();
-    out.push({ back: 100, kind: 'cone', items: (function () { qs = []; band(lerp(l1, e0, 0.35), e0, 4, 100, 1.3); return qs; })(), step: 'zigzag' });
-    out.push({ back: 150, kind: 'cone', items: (function () { qs = []; band(lerp(l1, e0, 0.65), e0, 3, 150, 1.5); return qs; })(), step: 'cones' });
+    out[0].items = (function () { qs = []; band(l1, e0, c1, 50, 1.0); return qs; })();
+    out.push({ back: 100, kind: 'cone', items: (function () { qs = []; band(lerp(l1, e0, 0.35), e0, c2, 100, 1.3); return qs; })(), step: 'zigzag' });
+    out.push({ back: 150, kind: 'cone', items: (function () { qs = []; band(lerp(l1, e0, 0.65), e0, c3, 150, 1.5); return qs; })(), step: 'cones' });
     out.push({ back: 162, kind: 'cone', items: [{ s: S.sb - 162, lat: lerp(l1, e0, 0.55) }], step: 'impact' });   // 최초 충격용
     out.push({ back: 190, kind: 'flare', items: [0, 1, 2, 3].map(function (i) { return { s: S.sb - 176 - i * 6, lat: lerp(e0, l1 + 0.4, i / 3) }; }), step: 'flare' });
     return out;

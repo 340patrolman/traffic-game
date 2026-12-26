@@ -2,16 +2,18 @@
    순서(소유자 2026-12-26): 최초 순찰차가 먼저 도착해 방패로 선다 → 블랙박스 확인 → 사진 → 옮겨 본다 → **안 될 때만** 라바콘
      → 뒤이어 온 순찰차와 함께(모두 3대) 맨 뒤부터 놓아 2개 차로를 막는다 → 사람은 모두 가드레일 밖 → 견인차가 올 때까지 뒤차를 천천히 보낸다.
    거리와 개수(js/real-hw-flow.js)는 국토교통부 공사장 지침을 바탕으로 한 시안이고, 순찰차 세 대의 역할 나눔은 게임 값이다. */
-TG.HighwayDuty = function (L, ui) {
-  var T3 = THREE, HP = Math.PI / 2, self = this, S = L.scene, cam = L.camera, H = TG.RealHW, X = Math, stage = new TG.HighwayStage(L), flow = new TG.RealFlow({ seed: ui.seed || 7, max: ui.max || 84, def: H }), RC, PP, me, pal, o3, d1, d2, car1, car2, car3, tow, wr = [], t = 0, st = 'intro', stT = 0;
+/* o.night(v0.10.200) — 밤: 차는 적고 빠르다. 2호차 뒤에 불꽃신호기 셋을 먼저 켜고 라바콘을 놓는다(T-Book 「눈·비·안개·야간 시 라바콘 후방에 불꽃신호기 추가 설치」). 불꽃신호기 수와 자리는 게임 값이다. */
+TG.HighwayDuty = function (L, ui, o) {
+  o = o || {}; var NT = !!o.night;
+  var T3 = THREE, HP = Math.PI / 2, self = this, S = L.scene, cam = L.camera, H = NT ? TG.RealHW.night : TG.RealHW, X = Math, stage = new TG.HighwayStage(L), flow = new TG.RealFlow({ seed: ui.seed || 7, max: NT ? 48 : ui.max || 84, def: H }), RC, PP, me, pal, o3, d1, d2, car1, car2, car3, tow, wr = [], t = 0, st = 'intro', stT = 0;
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; }
   function wrap(a) { while (a > Math.PI) a -= 6.28319; while (a < -Math.PI) a += 6.28319; return a; }
   function sm(k) { k = cl(k, 0, 1); return k * k * (3 - 2 * k); }
-  var I = this.input = { x: 0, y: 0, gas: 0, brk: 0, yaw: 0, pit: 0 }, C = flow.CONES, N = C.length, MINE = 13, CAP = 8, S1 = H.S1, S2 = H.S2, BAY = [-100, 11.8], ANG = 0.24, TAIL = S1 - 17;
+  var I = this.input = { x: 0, y: 0, gas: 0, brk: 0, yaw: 0, pit: 0 }, C = flow.CONES, N = C.length, MINE = C.filter(function (c) { return c.g === 'me'; }).length, CAP = 8, S1 = H.S1, S2 = H.S2, BAY = [-100, 11.8], ANG = 0.24, TAIL = S1 - 17;
   var hearts = 3, nearT = 0, safe = true, done = [], placed = 0, carry = 0, act = null, can = '', target = null, step = 0, M = null, yaw = HP, shake = 0, handT = 0, hint0 = '';
-  self.total = N; self.hw = true; self.name = '고속도로 사고'; self.sub = '못 움직이는 사고차, 뒤차를 막아라'; self.credit = '라바콘 거리와 개수는 국토교통부 공사장 지침을 바탕으로 한 시안 · 도로와 건물은 그림';
+  self.total = N; self.hw = true; self.night = NT; self.name = NT ? '고속도로 밤 사고' : '고속도로 사고'; self.sub = NT ? '어두운 길, 불꽃신호기부터 켜라' : '못 움직이는 사고차, 뒤차를 막아라'; self.rule = TG.ConeRule.say(H.CARS, H.kmh()) + ' → 라바콘 ' + N + '개'; self.credit = '라바콘 개수는 보유량 × 차 속도, 거리는 국토교통부 공사장 지침을 바탕으로 한 시안 · 도로와 건물은 그림';
   // 「막기 전」 — tools/real-audit-hw.js 를 라바콘 없이 돌린 평균(1분에)
-  var B0 = H.before || { hard: 2.4, pass: 36.5, kmh: 63 };
+  var B0 = NT ? { hard: 0.3, pass: 18.2, kmh: 68 } : { hard: 2.4, pass: 36.5, kmh: 63 }, FX = [[S1 - 27, 14.65], [S1 - 36, 15.0], [S1 - 45, 15.4]], FL = [], fl = 0, LT = null, FA = null;
   function line1(x) { return 13.75 - 3.25 * cl((x - S1) / 175, 0, 1); }   // 첫 사선(4차로)
   function line2(x) { return 10.5 - 3.5 * cl((x - S2) / 175, 0, 1); }     // 둘째 사선(3차로)
 
@@ -22,15 +24,8 @@ TG.HighwayDuty = function (L, ui) {
   var ring = (function () { var m = new T3.Mesh(new T3.RingGeometry(0.62, 0.78, 40), flatM({ color: 0xffd34d, opacity: 0.9 })); m.rotation.x = -HP; m.visible = false; S.add(m); return m; })();
   function ringAt(x, z) { ring.visible = true; ring.position.set(x, 0.05, z); target = { x: x, y: 1, z: z }; return X.hypot(me.x - x, me.z - z); }
 
-  // ───── 사고차: 게임이 쓰는 차 모양의 앞(뒤)을 찌그러뜨리고 앞바퀴를 꺾는다 ─────
-  function wreck(w, front, col, steer) {
-    var src = RC.types[w.type].near.m, g = src.geometry.clone(), P = g.attributes.position, W = g.attributes.aW, len = { sedan: 4.65, suv: 4.75 }[w.type], i, sg = front ? 1 : -1; g.deleteAttribute('iCol'); g.deleteAttribute('iSt');
-    for (i = 0; i < P.count; i++) { if (W.getY(i) > 0.01) continue; var x = P.getX(i), y = P.getY(i), z = P.getZ(i) * sg, k = sm((z - (len / 2 - 1.25)) / 1.25), b = sm((z - (len / 2 - 1.75)) / 0.8) * (1 - sm((z - (len / 2 - 0.75)) / 0.7)), n = X.sin(x * 4.1 + 1.3) * 0.5 + X.sin(x * 9.7 + y * 7.0) * 0.3 + X.sin(y * 11 + 2.0) * 0.2, side = front ? 0.75 + 0.35 * x : 0.8 - 0.3 * x;
-      z -= k * (0.40 + 0.17 * n) * side * (0.75 + 0.35 * y); y += b * (y > 0.6 ? 0.15 + 0.05 * n : 0) - k * (y > 0.5 ? 0.05 : 0) + k * 0.03 * n; x *= 1 + k * 0.05 * n; x += k * 0.05 * X.sin(z * 9 + y * 5); P.setXYZ(i, x, y, z * sg); }
-    var N0 = g.attributes.normal.array.slice(); g.computeVertexNormals(); var NN = g.attributes.normal; for (i = 0; i < P.count; i++) if (W.getY(i) > 0.01 || P.getZ(i) * sg < len / 2 - 1.8) NN.setXYZ(i, N0[i * 3], N0[i * 3 + 1], N0[i * 3 + 2]); var c = new T3.Color(col).convertSRGBToLinear(), cA = new T3.InstancedBufferAttribute(new Float32Array([c.r, c.g, c.b]), 3), sA = new T3.InstancedBufferAttribute(new Float32Array([0, steer || 0, 0, 0]), 4); g.setAttribute('iCol', cA); g.setAttribute('iSt', sA);
-    var m = new T3.InstancedMesh(g, src.material, 1); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; S.add(m); var o = { m: m, st: sA, x: w.x, z: w.z, y: 0, h: w.h, x0: w.x, len: len, wid: 1.9, pit: front ? 0.018 : -0.012 }, MX = new T3.Matrix4(), Q = new T3.Quaternion(), E = new T3.Euler(0, 0, 0, 'YXZ'), P1 = new T3.Vector3(), O1 = new T3.Vector3(1, 1, 1);
-    o.sync = function (tt, k) { E.set(o.pit + (k || 0) * 0.012 * X.sin(tt * 31), o.h, (k || 0) * 0.010 * X.sin(tt * 23)); Q.setFromEuler(E); m.setMatrixAt(0, MX.compose(P1.set(o.x + (k || 0) * 0.02 * X.sin(tt * 19), 0, o.z), Q, O1)); m.instanceMatrix.needsUpdate = true; sA.setW(0, 2); sA.needsUpdate = true; }; RC.extra.push(o); return o;
-  }
+  // ───── 사고차(js/real-mood.js) ─────
+  function wreck(w, front, col, steer) { return TG.RealMood.wreck(L, RC, w, front, col, steer); }
   // 견인차
   function wrecker() {
     var g = TG.vehmesh.build('tow', 0xf2c230).clone(), A = g.attributes.color, c = new T3.Color(), i; for (i = 0; i < A.count; i++) { c.setRGB(A.getX(i), A.getY(i), A.getZ(i)).convertSRGBToLinear(); A.setXYZ(i, c.r, c.g, c.b); }
@@ -39,7 +34,7 @@ TG.HighwayDuty = function (L, ui) {
   }
 
   this.open = function () {
-    return [function () { L.bake(330, -215, 0); }, function () { RC = new TG.RealCars(L, 96); self.RC = RC; car1 = RC.patrol('ioniq'); car2 = RC.patrol('sonata'); car3 = RC.patrol('ioniq'); wr = [wreck(H.wreck[0], true, 0x8f1d1f, 0.62), wreck(H.wreck[1], false, 0xb9bdc1, 0.05)]; tow = wrecker(); },
+    return [function () { if (NT) TG.RealMood.set(L, 'night'); L.bake(330, -215, 0); if (NT) { LT = TG.RealMood.lights(L, 90); FL = FX.map(function () { return TG.RealMood.flare(L); }); } }, function () { RC = new TG.RealCars(L, 96); self.RC = RC; car1 = RC.patrol('ioniq'); car2 = RC.patrol('sonata'); car3 = RC.patrol('ioniq'); wr = [wreck(H.wreck[0], true, 0x8f1d1f, 0.62), wreck(H.wreck[1], false, 0xb9bdc1, 0.05)]; tow = wrecker(); },
       function () { PP = new TG.RealPeople(L); self.PP = PP; me = PP.make('officer', { model: 'officer' }); pal = PP.make('officer', { model: 'officerf' }); o3 = PP.make('officer', { model: 'officer_tall' }); d1 = PP.make('civilian', { shirt: 0x39506b, pants: 0x23262c, ph: 0.2 }); d2 = PP.make('civilian', { shirt: 0xc9a26b, pants: 0x3a4a63, female: true, ph: 0.6 }); }, function () { self.reset(); }];
   };
 
@@ -47,7 +42,7 @@ TG.HighwayDuty = function (L, ui) {
   this.warm = function () { flow.cars.length = 0; flow.warn = 0; flow.closed = 0; flow.shut2 = flow.shut3 = undefined; flow.hotOn = false; flow.hotT = undefined; flow.hots = flow.okHot = flow.miss = 0; flow.hold = null; flow.obstacles = H.solid(); for (var q = 0; q < 62; q += 1 / 12) flow.step(1 / 12); };
   function park(q, x, z, h) { q.x = x; q.z = z; q.h = h === undefined ? HP : h; q.v = 0; q.steer = q.pitch = q.roll = 0; q.brake = false; q.ind = 0; q.hazard = true; q.go = null; }
   this.reset = function () {
-    st = 'intro'; stT = 0; t = 0; step = 0; done = C.map(function () { return false; }); placed = 0; carry = 0; act = null; ps = 0; if (tool) tool.visible = false; hearts = 3; safe = true; M = null; handT = 0; self.warm(); PP.cones.length = 0; self.top = self.fast = false; self.result = null; target = null; shake = 0;
+    st = 'intro'; stT = 0; t = 0; step = 0; done = C.map(function () { return false; }); placed = 0; carry = 0; act = null; ps = 0; fl = 0; FL.forEach(function (f) { f.hide(); }); if (tool) tool.visible = false; hearts = 3; safe = true; M = null; handT = 0; self.warm(); PP.cones.length = 0; self.top = self.fast = false; self.result = null; target = null; shake = 0;
     park(car1, -2000, 12.25); park(car2, -2000, 12); park(car3, -2000, 12); tow.x = -2000; tow.g.visible = false;
     [me, pal, o3].forEach(function (p) { p.show(false); p.set('idle'); p.v = 0; p.crouch = 0; p.y = 0; p.n = 0; p.job = ''; if (p.R.parts.baton) p.R.parts.baton.visible = false; }); [[d1, 0.2, 15.0, -HP], [d2, 6.6, 15.3, Math.PI]].forEach(function (d) { d[0].show(true); d[0].x = d[1]; d[0].z = d[2]; d[0].h = d[3]; d[0].v = 0; d[0].y = 0; d[0].job = ''; d[0].set('worry'); });
     bay.visible = false; ring.visible = false; I.yaw = I.pit = 0; yaw = HP; ui.say(''); ui.mode('none');
@@ -78,7 +73,7 @@ TG.HighwayDuty = function (L, ui) {
   function ground(p) { var k = X.abs(p.z - H.RAIL); p.y = k < 0.55 ? 0.46 * X.cos(k / 0.55 * HP) : 0; if (p !== me || !act) p.crouch = k < 0.6 ? 0.45 * (1 - k / 0.6) : 0; }   // 가드레일은 넘어간다
   function walkTo(p, x, z, sp, dt) { var dx = x - p.x, dz = z - p.z, d = X.hypot(dx, dz); if (d < 0.12) { p.v = X.max(0, p.v - 6 * dt); if (p.v < 0.05) p.v = 0; ground(p); return true; } var h = X.atan2(dx, dz); p.h += cl(wrap(h - p.h), -5 * dt, 5 * dt); if (X.abs(p.z - H.RAIL) < 0.7) sp = X.min(sp, 0.9); var tv = X.min(sp, d * 2.4 + 0.15) * X.max(0.15, X.cos(wrap(h - p.h))); p.v += (tv - p.v) * X.min(1, dt * 5); var m = X.min(p.v * dt, d); p.x += X.sin(p.h) * m; p.z += X.cos(p.h) * m; ground(p); return false; }
   function solid(nx, nz) { var hit = false; [car1, car2, car3].concat(wr).forEach(function (q) { var dx = nx - q.x, dz = nz - q.z, f = dx * X.sin(q.h) + dz * X.cos(q.h), l = -dx * X.cos(q.h) + dz * X.sin(q.h); if (X.abs(f) < q.len / 2 + 0.28 && X.abs(l) < 1.22) hit = true; }); return hit; }
-  function zone() { return st === 'check' ? [-8, 14, 12.9, 16.6] : [S1 - 10, S2 + 2, 10.15, 16.4]; }
+  function zone() { return st === 'flare' ? [S1 - 60, S1 - 20.5, 14.25, 16.7] : st === 'check' ? [-8, 14, 12.9, 16.6] : [S1 - 10, S2 + 2, 10.15, 16.4]; }
   function walk(dt) {
     if (act) return; var m = X.min(1, X.hypot(I.x, I.y)), sp = 0, Z = zone(); if (m > 0.08) { var h = yaw + I.yaw + X.atan2(-I.x, I.y); me.h += cl(wrap(h - me.h), -7 * dt, 7 * dt); sp = (m > 0.92 ? 3.9 : 0.4 + m * 1.7) * X.max(0.25, X.cos(wrap(h - me.h))) * (carry > 0 ? 0.92 : 1); }
     me.v += (sp - me.v) * X.min(1, dt * 7); if (me.v < 0.03 && !sp) me.v = 0; var nx = me.x + X.sin(me.h) * me.v * dt, nz = me.z + X.cos(me.h) * me.v * dt; if (solid(nx, nz)) { if (!solid(nx, me.z)) nz = me.z; else if (!solid(me.x, nz)) nx = me.x; else { nx = me.x; nz = me.z; } }
@@ -96,6 +91,16 @@ TG.HighwayDuty = function (L, ui) {
     var d = ringAt(c.at[0], c.at[1]); ui.hint(c.hint); ui.action(d < 1.7 ? c.btn : ''); return d < 1.7 ? 'check' : '';
   }
 
+  // ───── 밤: 불꽃신호기(라바콘보다 더 뒤) ─────
+  function flaring() {
+    var f = FX[fl]; if (!f) { ring.visible = false; target = null; ui.hint('멀리서도 보여요. 이제 라바콘을 놓아요'); ui.action('라바콘 놓으러 가기'); return 'cones'; } if (act) { ui.hint(''); ui.action(''); return ''; }
+    var d = ringAt(f[0], f[1]); ui.hint(fl ? '한 자루씩 더 뒤에 켜요' : '밤이라 라바콘 뒤에 불꽃신호기를 먼저 켜요'); ui.action(d < 1.5 ? '불꽃신호기 켜기' : ''); return d < 1.5 ? 'flare' : '';
+  }
+  function toFlare() {
+    st = 'flare'; stT = 0; I.yaw = I.pit = 0; clearRoad(S1 - 90, S1 + 8, 10.4); park(car2, TAIL, 15.45); me.x = S1 - 22; me.z = 15.4; me.h = -HP; me.v = me.y = 0; yaw = -HP; carry = me.n = 0; flow.shut3 = S1 - 50; pal.show(true); pal.x = S1 - 20.2; pal.z = 16.3; pal.h = -HP; pal.n = 0; pal.v = 0; pal.y = 0; pal.job = 'guard'; pal.set('stop'); for (var q = 0; q < 12; q += 1 / 12) { obst(); flow.step(1 / 12); }
+    CP.set(me.x + 5, 2, me.z); CL.set(me.x - 6, 1.1, me.z); ui.mode('walk'); ui.toast('2호차가 맨 뒤에 섰어요. 밤에는 불꽃신호기부터 켜요');
+  }
+
   // ───── 라바콘 ─────
   function lay(p, i) { done[i] = true; placed++; PP.cones.push({ x: C[i].x, y: 0, z: C[i].z, h: (i * 1.7) % 1.5 }); flow.closed = placed; p.n = X.max(0, p.n - 1); if (X.hypot(C[i].x - me.x, C[i].z - me.z) < 30) ui.sound('cone'); ui.cones(placed); }
   function mineLeft() { var n = 0, i; for (i = 0; i < MINE; i++) if (!done[i]) n++; return n; }
@@ -107,8 +112,8 @@ TG.HighwayDuty = function (L, ui) {
     ui.action(''); ui.hint(bad && d < 6 ? '차가 와요. 지나가면 놓아요' : '차가 오는 쪽 맨 뒤부터 차례로 놓아요'); return '';
   }
   function toTail() {   // 2호차가 맨 뒤에 서고, 나는 가드레일 밖으로 걸어와 합류한다(어두워진 사이)
-    st = 'place'; stT = 0; I.yaw = I.pit = 0; clearRoad(S1 - 60, S1 + 8, 10.4); park(car2, TAIL, 15.45); me.x = S1 - 6.5; me.z = 13.7; me.h = HP; me.v = me.y = 0; yaw = HP; carry = me.n = CAP; flow.shut3 = S1; pal.show(true); pal.x = S1 - 11.5; pal.z = 13.5; pal.h = -HP; pal.n = 0; pal.v = 0; pal.y = 0; pal.job = 'watch'; for (var q = 0; q < 12; q += 1 / 12) { obst(); flow.step(1 / 12); }
-    clearRoad(S1 - 40, S1 + 4, 10.9); CP.set(me.x - 5, 2, me.z); CL.set(me.x + 6, 1.1, me.z); ui.mode('walk'); ui.toast('2호차가 맨 뒤에 섰어요. 라바콘을 받았어요');
+    st = 'place'; stT = 0; I.yaw = I.pit = 0; clearRoad(S1 - 60, S1 + 8, 10.4); park(car2, TAIL, 15.45); me.x = S1 - 6.5; me.z = 13.7; me.h = HP; me.v = me.y = 0; yaw = HP; carry = me.n = CAP; flow.shut3 = NT ? S1 - 50 : S1; pal.show(true); pal.x = S1 - 11.5; pal.z = 13.5; pal.h = -HP; pal.n = 0; pal.v = 0; pal.y = 0; pal.job = 'watch'; for (var q = 0; q < 12; q += 1 / 12) { obst(); flow.step(1 / 12); }
+    clearRoad(S1 - 40, S1 + 4, 10.9); CP.set(me.x - 5, 2, me.z); CL.set(me.x + 6, 1.1, me.z); ui.mode('walk'); ui.toast((NT ? '' : '2호차가 맨 뒤에 섰어요. ') + self.rule);
   }
   // ───── 안전한 곳에서 확인(소유자 2026-12-26 「안전한곳으로 이동후 운전면허증 확인 종합보험 가입여부 확인 음주여부 확인도하지」) — 가드레일 밖, 차가 오는 쪽을 보고 선다 ─────
   var PQ = [{ k: 'lic', btn: '운전면허증 확인', hint: '여기는 안전해요. 운전면허증부터 확인해요', d: 2.3, ok: '두 사람 모두 면허증을 확인했어요' }, { k: 'ins', btn: '종합보험 확인', hint: '종합보험에 들었는지 확인해요', d: 2.3, ok: '두 차 모두 종합보험에 들었어요' }, { k: 'alc', btn: '음주 확인', hint: '술을 마셨는지 감지기로 확인해요', d: 3.0, ok: '감지기에 반응이 없어요. 두 사람 모두 마시지 않았어요' }], ps = 0, tool = null, HV = new T3.Vector3();
@@ -130,8 +135,8 @@ TG.HighwayDuty = function (L, ui) {
   }
   this.act = function () {
     if (st === 'drive') { if (!(self.okPark && car1.v < 0.6)) return; car1.v = 0; ui.action(''); st = 'wait'; ui.fade(function () { st = 'check'; stT = 0; bay.visible = false; park(car1, BAY[0], 11.35, HP + ANG); flow.warn = 1; clearRoad(-150, 12, 10.2); me.show(true); me.x = -6.5; me.z = 15.6; me.h = HP; me.v = 0; yaw = HP; I.yaw = I.pit = 0; CP.set(-12, 2.2, 16.2); CL.set(0, 1.1, 14); ui.mode('walk'); }); return; }
-    if (st === 'signal') { if (!self.ready) self.fast = !self.fast; return; } if (act || (st !== 'check' && st !== 'place' && st !== 'papers')) return;
-    if (can === 'check') act = { k: CK[step].k, t: 0, d: CK[step].d }; else if (can === 'tail') { st = 'wait'; ui.action(''); ui.hint(''); ui.fade(toTail); } else if (can === 'papers') { st = 'wait'; ui.action(''); ui.hint(''); ui.fade(toPapers); } else if (can === 'paper') act = { k: PQ[ps].k, t: 0, d: PQ[ps].d }; else if (can === 'post') { st = 'wait'; ui.action(''); ui.hint(''); ui.fade(toPost); } else if (can === 'give') act = { k: 'give', t: 0, d: 0.7 }; else if (can === 'lay') act = { k: 'lay', t: 0, d: 0.85, i: self.spot };
+    if (st === 'signal') { if (!self.ready) self.fast = !self.fast; return; } if (act || (st !== 'check' && st !== 'place' && st !== 'papers' && st !== 'flare')) return;
+    if (can === 'check') act = { k: CK[step].k, t: 0, d: CK[step].d }; else if (can === 'tail' || can === 'cones') { var nx = can === 'tail' && NT ? toFlare : toTail; st = 'wait'; ui.action(''); ui.hint(''); ui.fade(nx); } else if (can === 'flare') act = { k: 'flare', t: 0, d: 1.9 }; else if (can === 'papers') { st = 'wait'; ui.action(''); ui.hint(''); ui.fade(toPapers); } else if (can === 'paper') act = { k: PQ[ps].k, t: 0, d: PQ[ps].d }; else if (can === 'post') { st = 'wait'; ui.action(''); ui.hint(''); ui.fade(toPost); } else if (can === 'give') act = { k: 'give', t: 0, d: 0.7 }; else if (can === 'lay') act = { k: 'lay', t: 0, d: 0.85, i: self.spot };
   };
   function acting(dt) {
     shake = 0; if (!act) return; act.t += dt; var k = act.t / act.d; me.v = 0; function at(x, z) { turn(me, X.atan2(x - me.x, z - me.z), dt); }
@@ -139,6 +144,7 @@ TG.HighwayDuty = function (L, ui) {
     else if (act.k === 'bb') { at(wr[0].x + 0.4, wr[0].z); me.set('look'); if (k >= 1) { step++; act = null; ui.toast('블랙박스가 있어요. 영상을 확인했어요'); } }
     else if (act.k === 'photo') { at(wr[0].x + 1.4, wr[0].z); me.set('photo'); if (k > 0.6 && !act.shot) { act.shot = true; ui.snap ? ui.snap() : 0; ui.sound('cone'); } if (k >= 1) { step++; act = null; ui.toast('사진을 남겼어요. 이제 바로 옮겨 봐요'); } }
     else if (act.k === 'try') { at(wr[0].x, wr[0].z); me.set('push'); shake = X.sin(Math.PI * cl(k, 0, 1)); if (k >= 1) { step++; act = null; shake = 0; ui.toast('앞바퀴가 꺾여 굴러가지 않아요. 이럴 때만 라바콘으로 막아요'); } }
+    else if (act.k === 'flare') { var fq = FX[fl]; at(fq[0], fq[1]); me.crouch = X.sin(Math.PI * cl(k, 0, 1)); if (k > 0.55 && !act.lit) { act.lit = true; FL[fl].set(fq[0], fq[1]); ui.sound('cone'); } if (k >= 1) { fl++; act = null; me.crouch = 0; if (fl === FX.length) ui.toast('불꽃신호기 셋을 켰어요'); } }
     else if (act.k === 'give') { at(pal.x, pal.z); if (k >= 1) { carry = me.n = pal.n; pal.n = 0; pal.job = 'watch'; act = null; ui.sound('cone'); } }
     else { var c = C[act.i]; at(c.x, c.z); me.crouch = X.sin(Math.PI * cl(k, 0, 1)); if (k > 0.5 && !done[act.i]) { lay(me, act.i); carry = me.n; } if (k >= 1) { act = null; me.crouch = 0; } }
   }
@@ -172,9 +178,9 @@ TG.HighwayDuty = function (L, ui) {
     ui.hint(h ? (h.x > S1 - 60 ? '빠른 차예요! 천천히 신호를 보내요' : '빠른 차가 와요. 준비해요') : flow.hold ? '잘했어요. 차들이 늦추고 있어요' : '오는 차를 지켜봐요'); var nHot = (flow.okHot || 0) + (flow.miss || 0); if (nHot >= 4 && !h) self.finish();
   }
   this.finish = function () {
-    st = 'end'; stT = 0; self.fast = false; flow.hotOn = false; flow.hold = null; me.set('rest'); target = null; var o = M.out(), ok = flow.okHot || 0, all = X.max(1, ok + (flow.miss || 0)), a = ok >= all - 1, b = o.hard < B0.hard * 0.75, f1 = function (v) { return (X.round(v * 10) / 10).toString(); }; tow.g.visible = true; tow.x = -122; tow.z = 15.75; tow.h = HP; tow.v = 14;
-    self.result = { hw: true, star: X.max(1, (a ? 1 : 0) + (b ? 1 : 0) + (safe ? 1 : 0)), safe: safe, hearts: hearts, raw: o, msg: !a ? '빠른 차를 놓쳤어요. 멀리 있을 때부터 신호를 보내 보세요.' : '뒤차들이 멀리서부터 늦추고 차로를 옮겼어요. 견인차가 올 때까지 그대로 막아 둬요.', table: [['사고 옆을 지나는 빠르기', X.round(B0.kmh) + 'km', X.round(o.kmh) + 'km'], ['급하게 줄인 차(1분)', f1(B0.hard) + '대', f1(o.hard) + '대', o.hard >= B0.hard], ['지나간 차(1분)', X.round(B0.pass) + '대', X.round(o.pass) + '대', o.pass < B0.pass], ['늦춘 빠른 차', '–', ok + ' / ' + all + '대']], note: '라바콘 28개, 맨 뒤에서 사고차까지 480m. 국토교통부 공사장 지침(시속 80km)을 바탕으로 한 시안이에요.' };
-    if (self.result.star > TG.save.get('real_best_highway', 0)) TG.save.set('real_best_highway', self.result.star); ui.mode('none'); ui.action(''); ui.hint(''); ui.end(self.result, 5200);
+    st = 'end'; stT = 0; self.fast = false; flow.hotOn = false; flow.hold = null; me.set('rest'); target = null; var o = M.out(), ok = flow.okHot || 0, all = X.max(1, ok + (flow.miss || 0)), a = ok >= all - 1, b = NT ? o.kmh < B0.kmh - 8 : o.hard < B0.hard * 0.75, f1 = function (v) { return (X.round(v * 10) / 10).toString(); }; tow.g.visible = true; tow.x = -122; tow.z = 15.75; tow.h = HP; tow.v = 14;
+    self.result = { hw: true, star: X.max(1, (a ? 1 : 0) + (b ? 1 : 0) + (safe ? 1 : 0)), safe: safe, hearts: hearts, raw: o, msg: !a ? '빠른 차를 놓쳤어요. 멀리 있을 때부터 신호를 보내 보세요.' : '뒤차들이 멀리서부터 늦추고 차로를 옮겼어요. 견인차가 올 때까지 그대로 막아 둬요.', table: [['사고 옆을 지나는 빠르기', X.round(B0.kmh) + 'km', X.round(o.kmh) + 'km'], ['급하게 줄인 차(1분)', f1(B0.hard) + '대', f1(o.hard) + '대', o.hard >= B0.hard], ['지나간 차(1분)', X.round(B0.pass) + '대', X.round(o.pass) + '대', o.pass < B0.pass], ['늦춘 빠른 차', '–', ok + ' / ' + all + '대']], note: (NT ? '불꽃신호기 3개와 ' : '') + '라바콘 ' + N + '개(가진 ' + TG.ConeRule.stock(H.CARS) + '개 × 시속 ' + H.kmh() + 'km ÷ ' + TG.ConeRule.full + '), 맨 뒤에서 사고차까지 480m. 거리는 국토교통부 공사장 지침(시속 80km)을 바탕으로 한 시안이에요.' };
+    var bk = NT ? 'real_best_highway_night' : 'real_best_highway'; if (self.result.star > TG.save.get(bk, 0)) TG.save.set(bk, self.result.star); ui.mode('none'); ui.action(''); ui.hint(''); ui.end(self.result, 5200);
   };
 
   // ───── 카메라 ─────
@@ -190,7 +196,7 @@ TG.HighwayDuty = function (L, ui) {
     else {
       var y2 = yaw + I.yaw, sig = st === 'signal', D2 = sig ? (por ? 5.6 : 4.8) : (por ? 4.6 : 3.9), sx = X.cos(y2) * -0.55 * (sig ? -1 : 1), sz = X.sin(y2) * 0.55 * (sig ? -1 : 1), up = 0; P.set(me.x - X.sin(y2) * D2 + sx, me.y + 1.95 + (sig ? 2.1 : 0) + I.pit * 2.4, me.z - X.cos(y2) * D2 + sz);
       [car1, car2, car3].concat(wr).forEach(function (q) { if (X.hypot(P.x - q.x, P.z - q.z) < 2.9) up = X.max(up, 1.3); }); flow.cars.forEach(function (c) { if (!c.w.ramp && X.abs(c.x - P.x) < 8 && gapOf(c, P.x, P.z) < 0.5) up = X.max(up, 1.5); }); lift += (up - lift) * X.min(1, dt * 4); P.y += lift; Q.set(me.x + X.sin(y2) * 6 + sx, me.y + 1.15 - I.pit * 1.4, me.z + X.cos(y2) * 6 + sz); if (sig) { Q.z -= 3.0; Q.y += 0.5; } k = 1 - X.exp(-dt * 9); lerp3(CP, P, k); lerp3(CL, Q, k); fov = por ? 64 : 52;
-      if (!I.drag && (st === 'place' || st === 'check') && me.v > 0.4 && !act) { var df = wrap(me.h - y2); if (X.abs(df) < 2.3) I.yaw += df * X.min(1, dt * 0.55); }
+      if (!I.drag && (st === 'place' || st === 'check' || st === 'flare') && me.v > 0.4 && !act) { var df = wrap(me.h - y2); if (X.abs(df) < 2.3) I.yaw += df * X.min(1, dt * 0.55); }
     }
     cam.position.copy(CP); cam.lookAt(CL); if (X.abs(cam.fov - fov) > 0.02) { cam.fov += (fov - cam.fov) * (st === 'intro' ? 1 : X.min(1, dt * 4)); cam.updateProjectionMatrix(); }
   }
@@ -201,16 +207,16 @@ TG.HighwayDuty = function (L, ui) {
   function obst() { var O = WS.concat(PP.cones.map(function (c) { return { x: c.x, z: c.z, r: 0.2, v: 0 }; })); [car1, car2, car3].forEach(function (q) { if (q.x > -900) [-1.6, 0, 1.6].forEach(function (a) { O.push({ x: q.x + X.sin(q.h) * a, z: q.z + X.cos(q.h) * a, r: 0.95, v: q.v }); }); }); [me, pal, o3].forEach(function (p) { if (p.g.visible && p.z < 14.6) O.push({ x: p.x, z: p.z, r: 0.35, person: true, v: 0 }); }); flow.obstacles = O; }
   this.step = function (dt) {
     t += dt; stT += dt; if (st === 'intro' && stT > 9.2) self.start(); if (st === 'fail') dt = 0; if (dt > 0) {
-      if (st === 'drive') drive(dt); else if (st === 'check' || st === 'place') { can = st === 'check' ? check() : placing(); walk(dt); acting(dt); } else if (st === 'papers') can = papers(dt); else if (st === 'signal') signal(dt);
-      helpers(dt); if (st === 'place' || st === 'check') danger(dt); if (st === 'end') { along(tow, function (x) { return x < -58 ? 15.75 : 15.75 - 3.3 * sm((x + 58) / 34); }, 12, -7.2, dt, 1.5); }
-      obst(); flow.step(dt); if ((st === 'place' || st === 'check') && !(act && /move1|bb|photo|try/.test(act.k))) me.set(carry > 0 && !(act && act.k === 'lay' && act.t > act.d * 0.4) ? 'carry' : 'idle');
+      if (st === 'drive') drive(dt); else if (st === 'check' || st === 'place' || st === 'flare') { can = st === 'check' ? check() : st === 'flare' ? flaring() : placing(); walk(dt); acting(dt); } else if (st === 'papers') can = papers(dt); else if (st === 'signal') signal(dt);
+      helpers(dt); if (st === 'place' || st === 'check' || st === 'flare') danger(dt); if (st === 'end') { along(tow, function (x) { return x < -58 ? 15.75 : 15.75 - 3.3 * sm((x + 58) / 34); }, 12, -7.2, dt, 1.5); }
+      obst(); flow.step(dt); if ((st === 'place' || st === 'check' || st === 'flare') && !(act && /move1|bb|photo|try/.test(act.k))) me.set(carry > 0 && !(act && act.k === 'lay' && act.t > act.d * 0.4) ? 'carry' : 'idle');
     }
     camera(X.max(dt, st === 'fail' ? 1 / 60 : 0)); if (me.R.parts.baton) me.R.parts.baton.visible = st === 'signal'; [pal, o3].forEach(function (p) { p.hid = X.hypot(p.x - cam.position.x, p.z - cam.position.z) < 2.4; });
     car1.sync(t); car2.sync(t + 0.21); car3.sync(t + 0.37); tow.sync(t); wr.forEach(function (w, i) { w.sync(t, i ? 0 : shake); }); PP.update(dt, t, cam);
     var K = [], G = []; [[me, me.n], [pal, pal.n], [o3, o3.n]].forEach(function (e) { var p = e[0]; if (!p.g.visible || p.hid || !(e[1] > 0) || p.act !== 'carry') return; K.push({ x: p.x + X.sin(p.h) * 0.37, y: p.y + 0.66 - (p.crouch || 0) * 0.42, z: p.z + X.cos(p.h) * 0.37, h: p.h, tx: 0.10, n: X.min(8, e[1]) }); });
     if (act && act.k === 'lay' && act.t < act.d * 0.5 && act.t > act.d * 0.2) { var c = C[act.i], k2 = sm((act.t / act.d - 0.2) / 0.3); K.push({ x: me.x + (c.x - me.x) * (0.55 + 0.45 * k2), y: 0.42 * (1 - k2), z: me.z + (c.z - me.z) * (0.55 + 0.45 * k2), h: 0, n: 1 }); }
     if (st === 'place') for (var i = 0; i < MINE; i++) if (!done[i] && !(act && act.i === i)) G.push({ x: C[i].x, z: C[i].z, hot: i === self.spot }); PP.drawCones(K, G, t); ring.scale.setScalar(1 + X.sin(t * 5) * 0.05); bay.material.opacity = 0.75 + X.sin(t * 4) * 0.2; stage.cull(cam);
-    if (st === 'drive') L.focus(car1.x + 16, car1.z - 4); else L.focus(cam.position.x * 0.45 + CL.x * 0.55, cam.position.z * 0.45 + CL.z * 0.55); RC.update(flow.cars, cam); self.target = target;
+    if (st === 'drive') L.focus(car1.x + 16, car1.z - 4); else L.focus(cam.position.x * 0.45 + CL.x * 0.55, cam.position.z * 0.45 + CL.z * 0.55); RC.update(flow.cars, cam); if (LT) { LT.update(flow.cars.concat([car1, car2, car3].filter(function (q) { return q.x > -900; }), tow.g.visible ? [tow] : [])); FL.forEach(function (f, i) { f.update(t + i * 1.7); }); } self.target = target;
   };
   this.state = function () { return { st: st, t: t, placed: placed, carry: carry, pal: pal && pal.n, car1: car1, car2: car2, car3: car3, tow: tow, me: me, o3: o3, palM: pal, d1: d1, d2: d2, hearts: hearts, target: target, can: can, act: act, spot: self.spot, step: step, done: done, hot: self.hotCar }; };
   this.flow = flow; this.stage = stage; this.setYaw = function (y) { yaw = y; I.yaw = 0; };
