@@ -93,7 +93,7 @@ TG.ChaseDuty = function (L, ui) {
     var sv = 15, qv = cl(15 + (g - G0) * 0.35, 4, 17.5), sStop = 336 - 30.2 - s.len / 2;
     if (ph === 0) { ui.hint('차 번호와 가는 방향부터 무전해요'); if (phT > 1.0) button('무전하기', function () { button(''); go(1); ui.sound('radio'); ui.toast('“빨간 승용차, 서초역에서 병원 사거리 쪽입니다”'); }); if (phT > 6) phT = 6; }
     else if (ph === 1) { ui.hint('무전했어요. 혼자 붙잡으려 하지 않아요'); if (phT > 1.6) go(2); }
-    else if (ph === 2) { sv = s.v > 9.3 && phT < 1.6 ? 8 : 10.5; qv = 14.6; ui.hint('앞차가 속도를 줄였어요. 너무 가까워져요'); if (gap < 47) button('간격 벌리기', function () { button(''); go(3); ui.toast('좋아요. 속도를 늦춰 다시 벌려요'); }, 0.7); if (gap < 14) { oops('b', '너무 가까워요. 앞차가 서면 부딪혀요'); button(''); go(3); } }
+    else if (ph === 2) { sv = s.v > 9.3 && phT < 1.6 ? 8 : 10.5; qv = 14.6; ui.hint('앞차가 속도를 줄였어요. 너무 가까워져요'); if (gap < 47) button('간격 벌리기', function () { button(''); go(3); ui.toast('좋아요. 속도를 늦춰 다시 벌려요'); }, 0.7); if (gap < 26) { oops('b', '너무 가까워요. 앞차가 서면 부딪혀요'); button(''); go(3); } }
     else if (ph === 3) { sv = 14; qv = cl(12 + (g - G0) * 0.4, 7, 15); ui.hint(gap < 50 ? '50~70m를 다시 맞춰요' : '이 거리면 갑자기 서도 부딪히지 않아요'); }
     // 횡단보도에 사람이 있다 → 묻는다
     if (ph < 4 && s.s > 336 - 128) { go(4); stepUI(2); question('횡단보도에 사람이 많아요. 도난차가 그쪽으로 가요', [{ t: '추격을 멈춘다', ok: true, say: '맞아요. 사람이 먼저예요' }, { t: '계속 따라간다', why: '사람이 다칠 뻔했어요. 이제 멈춰요' }], function (i, ok) { if (!ok) folk.forEach(function (p) { p.scare = 1.6; }); go(5); }, { slow: 1, g: 'b' }); }
