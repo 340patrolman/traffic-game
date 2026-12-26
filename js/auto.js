@@ -167,7 +167,7 @@
       function add(axis, i, a, b, dir) {   // a = 막 지난 교차로 · b = 앞 교차로(같은 길)
         var N = axis === 'v' ? city.nodes[i] && city.nodes[i][a] : city.nodes[a] && city.nodes[a][i], M = axis === 'v' ? city.nodes[i] && city.nodes[i][b] : city.nodes[b] && city.nodes[b][i]; if (!N || !M) return;
         var n = city.lanesOf(axis, i); if (n < need) return; var len = Math.abs(axis === 'v' ? M.z - N.z : M.x - N.x); if (len < 60) return;
-        var f = TG.DIR_VEC[dir], r = [-f[1], f[0]], off = city.laneOff(axis, i, n > 2 ? 1 : 0), go = city.crossHalf(N, dir) + 9, x = N.x + f[0] * go + (axis === 'v' ? r[0] * off : 0), z = N.z + f[1] * go + (axis === 'h' ? r[1] * off : 0);
+        var f = TG.DIR_VEC[dir], r = [-f[1], f[0]], off = city.laneOff(axis, i, n > 2 ? 1 : 0), go = Math.max(city.crossHalf(N, dir) + 9, st.L.list[st.L.i] === 'parking' ? len - 118 : 0), x = N.x + f[0] * go + (axis === 'v' ? r[0] * off : 0), z = N.z + f[1] * go + (axis === 'h' ? r[1] * off : 0);
         if (!city.nodeAhead(M.x + f[0] * 25, M.z + f[1] * 25, dir, 0) && len < 170) return;   // 한 블록 더 있어야 넉넉하다
         if (city.frameAt(x, z, TG.DIR_HEADING[dir]).school) return;
         list.push({ x: x, z: z, d: dir, N: M, axis: axis, w: Math.min(len, 260) + n * 14 - Math.hypot(x - pl.pos.x, z - pl.pos.z) * 0.12 + (G.traffic.rng ? 0 : Math.random() * 40) });
@@ -434,7 +434,7 @@
       if (S.scene) made = spawnCrash(S.scene);
       else if (S.parked) made = G.traffic.spawnParked({ d: TG.headingToDir(G.player.heading), maxD: 140 });
       else made = putCar(S);
-      if (!made) { st.cool = 1.2; if (++st.fail >= (st.L ? 14 : 6)) { if (st.L) { st.fail = 0; learnSkip(); } else nextDeck(); } return; }   // 자리가 안 나는 상황은 건너뛴다
+      if (!made) { st.cool = 1.2; if (++st.fail >= (st.L ? 5 : 6)) { if (st.L) { st.fail = 0; if ((st.L.mv = (st.L.mv || 0) + 1) < 6) { stageOut(); } else { st.L.mv = 0; learnSkip(); } } else nextDeck(); } return; }   // 자리가 안 나는 상황은 건너뛴다(자동운전 근무는 다른 길로 다섯 번 옮겨 본 뒤에)
       if (st.L) { st.fail = 0; st.L.dealt = true; st.L.c0 = st.cases; st.L.s0 = st.scenes; st.L.r0 = st.right; } else nextDeck();
       if (S.scene) { goScene(made); return; }
       st.want = made; st.wantT = 0; st.decoy = !!S.decoy;
