@@ -60,6 +60,12 @@ TG.Humans = (function () {
     return (mats['l' + k] = new THREE.MeshLambertMaterial({ map: t }));
   }
 
+  // 반바지 속에 든 다리 살은 그리지 않는다 — 걸을 때 바지 사이로 살이 삐져나왔다(2026-12-26)
+  function tuck(D, P, IX) {
+    var pt = {}, i, y0 = 9, out = []; D.parts.forEach(function (p) { pt[p[0]] = p; }); if (!pt.legs || !pt.pants) return IX; for (i = pt.pants[1]; i < pt.pants[1] + pt.pants[2]; i++) y0 = Math.min(y0, P[i * 3 + 1]); y0 += 0.03; var a = pt.legs[1], b = a + pt.legs[2];
+    for (i = 0; i < IX.length; i += 3) if (!(IX[i] >= a && IX[i] < b && P[IX[i] * 3 + 1] > y0 && P[IX[i + 1] * 3 + 1] > y0 && P[IX[i + 2] * 3 + 1] > y0)) out.push(IX[i], IX[i + 1], IX[i + 2]);
+    return new Uint16Array(out);
+  }
   // 두 다리가 맞닿은 자리에서 바지·살이 서로 이어져 있어, 걸을 때 무릎 사이에 막대처럼 늘어났다(2026-12-26). 그 조각만 왼다리 몫·오른다리 몫으로 하나씩 나눠 준다
   // 나누고 나면 다리 안쪽에 틈이 남는데, 사람 재질을 앞뒤 모두 그려(DoubleSide) 비치지 않게 한다
   function unweb(D, P, IX, C, I, W, N) {
@@ -77,7 +83,7 @@ TG.Humans = (function () {
     var D = TG.PEOPLE_DATA[name]; if (!D) return null;
     var g = new THREE.BufferGeometry(), a = b64(D.si, Uint8Array), w = b64(D.sw, Uint8Array), n = D.n, I = new Uint16Array(n * 4), W = new Float32Array(n * 4), i, k;
     for (i = 0; i < n; i++) for (k = 0; k < 3; k++) { I[i * 4 + k] = a[i * 3 + k]; W[i * 4 + k] = w[i * 3 + k] / 255; }
-    var PS = floats(b64(D.pos, Int16Array), D.q), IX = b64(D.idx, Uint16Array), CO = b64(D.col, Uint8Array); g.setAttribute('position', new THREE.BufferAttribute(PS, 3)); g.setIndex(new THREE.BufferAttribute(IX, 1)); g.computeVertexNormals();
+    var PS = floats(b64(D.pos, Int16Array), D.q), IX = tuck(D, PS, b64(D.idx, Uint16Array)), CO = b64(D.col, Uint8Array); g.setAttribute('position', new THREE.BufferAttribute(PS, 3)); g.setIndex(new THREE.BufferAttribute(IX, 1)); g.computeVertexNormals();
     var X = unweb(D, PS, IX, CO, I, W, g.attributes.normal.array); if (X) { g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(X.P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(X.N, 3)); g.setIndex(new THREE.BufferAttribute(X.IX, 1)); I = X.I; W = X.W; CO = X.C; }
     g.setAttribute('color', new THREE.BufferAttribute(lin(CO), 3)); g.setAttribute('skinIndex', new THREE.BufferAttribute(I, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(W, 4));
     var gr = {}, rest = {}; D.bones.forEach(function (b) { rest[b[0]] = new THREE.Vector3(b[2][0], b[2][1], b[2][2]); });

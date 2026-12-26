@@ -70,7 +70,7 @@ canvas#cv{position:fixed;inset:0;display:block;width:100%;height:100%}
 .card:active{transform:translateY(5px);box-shadow:0 2px 0 #d9c98f}.card i{font-style:normal;font-size:clamp(46px,8.5vmin,74px);line-height:1;margin-bottom:auto}.card em{font-style:normal;font-size:15px;font-weight:800;color:var(--blue)}.card strong{font-size:clamp(20px,3vmin,27px);font-weight:900;line-height:1.22}.card u{position:absolute;right:14px;top:12px;text-decoration:none;font-size:30px;color:#f2a900}
 #filt{display:flex;gap:8px;overflow-x:auto;padding:0 22px 4px;scrollbar-width:none;touch-action:pan-x}#filt button{flex:none;font-size:17px;font-weight:800;color:#fff;background:rgba(12,20,34,.62);border-radius:999px;padding:10px 18px;min-height:44px}#filt button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
 .try{display:inline-block;margin-top:14px;font-size:18px;font-weight:800;color:var(--blue);text-decoration:underline;text-underline-offset:4px;padding:8px}
-.links{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:0 22px}.links a,.links button,.links b{font-size:15px;font-weight:700;color:#fff;background:rgba(12,20,34,.58);border-radius:12px;padding:10px 14px;text-decoration:none}.links b{background:none;padding-left:2px}.links .sel{background:var(--sun);color:var(--ink)}
+.links{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:0 22px}.links a,.links button,.links b{font-size:15px;font-weight:700;color:#fff;background:rgba(12,20,34,.58);border-radius:12px;padding:10px 14px;text-decoration:none}.made{padding:6px 24px 0;color:rgba(255,255,255,.86);font-size:13px;font-weight:600}.links b{background:none;padding-left:2px}.links .sel{background:var(--sun);color:var(--ink)}
 #end{align-items:center;justify-content:center;background:rgba(9,20,42,.62);padding:18px}
 .badge{background:var(--paper);border-radius:28px;max-width:640px;width:100%;padding:26px 24px 22px;text-align:center;animation:pk .35s ease-out}
 .badge i{display:block;font-style:normal;font-size:clamp(60px,15vmin,110px);line-height:1.05;animation:bd .6s cubic-bezier(.3,1.7,.5,1)}@keyframes bd{from{transform:scale(.2) rotate(-25deg)}}
@@ -91,7 +91,7 @@ canvas#cv{position:fixed;inset:0;display:block;width:100%;height:100%}
 <div id="pick"><div id="pq"></div><div id="po"></div></div><div id="ghost"></div>
 <div class="bar"><button id="bSkip">넘기기</button><button id="bMute">소리 끄기</button><button id="bMenu">나가기</button></div>
 <div class="scr" id="menu"><header><div><h1>교통안전 이야기</h1><p>보다가 고르고, 틀리면 시간을 되감아요.</p></div><canvas id="qr" width="300" height="300" aria-label="이 화면 주소 QR"></canvas></header>
-  <div><div id="filt" role="group" aria-label="누가 볼까요"></div><div id="cards"></div><div class="links"><b id="prog"></b><button id="bAuto">저절로 보기</button><a href="promo5.html">다섯 가지 약속</a><a href="promo5.html?scene=moto">보도 위 이륜차</a><a href="./">게임 열기</a></div></div></div>
+  <div><div id="filt" role="group" aria-label="누가 볼까요"></div><div id="cards"></div><div class="links"><b id="prog"></b><button id="bAuto">저절로 보기</button><button id="bVoice"></button><a href="promo5.html">다섯 가지 약속</a><a href="promo5.html?scene=moto">보도 위 이륜차</a><a href="./">게임 열기</a></div><p class="made">읽어 주는 목소리는 컴퓨터가 만들었어요.</p></div></div>
 <div class="scr" id="end"><div class="badge"><i id="eI"></i><h2 id="eR"></h2><p><b>집에서 한마디</b> <span id="eT"></span></p><p id="eA"></p><a id="eTry" class="try" href="./"></a><div class="acts"><button id="eAgain">다시 보기</button><button id="eM">이야기 고르기</button><button class="pri" id="eNext">다음 이야기</button></div></div></div>
 <div id="load" class="on">길을 만들고 있어요</div>
 <script src="lib/three.min.js?v=0.10.203"></script>
@@ -107,6 +107,8 @@ canvas#cv{position:fixed;inset:0;display:block;width:100%;height:100%}
 <script src="js/people-data.js?v=0.10.203"></script>
 <script src="js/humans.js?v=0.10.203"></script>
 <script src="js/textures.js?v=0.10.203"></script>
+<script src="js/skid.js?v=0.10.203"></script>
+<script src="js/voice-pack.js?v=0.10.203"></script>
 <script src="js/audio.js?v=0.10.203"></script>
 <script src="js/world.js?v=0.10.203"></script>
 <script src="js/carbody.js?v=0.10.203"></script>
