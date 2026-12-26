@@ -29,8 +29,8 @@ TG.SafePlay.brake = function (q) {
     var UI = f.UI, H = {}, dn = 0, s = q.s0, v = q.v0, t = 0, still = 0, again = f.seen(q.key), a = 0; f.see(q.key); UI.hud({ kind: 'brake', q: q.q, n: 0, btn: q.b, on: function (d) { dn = d ? 1 : 0; } });
     H.step = function (dt) {
       t += dt; f.T(Math.min(q.z, f.T() + dt)); var left = q.line - s, on = dn, u = false; if (f.isAuto) { on = again ? (left < v * v / 5.0 + 0.8 || v < 0.3) : (left < v * v / 6.5 + 1.0 && v > 2.4); UI.press(on ? 1 : 0); }
-      var want = on ? -(q.dec || 3.6) : v < 2.2 && t > 1 ? (v < q.creep ? 0.9 : 0) : 0; a += (want - a) * Math.min(1, dt * 8); v = Math.max(0, v + a * dt); if (on && v < 0.12) v = 0; s += v * dt; f.drive(q.car, s, v, a); UI.hud({ val: Math.round(v * 3.6), msg: v === 0 ? '바퀴가 멈췄어요!' : left < 9 && v > 0.1 ? (on ? '0이 될 때까지!' : '지금 밟아요!') : '' });
-      if (v === 0) { still += dt; if (still > 1.1) { f.hand(q.car, s); f.snd('good'); f.go(left < 9 ? q.ok : q.ok); } } else still = 0; if (s > q.line + 0.9) { f.go(q.no); }
+      if (v === 0 && !on && left > 5 && t > 1) v = 0.05; var want = on ? -(q.dec || 3.6) : v < 2.2 && t > 1 ? (v < q.creep ? 0.9 : 0) : 0; a += (want - a) * Math.min(1, dt * 8); v = Math.max(0, v + a * dt); if (on && v < 0.12) v = 0; s += v * dt; f.drive(q.car, s, v, a); UI.hud({ val: Math.round(v * 3.6), msg: v === 0 ? (left > 5 ? '너무 일찍 멈췄어요. 손을 떼면 조금 더 가요.' : '바퀴가 멈췄어요!') : left < 9 && v > 0.1 ? (on ? '0이 될 때까지!' : '지금 밟아요!') : '' });
+      if (v === 0 && left <= 5) { still += dt; if (still > 1.1) { f.hand(q.car, s); f.snd('good'); f.go(q.ok); } } else still = 0; if (s > q.line + 0.9) { f.go(q.no); }
     }; H.cam = q.cam; return H;
   };
 };

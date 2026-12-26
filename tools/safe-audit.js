@@ -17,7 +17,7 @@ TG.safeAudit = function (id, D) {
     var jump = prev.clip !== s.br + s.clip, dT = jump ? 0 : T - prev.T; if (dT > D * 2.5) dT = 0;
     for (k in A) { m = A[k]; if (m.hidd) continue; var road = st.groundY(m.x, m.z) < 0.05;
       if (road && !inCW(m.x, m.z)) add('road' + k + s.br, k + ' 횡단보도 밖 찻길 (' + m.x.toFixed(1) + ',' + m.z.toFixed(1) + ')', T);
-      if (road && inCW(m.x, m.z) && sig[0] !== 'b') { var onM = Math.abs(m.x) > Math.abs(m.z); if (onM ? sig[1] === 'r' && sig[0] === 'g' : sig[0] === 'r') add('ped' + k + s.br, k + ' 차가 가는 신호에 건넘', T); }
+      if (road && inCW(m.x, m.z) && sig[0] !== 'b') { var onM = Math.abs(m.x) > Math.abs(m.z); if (onM ? sig[0] !== 'r' : sig[1] === 'r') add('ped' + k + s.br, k + ' 차가 가는 신호에 건넘', T); }
       for (j in C) { c = C[j]; if (m.lift === undefined || true) { q = gap(c, m.x, m.z); if (q < min) { min = q; minAt = k + '-' + j + ' ' + st0() + ' T' + T.toFixed(2); } if (q < 0.28) add('hit' + k + j, k + ' 와 차 ' + j + ' 가 닿음(' + q.toFixed(2) + 'm)', T); } }
       if (dT > 0 && prev[k]) { var v = Math.hypot(m.x - prev[k][0], m.z - prev[k][1]) / dT; if (v > (m.lift !== undefined ? 7.5 : m.kind === 'kid' ? 3.2 : 2.4)) add('fast' + k + s.br, k + ' 너무 빠름 ' + v.toFixed(1) + 'm/s', T); }
       for (j in A) if (j < k && !A[j].hidd && m.lift === undefined && Math.hypot(A[j].x - m.x, A[j].z - m.z) < 0.42) add('pp' + j + k, j + ' 와 ' + k + ' 겹침', T);
