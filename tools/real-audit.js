@@ -1,8 +1,8 @@
 // 실제처럼 근무 — 움직임 점검(그리지 않고 자리만 센다). node tools/real-audit.js [초] [씨앗]
 //  뒤로 감 · 옆으로 미끄러짐 · 순간이동 · 급회전 · 겹침 · 라바콘 밟음 · 반대차로 · 급가감속을 한 대씩 처음부터 끝까지 본다.
 var fs = require('fs'), path = require('path'), vm = require('vm'), SEC = +process.argv[2] || 300, SEED = +process.argv[3] || 7, VERB = process.argv[4];
-var ctx = { TG: {}, Math: Math, console: console, Float32Array: Float32Array }; vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/real-flow.js'), 'utf8'), ctx);
-var F = new ctx.TG.RealFlow({ seed: SEED }), dt = 1 / 30, R = {}, P = {}, T0 = Date.now(), nmax = 0, boxS = 0, tailS = 0, n = 0, stuck = {};
+var ctx = { TG: {}, Math: Math, console: console, Float32Array: Float32Array }; vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/real-flow.js'), 'utf8'), ctx); var SITE = process.env.SITE; if (SITE) vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/real-sites.js'), 'utf8'), ctx);
+var F = new ctx.TG.RealFlow({ seed: SEED, site: SITE }), dt = 1 / 30, R = {}, P = {}, T0 = Date.now(), nmax = 0, boxS = 0, tailS = 0, n = 0, stuck = {};
 function rec(k, c, v) { var q = R[k] || (R[k] = {}), id = c.id + ':' + c.k; if (!q[id]) q[id] = { t: +F.time().toFixed(1), n: 0, x: Math.round(c.x), z: Math.round(c.z), v: v }; q[id].n++; }
 function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
 function cor(c) { var l = c.len / 2 - 0.12, w = c.wid / 2 - 0.05, o = []; [[1, 1], [1, -1], [-1, -1], [-1, 1]].forEach(function (q) { o.push([c.x + c.fx * l * q[0] - c.fz * w * q[1], c.z + c.fz * l * q[0] + c.fx * w * q[1]]); }); return o; }
@@ -10,7 +10,7 @@ function sat(A, B) { var S = [A, B]; for (var s = 0; s < 2; s++) for (var e = 0;
 var cones = [], CN = F.CONES, close = +(process.env.CLOSE || 60), hold = process.env.HOLD !== '0', out0 = null, res = [];
 function tick() {
   var tt = F.time(); if (tt > close) { var k = Math.min(CN.length, Math.floor((tt - close) / 4) + 1); while (cones.length < k) { var q = CN[cones.length]; var busy = F.canPlace(cones.length); if (busy) break; cones.push({ x: q.x, z: q.z, r: 0.2 }); F.closed = cones.length; } F.obstacles = cones; }
-  if (hold && cones.length === CN.length) { var ex = F.cars.filter(function (c) { return !c.w.ramp && c.x > 18 && c.x < 44 && c.fx > 0.7 && Math.abs(c.z - 11.55) < 2; }).length; F.hold = ex >= 3 ? 'W' : null; }
+  if (hold && SITE && cones.length === CN.length) { F.hold = ctx.TG.RealSites[SITE].room(F) < 1; } else if (hold && cones.length === CN.length) { var ex = F.cars.filter(function (c) { return !c.w.ramp && c.x > 18 && c.x < 44 && c.fx > 0.7 && Math.abs(c.z - 11.55) < 2; }).length; F.hold = ex >= 3 ? 'W' : null; }
   F.step(dt); n++; nmax = Math.max(nmax, F.cars.length); boxS += F.stat.box; tailS += F.stat.tail;
   var L = F.cars, i, j, c;
   for (i = 0; i < L.length; i++) {
