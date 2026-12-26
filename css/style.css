@@ -2441,4 +2441,7 @@ body.learning:not(.portrait) .notice{top:calc(92px + var(--sa-t))}
 #introVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#05070c;opacity:0;transition:opacity .5s;z-index:-1}
 #intro.live #introVideo{opacity:1}
 body.trailer .overlay.intro{background:none}
+body.trailer .overlay.intro::after{opacity:.35}
+body.trailer .intro-lines{display:none}
+body.trailer .intro-shot{bottom:calc(var(--sa-b,0px) + 86px)}   /* 전체화면 · 건너뛰기 단추 위로 */
 body.trailer .intro-credit{top:calc(12% + var(--sa-t,0px));bottom:auto}
