@@ -15,14 +15,14 @@ TG.RealLook = (function () {
       'vec3 CustomToneMapping( vec3 color ) {', ' color *= toneMappingExposure; color = (color * (2.43 * color + 0.06)) / (color * (2.35 * color + 0.66) + 0.13);',
       ' float l = dot(color, vec3(0.2126, 0.7152, 0.0722)); color = mix(vec3(l), color, 1.12); color *= mix(vec3(0.985, 0.995, 1.03), vec3(1.015, 1.0, 0.975), smoothstep(0.15, 0.8, l)); return saturate(color); }'].join('\n'));
   }
-  var VP = 'varying vec3 vRW;\n', FP = ['varying vec3 vRW;', 'uniform sampler2D rLM; uniform sampler2D rSD; uniform vec4 rB; uniform mat4 rSM; uniform float rOn; uniform float rSZ; uniform float rSnow; uniform float rWet; uniform float rLamp; uniform float rNight;',
+  var VP = 'varying vec3 vRW;\n', FP = ['varying vec3 vRW;', 'uniform sampler2D rLM; uniform sampler2D rSD; uniform vec4 rB; uniform mat4 rSM; uniform float rOn; uniform float rSZ; uniform float rSnow; uniform float rWet; uniform float rLamp; uniform float rNight; uniform float rTX; uniform vec3 rSunD;',
     'float rSunF(vec3 w, vec3 n) { if (rOn < 0.5) return 1.0;', '#ifdef R_GROUND', ' vec2 u = (w.xz - rB.xy) * rB.zw; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 1.0; return texture2D(rLM, u).r;', '#else',
-    ' vec4 p = rSM * vec4(w + n * 0.12, 1.0); if (p.x < 0.002 || p.y < 0.002 || p.x > 0.998 || p.y > 0.998) return 1.0; float z = p.z - 0.0006, s = 0.0;',
+    ' float nl = dot(n, rSunD); vec4 p = rSM * vec4(w + n * max(0.12, rTX * 1.7 * sqrt(max(0.0, 1.0 - nl * nl))), 1.0); if (p.x < 0.002 || p.y < 0.002 || p.x > 0.998 || p.y > 0.998) return 1.0; float z = p.z - 0.0006, s = 0.0;',
     ' vec2 g = p.xy * rSZ - 0.5, f = fract(g), b = (floor(g) + 0.5) / rSZ; float e = 1.0 / rSZ;',
     ' \n#ifdef R_LOW\n for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) s += (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y) * step(z, unpackRGBAToDepth(texture2D(rSD, b + vec2(float(i), float(j)) * e)));\n return s;\n#else\n for (int j = -1; j <= 2; j++) { float wy = j == -1 ? 1.0 - f.y : j == 2 ? f.y : 1.0; for (int i = -1; i <= 2; i++) { float wx = i == -1 ? 1.0 - f.x : i == 2 ? f.x : 1.0; s += wx * wy * step(z, unpackRGBAToDepth(texture2D(rSD, b + vec2(float(i), float(j)) * e))); } } return s / 9.0;\n#endif', '#endif', '}',
     'float rAOF(vec3 w, vec3 n) { if (rOn < 0.5) return 1.0; vec2 u = (w.xz + n.xz * 1.6 - rB.xy) * rB.zw; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 1.0; float a = texture2D(rLM, u).g;', '#ifdef R_GROUND', ' return a;', '#else', ' return mix(a, 1.0, clamp(w.y / 11.0, 0.0, 1.0));', '#endif', '}',
     'float rLampF(vec3 w) { if (rOn < 0.5) return 0.0; vec2 u = (w.xz - rB.xy) * rB.zw; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 0.0; return texture2D(rLM, u).b * (1.0 - smoothstep(4.0, 9.5, w.y)); }'].join('\n') + '\n';
-  var U = { rLM: { value: null }, rSD: { value: null }, rB: { value: new T3.Vector4(-150, -150, 1 / 300, 1 / 300) }, rSM: { value: new T3.Matrix4() }, rOn: { value: 0 }, rSZ: { value: 4096 }, rTime: { value: 0 }, rSnow: { value: 0 }, rWet: { value: 0 }, rLamp: { value: 0 }, rNight: { value: 0 } };
+  var U = { rLM: { value: null }, rSD: { value: null }, rB: { value: new T3.Vector4(-150, -150, 1 / 300, 1 / 300) }, rSM: { value: new T3.Matrix4() }, rOn: { value: 0 }, rSZ: { value: 4096 }, rTime: { value: 0 }, rSnow: { value: 0 }, rWet: { value: 0 }, rLamp: { value: 0 }, rNight: { value: 0 }, rTX: { value: 0.1 }, rSunD: { value: new T3.Vector3(0, 1, 0) } };
   // 날씨: 눈은 위를 보는 면에 쌓이고, 비는 바닥을 어둡고 번들거리게 한다
   function WX(sn) { return ['if (rSnow > 0.0) { float sn = smoothstep(0.45, 0.85, rN.y) * rSnow * (' + sn + '); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.84, 0.90), sn); roughnessFactor = mix(roughnessFactor, 0.9, sn); metalnessFactor *= 1.0 - sn; }',
     'if (rWet > 0.0) { float wt = smoothstep(0.6, 0.95, rN.y) * rWet; diffuseColor.rgb *= 1.0 - 0.42 * wt; roughnessFactor = mix(roughnessFactor, 0.16, wt * 0.85); }'].join('\n') + '\n'; }
@@ -162,7 +162,7 @@ TG.RealLook = (function () {
       im.count = lk.length; lk.forEach(function (p, i) { mm.makeScale(26, 26, 1); mm.setPosition(p[0] - cx, p[1] - cz, -5); im.setMatrixAt(i, mm); }); im.frustumCulled = false; ls.add(im); lc.updateMatrixWorld(true);
       var ac = R.autoClear, t3 = R.toneMapping, o3 = R.getRenderTarget(); R.autoClear = false; R.toneMapping = T3.NoToneMapping; R.setRenderTarget(lm); R.render(ls, lc); R.setRenderTarget(o3); R.autoClear = ac; R.toneMapping = t3; pg.dispose(); im.material.dispose();
     }
-    hm.dispose(); if (L.lmOld) { L.lmOld.dispose(); L.sdOld.dispose(); } L.lmOld = lm; L.sdOld = sd; U.rLM.value = lm.texture; U.rB.value.set(cx - half, cz - half, 0.5 / half, 0.5 / half); U.rOn.value = 1; U.rSZ.value = SZ; L.bakeMs = Date.now() - t0; return L.bakeMs;
+    hm.dispose(); if (L.lmOld) { L.lmOld.dispose(); L.sdOld.dispose(); } L.lmOld = lm; L.sdOld = sd; U.rLM.value = lm.texture; U.rB.value.set(cx - half, cz - half, 0.5 / half, 0.5 / half); U.rOn.value = 1; U.rSZ.value = SZ; U.rTX.value = 2.84 * half / SZ; U.rSunD.value.copy(D); L.bakeMs = Date.now() - t0; return L.bakeMs;
   };
   // 움직이는 그림자는 보는 자리 둘레만: 그림자 눈금에 맞춰 옮겨 가장자리가 떨리지 않게
   var V = new T3.Vector3();

@@ -111,7 +111,13 @@
         }
       });
     });
+    // (v0.10.197) 차로가 지나가는 교통섬은 섬으로 세우지 않는다 — 순찰차와 차들이 보도블록을 타고 넘던 자리. 차로 가운데가 6m 넘게 면 안을 지나면 노면으로 깐다
+    function driven(a) {
+      var hit = 0, bb = [1e9, -1e9, 1e9, -1e9]; a.rings[0].forEach(function (p) { bb[0] = Math.min(bb[0], p.x); bb[1] = Math.max(bb[1], p.x); bb[2] = Math.min(bb[2], p.z); bb[3] = Math.max(bb[3], p.z); });
+      return H.LINKS.some(function (L) { if (L.elev) return false; for (var k = 0; k < L.lanes; k++) { hit = 0; for (var s0 = 0; s0 <= L.len; s0 += 1.5) { var q = L.at(s0), o = TGN.laneOff(L, k, s0), x = q.x - q.tz * o, z = q.z + q.tx * o; if (x < bb[0] || x > bb[1] || z < bb[2] || z > bb[3] || !inArea(a, x, z)) continue; if (++hit > 4) return true; } } return false; });
+    }
     AREAS.I.forEach(function (a) {
+      if (driven(a)) { fillArea(road, a, 0.028, ASPH); n.isleRoad = (n.isleRoad || 0) + 1; return; }
       fillArea(isle, a, 0.17, ISLE); n.island++;
       var r = a.rings[0];
       for (var i = 0; i < r.length; i++) wall(isle, r[i], r[(i + 1) % r.length], 0.02, 0.17, CURB);
@@ -482,14 +488,21 @@
       var C = nodeC[L.t], sig = H.NODES[L.t].sig || (C && C.sig); if (!sig || !C) return;
       var E = L.end, t = { x: E.tx, z: E.tz }, r = { x: -E.tz, z: E.tx }, D = 0;
       for (D = 2; D < 90; D += 1) if (!H.inPoly(C.poly, E.x + t.x * D, E.z + t.z * D)) break;
-      var bx = E.x + t.x * (D + 1.8) + r.x * (L.half + 1.4), bz = E.z + t.z * (D + 1.8) + r.z * (L.half + 1.4), out = 0;
-      while (M.hasArea && out < 12 && M.onRoad(bx, bz)) { bx += r.x; bz += r.z; out++; }   // 실제 길이 더 넓으면 기둥을 길 밖으로
+      var bx = E.x + t.x * (D + 1.8) + r.x * (L.half + 1.4), bz = E.z + t.z * (D + 1.8) + r.z * (L.half + 1.4);
+      // (v0.10.197) 기둥은 차도 밖에만 — 오른쪽 바깥과 앞뒤로 가장 가까운 빈 보도 자리를 찾는다(소유자 2026-12-26 「교통신호등 기둥이 도로 한가운데 위치하는것은 잘못」)
+      var off0 = function (x, z) { return [[0, 0], [0.45, 0], [-0.45, 0], [0, 0.45], [0, -0.45]].some(function (o) { return (M.hasArea && M.onRoad(x + o[0], z + o[1])) || TGN.roadAt(x + o[0], z + o[1], 0); }); }, bestP = null;
+      var ox0 = bx, oz0 = bz;   // 오른쪽 바깥을 먼저, 없으면 둘레 어디든(왼쪽·섬 포함) 가까운 순
+      for (var la = -40; la <= 60; la += 0.5) for (var dl = -45; dl <= 45; dl += 1.5) { var co = (la < 0 ? 6 - la * 1.3 : la) + Math.abs(dl) * 1.3; if (bestP && co >= bestP.c) continue; var px0 = bx + r.x * la + t.x * dl, pz0 = bz + r.z * la + t.z * dl; if (!off0(px0, pz0)) bestP = { c: co, x: px0, z: pz0, la: la, dl: dl }; }
+      if (bestP) { bx = bestP.x; bz = bestP.z; } else M.stats.sigSkip = (M.stats.sigSkip || 0) + 1;
+      (M.poles = M.poles || []).push([bx, bz, 0.1, !bestP]);
       obox(g, bx, 3.1, bz, t.x, t.z, 0.1, 3.1, 0.1, DARK);                        // 기둥 6.2m
-      var arm = Math.min(L.half * 1.7, 9) + out, n2 = L.half > 5 ? 2 : 1;
-      obox(g, bx - r.x * arm / 2, 5.85, bz - r.z * arm / 2, t.x, t.z, 0.07, 0.07, arm / 2, DARK);   // 팔(도로 위쪽 · 왼쪽으로)
+      var arm = Math.min(L.half * 1.7, 9), n2 = L.half > 5 ? 2 : 1, hOff = n2 === 1 ? [0.55] : [0.32, 0.78], pl = bestP ? bestP.dl : 0;   // 등 자리는 차로 위 그대로, 팔만 기둥에서 거기까지 뻗는다
+      var ends = hOff.map(function (q) { return [ox0 - r.x * arm * q + t.x * pl, oz0 - r.z * arm * q + t.z * pl]; }), fa = ends.concat([[bx, bz]]).sort(function (a, b) { return ((b[0] - bx) * (b[0] - bx) + (b[1] - bz) * (b[1] - bz)) - ((a[0] - bx) * (a[0] - bx) + (a[1] - bz) * (a[1] - bz)); })[0], al = Math.hypot(fa[0] - bx, fa[1] - bz) + 0.4, ax = (fa[0] - bx) / (al - 0.4), az = (fa[1] - bz) / (al - 0.4); if (al > 16) { ends = ends.map(function (e) { return [bx + (e[0] - bx) * 15.6 / (al - 0.4), bz + (e[1] - bz) * 15.6 / (al - 0.4)]; }); al = 16; M.stats.armCut = (M.stats.armCut || 0) + 1; }   // 팔은 16m 까지
+      M.stats.armMax = Math.max(M.stats.armMax || 0, +al.toFixed(1));
+      obox(g, bx + ax * al / 2, 5.85, bz + az * al / 2, ax, az, al / 2, 0.07, 0.07, DARK);   // 팔(차로 위로)
       var item = { L: L, base: [], st: '' };
       for (var h = 0; h < n2; h++) {
-        var off = arm * (n2 === 1 ? 0.55 : (h === 0 ? 0.32 : 0.78)), hx = bx - r.x * off, hz = bz - r.z * off;
+        var hx = ends[h][0], hz = ends[h][1];
         obox(g, hx, 5.15, hz, t.x, t.z, 0.2, 0.62, 0.22, HEAD);                    // 등 상자(앞 = 접근 방향 → 뒤쪽에서 오는 운전자가 보는 면은 −t)
         var f = { x: -t.x, z: -t.z }, fx = hx + f.x * 0.23, fz = hz + f.z * 0.23, base = lg.n;
         for (var k = 0; k < 3; k++) {

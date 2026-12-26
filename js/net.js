@@ -942,7 +942,7 @@ function roadEdge(L, s) {   // 연석이 있는 자리(중심선에서 오른쪽
     if (MK) { TGN.Marks.draw(scene); TGN.Marks.signals(scene); log('노면 표시(T-GIS) — ' + JSON.stringify(TGN.Marks.stats)); }
     if (SK) {   // 빈터의 나무(그림): 길·건물에서 떨어진 자리만
       var tb = [1e9, -1e9, 1e9, -1e9]; LINKS.forEach(function (L) { [0, 0.5, 1].forEach(function (f) { var q = L.at(L.len * f); tb[0] = Math.min(tb[0], q.x); tb[1] = Math.max(tb[1], q.x); tb[2] = Math.min(tb[2], q.z); tb[3] = Math.max(tb[3], q.z); }); });
-      TGN.trees = SK.netTrees(tb, function (x, z) { for (var a = 0; a < 9; a++) { var X = x + (a % 3 - 1) * 3.4, Z = z + (Math.floor(a / 3) - 1) * 3.4; if (roadAt(X, Z) || inBuilding(X, Z)) return true; if (lowRoadUnder && a === 4 && LINKS.some(function (L) { return L.elev && Math.abs(L.at(L.len / 2).x - X) < L.len / 2 + 12 && Math.abs(L.at(L.len / 2).z - Z) < L.len / 2 + 12; })) return true; } return false; });
+      TGN.trees = SK.netTrees(tb, function (x, z) { for (var a = 0; a < 9; a++) { var X = x + (a % 3 - 1) * 3.4, Z = z + (Math.floor(a / 3) - 1) * 3.4; if (roadAt(X, Z) || inBuilding(X, Z)) return true; if (lowRoadUnder && a === 4 && LINKS.some(function (L) { return L.elev && Math.abs(L.at(L.len / 2).x - X) < L.len / 2 + 12 && Math.abs(L.at(L.len / 2).z - Z) < L.len / 2 + 12; })) return true; } return MK && TGN.Marks.hasArea && [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].some(function (o) { return TGN.Marks.onRoad(x + o[0], z + o[1]); }); });
     }
     player = carMesh('police', 0xf6f7f9); scene.add(player);
     placePlayer(); setupInput();
