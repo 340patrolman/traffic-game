@@ -94,7 +94,7 @@ TG.Story = function (game) {
       spot: { ic: 'S', dir: 'any', ahead: 6, kind: 'crash', label: '경부고속도로 반포IC 부근' },
       steps: [
         { k: 'hw',    goal: '반포IC 부근 사고 현장으로 간다', xp: 25 },
-        { k: 'scene', goal: '차로를 막고(라바콘·불꽃신호기) 안전조치를 끝낸다 — 경광등 · 후방 정차 · 📡 무전', xp: 60 }
+        { k: 'scene', goal: '블랙박스를 보고 바로 가차로로 옮긴다(안 되면 라바콘·불꽃신호기로 차로를 막는다) — 경광등 · 후방 정차 · 📡 무전', xp: 60 }
       ] }
   ];
   function availAt(c, h) { if (!c.hours) return true; return c.hours.some(function (w) { return h >= w[0] && h < w[1]; }); }

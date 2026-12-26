@@ -531,6 +531,13 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   // ---------- 고장차량·교통사고 현장 ----------
   // mode 'incident' 인 차는 그 자리에 서서 비상등만 켠다. 삼각대(안전삼각대)·라바콘을 뒤에 놓는다.
   var incidentGroup = null;
+  // 세워 둔 차를 그 자리 도로 높이에 얹는다 — 고속도로·연결로는 땅보다 높아, 전에는 사고 차가 노면 아래에 묻혔다(v0.10.198)
+  function settle(c, hint) {
+    var f = [Math.sin(c.heading), Math.cos(c.heading)], T = self.terrain, y = 0, p = 0;
+    if (T && !city.inGridArea(c.pos.x, c.pos.z)) { var a = T.heightAt(c.pos.x + f[0] * 2, c.pos.z + f[1] * 2, hint), b = T.heightAt(c.pos.x - f[0] * 2, c.pos.z - f[1] * 2, hint); if (isFinite(a) && isFinite(b)) { y = (a + b) / 2; p = -Math.atan2(a - b, 4); } }
+    c.y = y; c.pitch = p; c.mesh.position.set(c.pos.x, y, c.pos.z); c.mesh.rotation.set(p, c.heading, 0);
+  }
+  this.settle = settle;
   this.spawnIncident = function (kind, at) {
     var pl = self.player; if (!pl && !at) return null;
     var spot = at, node = null, d = 0;
@@ -550,7 +557,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     function place(type, dx, dz, hd) {
       var c = makeCar(type, spot.x + dx, spot.z + dz, hd, { violator: false, straight: true, trait: null });
       c.mode = 'incident'; c.v = 0; c.cruise = 0; c.speedK = 0; c.path = []; c.route = null; c.lastNode = null;
-      c.incident = { kind: kind, handled: false }; made.push(c); return c;
+      settle(c, spot.y); c.incident = { kind: kind, handled: false }; made.push(c); return c;
     }
     var hd0 = spot.heading || 0, fx = Math.sin(hd0), fz = Math.cos(hd0);
     if (kind === 'crash') {
@@ -561,7 +568,8 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       other.incident = null; other.crashPart = true; other.crashOf = made[0];
       // 블랙박스가 있는가 · 움직일 수 있는가(비율은 게임 설계값). 연습·보여주기는 at.bb / at.canMove 로 정해 준다.
       var ci = made[0].incident; ci.bb = at && at.bb !== undefined ? !!at.bb : Math.random() < 0.7;
-      ci.canMove = at && at.canMove !== undefined ? !!at.canMove : Math.random() < 0.65; ci.cant = Math.floor(Math.random() * 3);
+      ci.canMove = at && at.canMove !== undefined ? !!at.canMove : !city.inGridArea(spot.x, spot.z) || Math.random() < 0.65;   // 고속도로·연결로는 라바콘 차단을 아직 그리지 못해 옮길 수 있는 사고만 낸다
+      ci.cant = Math.floor(Math.random() * 3);
     }
     else place(rng() < 0.3 ? 'truck' : 'sedan', 0, 0, hd0);
     // 안전삼각대 + 라바콘(뒤 10m·18m)
@@ -575,10 +583,11 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       gb.quad([D[0], D[1], 0.02], [C2[0], C2[1], 0.02], [B[0], B[1], 0.02], [A[0], A[1], 0.02], [0, 0, 1], 0xe0242a, null);
       gb.quad([A[0], A[1], -0.02], [B[0], B[1], -0.02], [C2[0], C2[1], -0.02], [D[0], D[1], -0.02], [0, 0, -1], 0xe0242a, null);
     });
-    var tri = new THREE.Mesh(gb.build(), bodyMat); tri.position.set(spot.x - fx * 11, 0, spot.z - fz * 11); tri.rotation.y = hd0; incidentGroup.add(tri);
+    var tri = new THREE.Mesh(gb.build(), bodyMat); var c0 = made[0], g0 = function (d) { return (c0.y || 0) + Math.sin(c0.pitch || 0) * d; };   // 고속도로 높이·기울기를 따라
+    tri.position.set(spot.x - fx * 11, g0(11), spot.z - fz * 11); tri.rotation.y = hd0; incidentGroup.add(tri);
     for (var k = 1; kind !== 'crash' && k <= 2; k++) {   // 사고 현장의 라바콘은 경찰관이 놓는다(🚧 단추) — 미리 깔지 않는다
       var cb = new TG.GeoBuilder(); cb.cylinder(0, 0, 0, 0.26, 0.06, 0.72, 8, 0xff7a00, true); cb.box(0, 0.02, 0, 0.5, 0.04, 0.5, 0x2a2e33, {}); cb.cylinder(0, 0.34, 0, 0.16, 0.13, 0.1, 8, 0xf2f2f2, false);
-      var cone = new THREE.Mesh(cb.build(), bodyMat); cone.position.set(spot.x - fx * (5 + k * 7), 0, spot.z - fz * (5 + k * 7)); incidentGroup.add(cone);
+      var cone = new THREE.Mesh(cb.build(), bodyMat); cone.position.set(spot.x - fx * (5 + k * 7), g0(5 + k * 7), spot.z - fz * (5 + k * 7)); incidentGroup.add(cone);
     }
     made[0].incident.props = [tri];
     self.onEvent('incident', made[0]);
@@ -589,7 +598,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   this.spawnBackup = function (at) {
     var c = makeCar('police', at.x, at.z, at.heading, { violator: false, straight: true, trait: null, noLicense: false, mount: false });
     c.mode = 'incident'; c.v = 0; c.cruise = 0; c.speedK = 0; c.path = []; c.route = null; c.lastNode = null;
-    c.incident = null; c.backup = true;
+    c.incident = null; c.backup = true; settle(c, at.y);
     return c;
   };
   // 🚑🚒🛻 현장 출동 차량(v0.10.21) — 📡 무전으로 부르면 실제로 와서 선다.
@@ -598,7 +607,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   this.spawnResponder = function (kind, at) {
     var c = makeCar(kind, at.x, at.z, at.heading, { violator: false, straight: true, trait: null, noLicense: false, mount: false });
     c.mode = 'incident'; c.v = 0; c.cruise = 0; c.speedK = 0; c.path = []; c.route = null; c.lastNode = null;
-    c.incident = null; c.backup = true; c.responder = kind;
+    c.incident = null; c.backup = true; c.responder = kind; settle(c, at.y);
     return c;
   };
   this.clearIncidents = function () {

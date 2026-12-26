@@ -141,7 +141,7 @@ TG.IncidentScene = function (game) {
       q.c.pos.x = q.x + MV.f[0] * q.s + MV.r[0] * lt; q.c.pos.z = q.z + MV.f[1] * q.s + MV.r[1] * lt;
       var k0 = Math.max(0, 1 - q.s / 3);   // 부딪힌 채 틀어진 방향은 처음 3m 에서 풀린다
       q.c.heading = TG.wrapAngle(MV.h - Math.atan(q.lat * de) * (1 - k0) + q.h0 * k0);
-      if (q.c.mesh) { q.c.mesh.position.set(q.c.pos.x, q.c.y || 0, q.c.pos.z); q.c.mesh.rotation.y = q.c.heading; }
+      if (q.c.mesh) game.traffic.settle(q.c, q.c.y);
     });
     if (busy && MV.t < 25) return;
     var car = MV.car, last = MV.cars[MV.cars.length - 1].c, tri = car.incident && car.incident.props && car.incident.props[0];

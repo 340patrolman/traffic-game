@@ -16,7 +16,7 @@
   // ───── 직접 하는 근무의 자리(js/real-site-duty.js) — a = 나아가는 쪽 m · l = 오른쪽 m. 순찰차·경찰관 자리와 역할 나눔은 게임 값 ─────
   var DUTY = {
     north: { f: [0, 1], arm: 'N', name: '반포대교 쪽', sub: '한꺼번에 몰린 좌회전, 천천히 줄지어 보내라', curb: 20.2, lmin: 16.4, from: [-166, 17.85], bay: [-70, 18.95], side: [-84, -58, 20.6, 23.4], path: [-128, -36, 23.0],
-      enter: [-101, 1.5], zone: [-104, -29, 0.45, 9.1], guard: [-103, 6.3], rest: [-100, 1.4], o3: [-98.5, 9.2], o3side: -0.55, o3rest: [-62, 1.4], post: [-40, 1.45], face: Math.PI, view: 0, top: [-96, 6, -58, 6], intro: [[34, 13, 27], [-172, 11, 3.6], [-2, -3, 0], [-120, 16, 0]],
+      enter: [-101, 1.5], zone: [-104, -29, 0.45, 9.1], guard: [-103, 6.3], rest: [-100, 1.4], o3: [-98.5, 9.2], o3side: -0.55, o3rest: [-62, 1.4], post: [-40, 1.45], face: Math.PI, view: 0, keep: 0.4, top: [-96, 6, -58, 6], intro: [[34, 13, 27], [-172, 11, 3.6], [-2, -3, 0], [-120, 16, 0]],
       busy: function (c, a, l) { return a > -101 && a < -26 && l > 0 && l < 9.6 && c.fz > 0.7; }, mark: 'S', stuck: function (c) { return c.w.arm === 'N' && c.w.turn === 'l' && inBox(c); }, stuckName: '교차로에 갇힌 좌회전 차', rows: [{ name: '삼호가든으로 돌아 나간 차', re: /^N[ln]/ }, { name: '남북으로 곧게 간 차', re: /^(N[234]|S)/ }],
       live: function (s) { return /^green/.test(s.N) && /Left/.test(s.N); },
       text: { cross: '김 순경이 뒤에서 차를 세워요. 그 틈에 들어가요', guard: '김 순경이 뒤에서 차를 세웠어요', lamp: '좌회전 신호', room: '삼호가든 쪽 자리', red: '좌회전 신호를 기다려요', full: '삼호가든 쪽이 찼어요. 손을 들어 세워요!', fullOk: '삼호가든 쪽이 찼어요. 잘 세웠어요', free: '자리가 났어요. 천천히 보내요!', flow: '줄지어 잘 돌아가요. 건너편을 봐요', slow: '좌회전 차를 오래 세웠어요. 자리가 나면 보내 주세요.', good: '좌회전 차가 줄지어 돌아가 교차로가 비었어요.', bad: '갇힌 차가 남았어요. 건너편이 차면 바로 세워 보세요.' } },
@@ -69,7 +69,11 @@
     feed: { Qa: 5.4, Qb: 5.4, R: 4.2, N2: 14, N3: 16, N4: 20, S0: 12, S1: 12, S2: 13, W3: 14, W4: 15, W4b: 30, Wl0: 24, Wl1: 24, Wl2: 34, S3: 1e9, Er: 1e9 },
     next: function (k, closed) { return closed >= 4 ? (k === 'R' ? 'Rn' : k === 'Qa' || k === 'Qb' ? 'Qn' : k) : k; },
     reroute: function (c, F, A) { if (F.closed < 3 || c.sh) return; if (c.k === 'R' && c.z > -64) A.swap(c, 'Rn'); else if ((c.k === 'Qa' || c.k === 'Qb') && c.z > 27) A.shift(c, 'Qn', 8); },
-    cap: function (c, F) { return c.k[0] === 'Q' && c.z < (F.closed >= 4 ? -138 : -122) ? (F.closed >= 4 ? 3.4 : 0.9) : 99; },
+    cap: function (c, F) {
+      // 백화점 쪽으로 붙는 차는 우회전해 나온 차가 옆이나 바로 뒤에 있으면 먼저 보낸다
+      if (c.k === 'Qn' && c.z < -84 && c.z > -126 && c.x < 12.6 && F.cars.some(function (o) { return (o.k === 'Rn' || o.k === 'R') && o.z < c.z + 9 + o.v * 2.2 && o.z > c.z - 7; })) return c.z < -98 ? 0.05 : 3;
+      return c.k[0] === 'Q' && c.z < (F.closed >= 4 ? -138 : -122) ? (F.closed >= 4 ? 3.4 : 0.9) : 99;
+    },
     held: function (c) { return c.k[0] === 'Q'; },
     tail: function (c) { return c.w.arm === 'S'; },
     room: function (F) { var n = 0; F.cars.forEach(function (c) { if (c.k[0] === 'Q' && c.z < 27 && c.z > -150) n++; }); return Math.max(0, Math.min(3, (9 - n) / 2)); },
@@ -99,10 +103,14 @@
     next: function (k, closed) { return closed >= 1 && (k === 'Nl0' || k === 'Nl1') ? 'Nm' + k[2] : k; },
     reroute: function (c, F, A) { if ((c.k === 'Nl0' && c.z < -153) || (c.k === 'Nl1' && c.z < -139)) A.swap(c, 'Nm' + c.k[2]); },
     // 남쪽(서울성모병원사거리 쪽)이 밀려 있다: 앞 신호에 걸려 섰다 풀렸다 한다
-    cap: function (c, F) { if (c.w.ramp || c.fz < 0.7 || c.z < 34) return 99; var q = (F.clock + 6) % 38; return q < 30 ? (c.z > 46 ? 0.12 : 1.0) : 7; },
+    cap: function (c, F) {
+      // 막힌 차로에서 옆 직진 차로로 붙으려고 선 차에게 두 대에 한 대꼴로 자리를 내준다(지퍼)
+      if (c.k === 'N2' && F.closed && c.id % 2 && c.z > -176 && c.z < -108 && F.cars.some(function (m) { return /^Nm/.test(m.k) && m.x > -10.6 && m.v < 1.2 && m.z > (m.k === 'Nm0' ? -166 : -152) && m.z - c.z > 1.5 && m.z - c.z < 13; })) return 0.25;
+      if (c.w.ramp || c.fz < 0.7 || c.z < 34) return 99; var q = (F.clock + 6) % 38; return q < 30 ? (c.z > 46 ? 0.12 : 1.0) : 7; },
     held: function (c) { return c.w.arm === 'N' && c.w.turn === 's'; },
     tail: function (c) { return c.w.arm === 'N' && c.w.turn === 's'; },
-    room: function (F) { return exitRoom(F, 'S', [-11.25, -14.55, -17.85], 15, 58, function (c, x) { return c.w.arm === 'N' && c.w.turn === 's' && c.z > -27 && c.z < 18 && Math.abs(c.x - x) < 1.8; }) / 1.5; },
+    // 세 차로 가운데 가장 찬 차로를 본다(한 차로만 차도 그 차로로 들어간 차가 사거리에 갇힌다)
+    room: function (F) { return Math.min.apply(null, [-11.25, -14.55, -17.85].map(function (q) { return exitRoom(F, 'S', [q], 15, 58, function (c, x) { return c.w.arm === 'N' && c.w.turn === 's' && c.z > -27 && c.z < 18 && Math.abs(c.x - x) < 1.8; }); })); },
     trap: function (i, q, c) { return c.w.arm === 'N' && c.x > -9.4 && c.x < -3 && c.z > -100 && c.z < q.z + 2; },
     cones: function () { var L = [], i; for (i = 0; i < 4; i++) L.push({ x: -3.3 - 6.2 * i / 3, z: -92 + 22 * i / 3, g: 'me' }); [[-9.5, -31.8], [-8.9, -29.7], [-6.4, -29.7], [-3.9, -29.7]].forEach(function (q) { L.push({ x: q[0], z: q[1], g: 'me' }); }); for (i = 0; i < 7; i++) L.push({ x: -9.6, z: -65 + 4.9 * i, g: 'pal' }); L.push({ x: -6.3, z: -64, g: 'pal' }, { x: -6.3, z: -52, g: 'pal' }); return L; },
     duty: DUTY.terminal
