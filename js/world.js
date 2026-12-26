@@ -237,11 +237,17 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
       curb.box(x0 + 0.15, 0.1, (z0 + z1) / 2, 0.3, 0.2, z1 - z0, 0xa9a59c, { noBottom: true }); curb.box(x1 - 0.15, 0.1, (z0 + z1) / 2, 0.3, 0.2, z1 - z0, 0xa9a59c, { noBottom: true });
       curb.box((x0 + x1) / 2, 0.09, (z0 + z1) / 2, x1 - x0, 0.18, z1 - z0, 0xb3afa6, { sidesOnly: true });
     }
+    if (SK) {   // 큰 블록(1:1 지도)은 둘레 5.5m 만 보도, 안쪽은 마당·풀밭이 섞인 빈터
+      var lot = new GeoBuilder(), RG = 5.5, slab0 = slab;
+      slab = function (x0, z0, x1, z1) { if (x1 - x0 < 60 || z1 - z0 < 60) { slab0(x0, z0, x1, z1); return; } var rc = walk.rect; walk.rect = function () {}; slab0(x0, z0, x1, z1); walk.rect = rc;
+        var R4 = function (a, b, c, d) { walk.rect((a + c) / 2, (b + d) / 2, c - a, d - b, 0, 0.2, 0xffffff, 2); }; R4(x0, z0, x1, z0 + RG); R4(x0, z1 - RG, x1, z1); R4(x0, z0 + RG, x0 + RG, z1 - RG); R4(x1 - RG, z0 + RG, x1, z1 - RG); lot.rect((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 - RG * 2, z1 - z0 - RG * 2, 0, 0.19, 0xffffff, 2); };
+    }
     city.blocks.forEach(function (b) { slab(b.x0, b.z0, b.x1, b.z1); });
     var o0 = xs[0] - hV[0], o1 = xs[xs.length - 1] + hV[xs.length - 1], p0 = zs[0] - hH[0], p1 = zs[zs.length - 1] + hH[zs.length - 1];
     slab(o0 - SW, p0 - SW, o1 + SW, p0); slab(o0 - SW, p1, o1 + SW, p1 + SW); slab(o0 - SW, p0, o0, p1); slab(o1, p0, o1 + SW, p1);
     var walkMat = new THREE.MeshLambertMaterial({ map: TG.tex.paving(), vertexColors: true }); TG.mats.road.push(walkMat);
     addMesh(walk.build(), SK ? SK.walk() : walkMat, false, true);
+    if (SK && !lot.empty()) addMesh(lot.build(), SK.lot(), false, true);
     addMesh(curb.build(), SK ? SK.curb() : lambertVC, false, true);
     var park = new GeoBuilder();
     city.parks.forEach(function (p) { park.rect((p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2, p.x1 - p.x0, p.z1 - p.z0, 0, 0.21, 0x6f9a4c); });
@@ -723,7 +729,7 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
     sun.position.set(60, 110, 40); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.near = 10; sun.shadow.camera.far = 340;
     sun.shadow.camera.left = -90; sun.shadow.camera.right = 90; sun.shadow.camera.top = 90; sun.shadow.camera.bottom = -90; sun.shadow.bias = -0.0012;
-    if (SK) { SK.plant(); sun = SK.L.sun; } else { scene.add(sun); scene.add(sun.target); }
+    if (SK) { if (!skipBlocks) SK.street(city, function (x, z) { return city.buildings.concat(city.landmarks || []).some(function (b) { return x > b.x0 - 1.9 && x < b.x1 + 1.9 && z > b.z0 - 1.9 && z < b.z1 + 1.9; }); }); SK.plant(); sun = SK.L.sun; } else { scene.add(sun); scene.add(sun.target); }
     if (!SK) scene.fog = new THREE.Fog(0xcfe0f3, 220, 1500);
     return { statics: statics, heads: heads, sigPoles: sigPoles, sun: sun, hemi: hemi, followSun: function (x, z) { if (SK) { SK.focus(x, z); return; } sun.position.set(x + 60, this.sunHeight || 110, z + 40); sun.target.position.set(x, 0, z); sun.target.updateMatrixWorld(); } };
   };
