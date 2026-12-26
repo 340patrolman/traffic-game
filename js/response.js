@@ -45,7 +45,7 @@ TG.Response = function (game) {
     var near = null, bd = 45;
     game.traffic.cars.forEach(function (c) {
       if (!c.incident || c.incident.handled) return;
-      var d = Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z) - (c.incident.tried ? 17 : 0);   // 가차로로 11m 앞까지 빠져도 같은 현장이다(v0.10.198)
+      var d = Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z) - (c.incident.tried ? 17 : 0) - (game.iscene && game.iscene.reach ? game.iscene.reach(c) : 0);   // 가차로로 11m 앞까지 빠져도 같은 현장이다(v0.10.198)
       if (d < bd) { bd = d; near = c; }
     });
     if (near !== inc.car) { inc.car = near; inc.t = 0; if (near) { inc.notice = 0; } }
@@ -61,9 +61,11 @@ TG.Response = function (game) {
     inc.notice -= dt;
     var behind = false, pf2 = pl.forward(), dx2 = near.pos.x - pl.pos.x, dz2 = near.pos.z - pl.pos.z, along = dx2 * pf2[0] + dz2 * pf2[1];
     // 사고 현장은 **후방 30~50m 방패**가 원칙이라 뒤에 서는 창을 62m 까지 넓힌다(고장차는 종전 22m).
-    var farBack = near.incident.kind === 'crash' ? 62 : 22;
+    var hwX = game.iscene && game.iscene.reach ? game.iscene.reach(near) : 0;   // 🛣 고속도로는 100m 뒤 방패까지(v0.10.199)
+    var farBack = (near.incident.kind === 'crash' ? 62 : 22) + hwX;
     // 비스듬히(약 15도) 세우면 40m 뒤에서 옆으로 10m 벌어진다 — 사고 현장은 옆 여유를 넓게 본다.
     behind = along > 3 && along < farBack && Math.abs(dx2 * -pf2[1] + dz2 * pf2[0]) < (near.incident.kind === 'crash' ? 16 : 9);
+    if (hwX) { var shH = game.iscene.shieldOf(near); behind = !!shH && shH.along > 3 && shH.along < farBack && Math.abs(shH.lat) < 14 && shH.angle < 60; }   // 멀리 비스듬히 서면 차 방향으로 잰 옆 거리가 크게 벌어진다 — 길 방향으로 잰다
     if (inc.notice <= 0 && game.drill && !game.drill.done) inc.notice = 7;   // 🦺 연습 중에는 연습 길잡이가 말한다(v0.10.161)
     if (inc.notice <= 0) {
       inc.notice = 7;
@@ -91,7 +93,8 @@ TG.Response = function (game) {
       game.hud.pop('✅ +' + S.incident, 'good'); TG.audio.jingle(3);
       if (game.praise) { game.praise.cheer('help', 45, { feed: '현장 안전조치 🛠', voice: true }); game.praise.medal('scene-safe', '현장을 지켰다', 30); }   // 보람 — 어려운 사람을 돕는 쪽이 제일 크게 쳐 준다
       TG.audio.say(kindTxt + ' 안전조치 완료. 견인 요청했습니다', { kind: 'officer', queue: true });
-      setTimeout(function () { if (game.traffic.clearIncidents) game.traffic.clearIncidents(); }, 6000);
+      // (v0.10.199) 차를 견인해 간 뒤에는 라바콘도 거둔다 — 종전에는 차만 사라지고 라바콘과 서행 구역이 길에 남았다. 고속도로는 줄이 길어 조금 더 둔다.
+      setTimeout(function () { if (game.traffic.clearIncidents) game.traffic.clearIncidents(); if (sc && sc.forCar && sc.forCar(near)) sc.clear(); }, hwX ? 16000 : 6000);
     } else if (!towDrill && pl.siren && behind && pl.speedKmh() < 2 && !near.radioed && inc.notice < 5.6) {
       game.hud.hint('📡 무전으로 상황을 전파하고 견인·구급을 요청하세요');
     } else if (crash && sc && shield && !shield.ok && shield.along > 3 && shield.along < 22 && inc.notice < 5.2) {

@@ -551,7 +551,8 @@
       if (c.incident.kind === 'crash' && G.iscene) {
         var nx = G.iscene.next(c);
         if (nx.step === 'moving') return [null, '↗ 가차로로 옮기는 중'];
-        if (nx.ico && nx.step !== 'done') return ['btnCone', '👉 ' + nx.ico + ' ' + (nx.step === 'bb' ? '블랙박스 확인' : nx.step === 'photo' ? '사진' : '가차로로 이동')];
+        if (nx.step === 'laying') return [null, '🚧 라바콘 놓는 중'];
+        if (nx.ico && nx.step !== 'done') return ['btnCone', '👉 ' + nx.ico + ' ' + (nx.step === 'bb' ? '블랙박스 확인' : nx.step === 'photo' ? '사진' : nx.check ? nx.short + ' 확인' : '가차로로 이동')];
         if (nx.step === 'cone') return ['btnCone', '👉 🚧 라바콘 ' + nx.closed + '/' + nx.need + ' 차로'];
         if (nx.step === 'flare') return ['btnCone', '👉 🔥 불꽃신호기'];
       }
@@ -578,8 +579,8 @@
       if (st.radio && st.pt > 3 && st.act <= 0) {
         st.act = 2.8;
         var nx = G.iscene.next(c);
-        if (nx.step !== 'done' && nx.step !== 'moving' && G.sceneCar() === c) G.sceneAct();
-        st.status = nx.step === 'bb' ? '📹 블랙박스 확인' : nx.step === 'photo' ? '📸 사진 촬영' : nx.step === 'move' || nx.step === 'moving' ? '↗ 가차로로 이동' : nx.step === 'cone' ? '🚧 라바콘 ' + nx.closed + '/' + nx.need + ' 차로' : nx.step === 'flare' ? '🔥 불꽃신호기' : '✅ 안전조치 확인';
+        if (nx.step !== 'done' && nx.step !== 'moving' && nx.step !== 'laying' && G.sceneCar() === c) G.sceneAct();
+        st.status = nx.check ? nx.label + ' 확인' : nx.step === 'bb' ? '📹 블랙박스 확인' : nx.step === 'photo' ? '📸 사진 촬영' : nx.step === 'move' || nx.step === 'moving' ? '↗ 가차로로 이동' : nx.step === 'cone' ? '🚧 라바콘 ' + nx.closed + '/' + nx.need + ' 차로' : nx.step === 'flare' ? '🔥 불꽃신호기' : '✅ 안전조치 확인';
       }
       if (st.pt > 60) self.off('안전조치가 끝나지 않았습니다 — 직접 마무리해 주세요');
     }

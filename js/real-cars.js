@@ -19,7 +19,7 @@ TG.RealCars = function (L, max) {
     fc: 'float kP = step(0.5, vK) * step(vK, 1.5), kG = step(1.5, vK) * step(vK, 2.5), kT = step(2.5, vK) * step(vK, 3.5), kB = step(3.5, vK) * step(vK, 4.5), kF = step(4.5, vK) * step(vK, 5.5), kM = step(5.5, vK);\n' +
       'float grime = 0.90 + 0.10 * smoothstep(0.2, 0.75, vL.y); diffuseColor.rgb = mix(diffuseColor.rgb, vP * vColor.r * grime, kP); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.235, 0.25), kG);',
     fr: 'roughnessFactor = mix(roughnessFactor, 0.24, kP); roughnessFactor = mix(roughnessFactor, 0.045, kG); roughnessFactor = mix(roughnessFactor, 0.16, max(max(kT, kB), kF)); roughnessFactor = mix(roughnessFactor, 0.30, kM); metalnessFactor = kG * 0.90 + kM * 0.75 + kP * 0.10;',
-    fe: 'float bl = step(0.5, fract(rTime * 1.45)), sd = vL.x > 0.0 ? -1.0 : 1.0, on = bl * step(0.5, abs(vS.w)) * step(0.0, vS.w * sd + 0.01) * step(0.25, abs(vL.x));\n' +
+    fe: 'float bl = step(0.5, fract(rTime * 1.45)), sd = vL.x > 0.0 ? -1.0 : 1.0, on = bl * step(0.5, abs(vS.w)) * max(step(1.5, abs(vS.w)), step(0.0, vS.w * sd + 0.01)) * step(0.25, abs(vL.x));\n' +
       'totalEmissiveRadiance += kT * vec3(1.0, 0.035, 0.02) * (0.05 + 1.9 * vS.z) + kB * (vec3(1.0, 0.035, 0.02) * 0.05 + vec3(1.0, 0.34, 0.02) * 2.2 * on) + kF * mix(vec3(0.62, 0.66, 0.70), vec3(1.0, 0.40, 0.03) * 2.0, on);' });
   var shadM = new T3.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   var blobM = new T3.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, map: null, fog: false, opacity: 0.62 });

@@ -342,3 +342,4 @@ v0.6 ~ v0.10.147 의 판별 설계·결정·소유자 지시는 **`CLAUDE-HISTOR
 - v0.10.196(2026-12-26) — 🎬 실제처럼 근무(`real.html` · js/real-*.js): T-Book 영상 느낌을 실시간으로. 첫 장면 = 서울성모병원사거리 이수교차로 쪽 유입 조절(순찰차 세우기 → 라바콘 17개 → 손 신호 → 결과). 옛 근무는 그대로
 - v0.10.197(2026-12-26) — 🖼 사실적인 그림을 게임 전체로(js/skin.js · js/real-kit.js): 모든 근무·보여주기·1:1 지도·net. 끄기 = 설정 「예전 그림으로 보기」/`?skin=0` · 단속은 도로 오른쪽 끝에 붙여 세움 · 기둥은 차도 밖(tools/pole-audit.js)
 - v0.10.198(2026-12-26) — 🚗 사고 처리 순서(블랙박스 → 필요하면 사진 → 바로 가차로 → 안 될 때만 라바콘 · js/incident.js orderOf · `?show=crash`) · 🚧 유입 조절 나머지 세 곳을 직접(`real.html?site=north|store|terminal` · js/real-sites.js · js/real-site-duty.js) · 홍보 장면 일시정지
+- v0.10.199(2026-12-26) — 🛣 고속도로 사고를 라바콘으로 막기: 직접 하는 근무 `real.html?site=highway`(js/real-highway*.js · js/real-hw-flow.js) · 기본 지도 순찰·`?drill=highway`에서도(js/incident.js hwOf · js/traffic.js hwZoneDrive) · 길 위로 비치던 풀밭(js/terrain.js earthFix) · 안전한 곳으로 옮긴 뒤 면허증·종합보험·음주 확인(js/incident.js checkAct)
