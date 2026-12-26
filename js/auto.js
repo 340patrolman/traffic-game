@@ -119,7 +119,46 @@
     function stageOut() { var f = $('lessonFade'); st.L.stage = 0.42; if (f) f.classList.add('on'); }
     function stageTick(dt) {
       var L = st.L; if (!L || !(L.stage > 0)) return false; L.stage -= dt; if (L.stage > 0) return true;
-      L.stage = 0; if (st.phase === 'patrol') stageMove(); var f = $('lessonFade'); if (f) f.classList.remove('on'); return false;
+      L.stage = 0; if (L.settle) { var w = L.settle; L.settle = 0; if (w === 2) toScene(); else settle(); } else if (st.phase === 'patrol') stageMove(); var f = $('lessonFade'); if (f) f.classList.remove('on'); return false;
+    }
+    /* 뒤에 서지 못하고 오래 맴돌면(좁은 자리 · 서로 길을 막은 교차로) 화면이 잠깐 어두워진 사이 바른 자리로 옮긴다 — 시범이 헤매지 않게 */
+    function settle() {
+      var c = st.car, pl = G.player; if (st.phase !== 'chase' || !inList(c)) return;
+      var h = c.heading, f = [Math.sin(h), Math.cos(h)], r = [-f[1], f[0]], stop = c.mode === 'stopped', b = stop ? (c.len + pl.len) / 2 + 2.8 : 17, fc = city.frameAt(c.pos.x, c.pos.z, h);
+      var x = c.pos.x - f[0] * b, z = c.pos.z - f[1] * b, fr = city.frameAt(x, z, h);
+      if (stop && fr.kind === 'grid' && fr.axis === fc.axis && fr.idx === fc.idx && !city.nearIntersectionZone(x, z)) { var e = Math.min(fr.shoulder, city.halfOf(fr.axis, fr.idx) - 1.25) - fr.lateral; x += r[0] * e; z += r[1] * e; }
+      for (var i = G.traffic.cars.length - 1; i >= 0; i--) { var o = G.traffic.cars[i]; if (o !== c && !o.incident && Math.hypot(o.pos.x - x, o.pos.z - z) < 7) G.traffic.remove(o); }
+      pl.teleport(x, z, h); pl.vF = pl.vx = pl.vz = 0; if (pl.resync) pl.resync();
+      st.v = 0; st.crumbs = []; st.retreat = false; st.still = 0; if (G.camSnap) G.camSnap();
+    }
+    function stuckRoll(ph, dt) {   // 순찰·현장 가는 길에 신호와 사람을 8초 넘게 기다리면 무대를 옮긴다(현장 가는 길은 현장 60m 뒤로)
+      var L = st.L; if (L.card || (ph !== 'patrol' && ph !== 'sgo')) { L.rT = L.rN = 0; return false; }
+      L.rT = st.pilot && st.pilot.v < 0.4 ? (L.rT || 0) + dt : Math.max(0, (L.rT || 0) - dt * 2);
+      if (L.rT < 8 || L.rN > 3) return false;
+      L.rT = 0; L.rN = (L.rN || 0) + 1; if (ph === 'sgo') L.settle = 2; stageOut(); return true;
+    }
+    function toScene() {   // 사고·고장 현장 60m 뒤 — 같은 길, 사이에 교차로가 없을 때만
+      var c = st.car, pl = G.player; if (st.phase !== 'sgo' || !inList(c)) return;
+      var d = TG.headingToDir(c.heading), h = TG.DIR_HEADING[d], f = TG.DIR_VEC[d], r = [-f[1], f[0]], fc = city.frameAt(c.pos.x, c.pos.z, h); if (fc.kind !== 'grid') return;
+      for (var b = 62; b >= 34; b -= 4) {
+        var x = c.pos.x - f[0] * b, z = c.pos.z - f[1] * b, fr = city.frameAt(x, z, h); if (fr.kind !== 'grid' || fr.axis !== fc.axis || fr.idx !== fc.idx || city.nearIntersectionZone(x, z)) continue;
+        var e = city.laneOff(fc.axis, fc.idx, city.lanesOf(fc.axis, fc.idx) - 1) - fr.lateral; x += r[0] * e; z += r[1] * e;
+        for (var i = G.traffic.cars.length - 1; i >= 0; i--) { var o = G.traffic.cars[i]; if (o !== c && !o.incident && Math.hypot(o.pos.x - x, o.pos.z - z) < 9) G.traffic.remove(o); }
+        pl.teleport(x, z, h); if (pl.resync) pl.resync(); st.v = 6; var p = G.traffic.makePilot(pl, undefined, { straight: true }); if (p) { p.v = 6; st.pilot = p; } st.stall = 0; if (G.camSnap) G.camSnap(); return;
+      }
+    }
+    function stuckCheck(c, dt) {   // 🎬 자동운전 근무에서만
+      var L = st.L; if (!L || L.stage > 0) return false;
+      if (L.sc !== c) { L.sc = c; L.sT = L.sN = 0; L.sG = -99; }
+      if (c.mode === 'stopped') { L.sT = Math.max(L.sT, 0) + dt; } else L.sT = c.v < 0.3 && Math.abs(st.v) < 0.3 ? L.sT + dt * 2 : 0;
+      L.sG -= dt;   // 앞 신호를 이 차가 가는 쪽 초록으로 — 빨간불에 나란히 선 채로 1분을 기다리지 않게(처음 한 번 · 서 있으면 9초마다)
+      if (c.mode !== 'stopped' && L.sG <= 0 && G.signals.set && (L.sG < -90 || L.sT > 2)) {
+        var d = TG.headingToDir(c.heading), n = city.nodeAhead(c.pos.x, c.pos.z, d, 0); L.sG = 9;
+        if (n) G.signals.set(n, d % 2 ? 'h' : 'v', c.dbg && /:[LU]/.test(c.dbg.ap || '') ? 'left' : 'green');
+      }
+      if (L.sT < 11) return false;
+      L.sT = 0; L.sN++; if (L.sN > 3) return false;
+      L.settle = 1; stageOut(); return true;
     }
     function stageMove() {
       var pl = G.player, list = [], xs = city.xs, zs = city.zs, need = LESSON[st.L.list[st.L.i]][1] === 'enf' ? 2 : 3;
@@ -513,13 +552,15 @@
       var c = st.car, pl = G.player;
       if (!inList(c) || G.enforcement.target !== c) { endCase('대상을 놓쳤습니다'); return; }
       if (G.enforcement.state === 'await') { st.v = 0; hold(dt); setPhase('exit'); return; }
-      if (st.pt > 100) { endCase('정차가 안 됩니다 — 이번 건은 접습니다'); return; }
+      if (st.pt > (st.L ? 60 : 100)) { endCase('정차가 안 됩니다 — 이번 건은 접습니다'); return; }
       var cf = [Math.sin(c.heading), Math.cos(c.heading)], cr = [-cf[1], cf[0]], back = (c.len + pl.len) / 2 + 2.3;
       var gx = c.pos.x - cf[0] * back, gz = c.pos.z - cf[1] * back, dx = pl.pos.x - gx, dz = pl.pos.z - gz, a = dx * cf[0] + dz * cf[1], e = dx * cr[0] + dz * cr[1];
       var fe = city.frameAt(pl.pos.x, pl.pos.z, c.heading);   // 순찰차도 제 폭에 맞춰 길 오른쪽 끝(연석 0.3m)에 — 버스 뒤에서 차로 쪽으로 나와 서지 않게(v0.10.197)
-      if (fe.kind === 'grid' && !city.nearIntersectionZone(pl.pos.x, pl.pos.z) && Math.abs(e) < 6) e = fe.lateral - Math.min(fe.shoulder, city.halfOf(fe.axis, fe.idx) - 1.25);
+      var fc = city.frameAt(c.pos.x, c.pos.z, c.heading);
+      if (fe.kind === 'grid' && fe.axis === fc.axis && fe.idx === fc.idx && !city.nearIntersectionZone(pl.pos.x, pl.pos.z) && Math.abs(e) < 6) e = fe.lateral - Math.min(fe.shoulder, city.halfOf(fe.axis, fe.idx) - 1.25);
       var last = st.crumbs[st.crumbs.length - 1];
       if (!last || Math.hypot(c.pos.x - last.x, c.pos.z - last.z) > 1.2) st.crumbs.push({ x: c.pos.x, z: c.pos.z });
+      if (stuckCheck(c, dt)) { hold(dt); return; }
       var stopped = c.mode === 'stopped';
       st.goal = { x: gx, z: gz };
       if (!stopped || a < -16) {
@@ -727,6 +768,7 @@
       var ph = st.phase, wait = mine() && (ph === 'quiz' || ph === 'exit' || ph === 'swork' || ph === 'sclear' || ph === 'back');   // 🎓 서서 기다리는 동안의 제동은 수동으로 치지 않는다
       if (Math.abs(inp.steer || 0) > 0.35 || (inp.throttle || 0) > 0.3 || (!wait && ((inp.brake || 0) > 0.3 || (inp.reverse || 0) > 0))) { self.off('수동 전환'); return false; }
       if (st.L && st.L.stage > 0) { hold(dt); stageTick(dt); return true; }
+      if (st.L && stuckRoll(ph, dt)) { hold(dt); return true; }
       if (ph === 'patrol') { pilotStep(dt); if (st) patrol(dt); }
       else if (ph === 'spot') { pilotStep(dt); if (st && st.pt > (mine() ? 2.2 : st.kind === 'learn' ? 2.6 : 1.4)) openQuiz(); }
       else if (ph === 'quiz') { hold(dt); if (G.enforcement.state !== 'quiz') { if (mine()) quizDone(); else autoDone(); } }
