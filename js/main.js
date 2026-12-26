@@ -2665,7 +2665,7 @@
   G.camSnap = function () { camInit = false; };   // 순찰차를 다른 길로 옮긴 직후 — 카메라가 날아가지 않게
   G.toTitle = function () { if (player) player.setSiren(false); TG.audio.setSiren(false); if (TG.audio.stopDutyScore) TG.audio.stopDutyScore(0.6); G.setHazard && G.setHazard(false); hud.hideEnd(); showTitle(); };
   G.startAuto = function (kind) {
-    hud.showTouch(true); start(settings.car, 'patrol');
+    hud.showTouch(true); start(kind === 'learn' && settings.car === 'random' ? (Math.random() < 0.5 ? 'sedan' : 'suv') : settings.car, 'patrol');   // 🎬 자동운전 근무는 새 순찰차 두 대(쏘나타 · 아이오닉 5) 가운데 하나로
     if (G.dispatch) G.dispatch.nextT = 1e9;
     if (G.first) G.first.stop();
     var n = 0, go = function () { if (G.state !== 'play' || !G.auto || G.auto.on()) return; if (G.paused && ++n < 100) { setTimeout(go, 300); return; } G.auto.start(kind); };

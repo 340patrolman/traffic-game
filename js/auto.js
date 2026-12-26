@@ -124,7 +124,7 @@
     /* 뒤에 서지 못하고 오래 맴돌면(좁은 자리 · 서로 길을 막은 교차로) 화면이 잠깐 어두워진 사이 바른 자리로 옮긴다 — 시범이 헤매지 않게 */
     function settle() {
       var c = st.car, pl = G.player; if (st.phase !== 'chase' || !inList(c)) return;
-      var h = c.heading, f = [Math.sin(h), Math.cos(h)], r = [-f[1], f[0]], stop = c.mode === 'stopped', b = stop ? (c.len + pl.len) / 2 + 2.8 : 17, fc = city.frameAt(c.pos.x, c.pos.z, h);
+      var h = c.heading, f = [Math.sin(h), Math.cos(h)], r = [-f[1], f[0]], stop = c.mode === 'stopped', b = stop ? (c.len + pl.len) / 2 + 4.4 : 17, fc = city.frameAt(c.pos.x, c.pos.z, h);
       var x = c.pos.x - f[0] * b, z = c.pos.z - f[1] * b, fr = city.frameAt(x, z, h);
       if (stop && fr.kind === 'grid' && fr.axis === fc.axis && fr.idx === fc.idx && !city.nearIntersectionZone(x, z)) { var e = Math.min(fr.shoulder, city.halfOf(fr.axis, fr.idx) - 1.25) - fr.lateral; x += r[0] * e; z += r[1] * e; }
       for (var i = G.traffic.cars.length - 1; i >= 0; i--) { var o = G.traffic.cars[i]; if (o !== c && !o.incident && Math.hypot(o.pos.x - x, o.pos.z - z) < 7) G.traffic.remove(o); }
@@ -134,6 +134,8 @@
     function stuckRoll(ph, dt) {   // 순찰·현장 가는 길에 신호와 사람을 8초 넘게 기다리면 무대를 옮긴다(현장 가는 길은 현장 60m 뒤로)
       var L = st.L; if (L.card || (ph !== 'patrol' && ph !== 'sgo')) { L.rT = L.rN = 0; return false; }
       L.rT = st.pilot && st.pilot.v < 0.4 ? (L.rT || 0) + dt : Math.max(0, (L.rT || 0) - dt * 2);
+      if (L.rT > 2.5 && !L.rG && G.signals.set) { var pd = TG.headingToDir(G.player.heading), nd = city.nodeAhead(G.player.pos.x, G.player.pos.z, pd, 0), sp = stopPoint(st.pilot); L.rG = 12; if (nd && sp && sp.color !== 'green') G.signals.set(nd, pd % 2 ? 'h' : 'v', sp.m === 'L' || sp.m === 'U' ? 'left' : 'green'); }   // 긴 빨간불이면 내 쪽을 초록으로
+      L.rG = Math.max(0, (L.rG || 0) - dt);
       if (L.rT < 8 || L.rN > 3) return false;
       L.rT = 0; L.rN = (L.rN || 0) + 1; if (ph === 'sgo') L.settle = 2; stageOut(); return true;
     }
@@ -271,7 +273,7 @@
       move(p.x + Math.sin(h) * v * dt, p.z + Math.cos(h) * v * dt, h, v, dt);
     }
     function pilotStep(dt) {
-      var c = st.pilot, p = G.player;
+      var c = st.pilot, p = G.player; if (st.L) c.followSec = 3;   // 자동운전 근무의 평소 차간은 앞차와 3초(순찰차 운전 자료 2026-12-26)
       var x0 = c.pos.x, z0 = c.pos.z, h0 = c.heading;
       G.traffic.drivePilot(c, dt);
       // 길잡이 앞 판정이 놓친 것(옆에서 끼어든 차·사람) — 겹치게 되면 그 자리에 선다
@@ -553,7 +555,7 @@
       if (!inList(c) || G.enforcement.target !== c) { endCase('대상을 놓쳤습니다'); return; }
       if (G.enforcement.state === 'await') { st.v = 0; hold(dt); setPhase('exit'); return; }
       if (st.pt > (st.L ? 60 : 100)) { endCase('정차가 안 됩니다 — 이번 건은 접습니다'); return; }
-      var cf = [Math.sin(c.heading), Math.cos(c.heading)], cr = [-cf[1], cf[0]], back = (c.len + pl.len) / 2 + 2.3;
+      var cf = [Math.sin(c.heading), Math.cos(c.heading)], cr = [-cf[1], cf[0]], back = (c.len + pl.len) / 2 + 4.2;   // 순찰차는 대상 뒤 8~10m(차 가운데끼리) — 뒤에서 받혀도 앞차에 닿지 않게(v0.10.201)
       var gx = c.pos.x - cf[0] * back, gz = c.pos.z - cf[1] * back, dx = pl.pos.x - gx, dz = pl.pos.z - gz, a = dx * cf[0] + dz * cf[1], e = dx * cr[0] + dz * cr[1];
       var fe = city.frameAt(pl.pos.x, pl.pos.z, c.heading);   // 순찰차도 제 폭에 맞춰 길 오른쪽 끝(연석 0.3m)에 — 버스 뒤에서 차로 쪽으로 나와 서지 않게(v0.10.197)
       var fc = city.frameAt(c.pos.x, c.pos.z, c.heading);
@@ -563,12 +565,12 @@
       if (stuckCheck(c, dt)) { hold(dt); return; }
       var stopped = c.mode === 'stopped';
       st.goal = { x: gx, z: gz };
-      if (!stopped || a < -16) {
+      if (!stopped || a < -18) {
         var pf = [Math.sin(pl.heading), Math.cos(pl.heading)];
         while (st.crumbs.length > 1) { var q = st.crumbs[0], qx = q.x - pl.pos.x, qz = q.z - pl.pos.z; if (qx * pf[0] + qz * pf[1] < 4.5) st.crumbs.shift(); else break; }
         var aim = st.crumbs[0] || { x: gx, z: gz };
         if ((aim.x - gx) * cf[0] + (aim.z - gz) * cf[1] > 0 || Math.hypot(aim.x - pl.pos.x, aim.z - pl.pos.z) < 4) aim = { x: gx + cf[0] * 3, z: gz + cf[1] * 3 };
-        var gap = Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z) - back, vt = TG.clamp(gap * 0.7 + c.v, 0, 13);
+        var gap = Math.hypot(c.pos.x - pl.pos.x, c.pos.z - pl.pos.z) - back, vt = TG.clamp((gap - (stopped ? 0 : 8)) * 0.7 + c.v, 0, 13);   // 대상이 붙는 동안은 8m 더 뒤에서 — 다 선 뒤에 오른쪽 끝으로 나란히 붙을 거리가 남는다(v0.10.201)
         if (stopped) vt = Math.min(vt, Math.sqrt(Math.max(0, 4.4 * -a)) + 0.8);
         if (city.nearIntersectionZone(pl.pos.x, pl.pos.z)) vt = Math.min(vt, 8);
         approach(Math.atan2(aim.x - pl.pos.x, aim.z - pl.pos.z), vt, dt, null);
@@ -578,8 +580,8 @@
         if (a < -10) st.retreat = false;
         st.status = '자리를 다시 잡습니다';
       } else {
-        var vs = a < -0.25 ? Math.min(6, Math.sqrt(3.6 * (-a - 0.25)) + 0.5) : 0;
-        approach(c.heading + Math.atan2(e, TG.clamp(-a * 0.55, 2.5, 10)), vs, dt, null);
+        var vs = a < -0.25 ? Math.min(Math.abs(e) > 0.45 ? 2.6 : 6, Math.sqrt(3.6 * (-a - 0.25)) + 0.5) : 0;
+        approach(c.heading + (a > -2.2 ? TG.clamp(e * 0.5, -0.12, 0.12) : Math.atan2(e, TG.clamp((-a - 3.2) * 0.5, 1.8, 6))), vs, dt, null);   // 설 자리 3m 앞에서 다 붙이고 마지막은 나란히(v0.10.201 — 전에는 비스듬히 섰다)
         if (Math.abs(st.v) < 0.1) st.still = (st.still || 0) + dt; else st.still = 0;
         if (st.still > 5 && (Math.abs(e) > 0.6 || a > 1.2 || a < -8)) { st.still = 0; st.retreat = a > -8; }
         st.status = '대상 뒤에 정차합니다';
