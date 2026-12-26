@@ -421,7 +421,7 @@ TG.Signals = function (city, world, cfg) {
   function force(i, j, t) { ctrl[i + ',' + j].t = t; }
   // 테스트·디버그: 어떤 노드의 축 axis 를 지금 즉시 상태 s 로 만든다
   // s = 'green' | 'yellow' | 'red' | 'left'(그 축의 보호 좌회전 녹색 — 좌회전 현시가 있을 때)
-  function set(node, axis, s) {
+  function set(node, axis, s, adv) {   // adv = 그때에서 몇 초 앞(−)·뒤(+)로 — 그 뒤는 시계대로 흐른다(홍보 장면 v0.10.197)
     var c = ctrl[keyOf(node)];
     if (realOn(c)) {   // 실측 현시: 그 이동류가 켜지는 현시로 옮긴다('red' 는 직각 방향 직진 현시로)
       var rp = c.realPlan, a = null;
@@ -432,6 +432,7 @@ TG.Signals = function (city, world, cfg) {
     var Hv = ph(node).Hv, gv = gvOf(node), gh = ghOf(node), t;
     if (axis === 'v') t = s === 'green' ? 0.5 : s === 'yellow' ? gv + 0.5 : s === 'left' ? gv + Y + R + 0.5 : Hv + 0.5;
     else t = s === 'green' ? Hv + 0.5 : s === 'yellow' ? Hv + gh + 0.5 : s === 'left' ? Hv + gh + Y + R + 0.5 : 0.5;
+    if (adv) { var CY = ph(node).cycle; t = (((t + adv) % CY) + CY) % CY; }
     c.t = t;
   }
   raiseToPedMin();   // 어느 교차로에서도 보행 시간이 차량 녹색에 밀려 줄어들지 않게, 처음부터 녹색을 충분히 준다
