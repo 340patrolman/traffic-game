@@ -21,6 +21,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   //  플레이어 순찰차는 이미 Standard 였다(vehicle.js). 교통 차량만 Lambert 로 남아 있어 눈에 띄게 달랐다.
   //  값은 실측으로 맞췄다 — 반사를 1.0 으로 두면 하늘이 그대로 비쳐 **도장이 하얗게 날아간다**(0.45 가 자동차 도장처럼 보인다).
   var bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.33, metalness: 0.22, envMapIntensity: 0.45 });
+  if (TG.Skin && TG.Skin.on) { bodyMat.metalness = 0.04; bodyMat.roughness = 0.36; bodyMat.envMapIntensity = 0.8; }   // 새 그림: 칠은 금속이 아니라 투명막 — 해가 세로 줄무늬로 번지지 않게
   var brakeMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
   var blinkMat = new THREE.MeshBasicMaterial({ color: 0xffa000 }), phoneMat = new THREE.MeshBasicMaterial({ color: 0xbfe6ff }), dogMat = new THREE.MeshLambertMaterial({ color: 0x8a5a2b });
   var litterMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a }), litters = [];
