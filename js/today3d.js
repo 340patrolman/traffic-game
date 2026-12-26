@@ -27,7 +27,7 @@ TG.Today3D = function (cv, sc, q, W, H) {
   var PAL = ['sedan', 'suv', 'hatch', 'van', 'sedan', 'suv', 'taxi'];
   function car(q, dt, dc) {   // 2D 판의 차 → 실제 차
     var o = q._3; if (!o) { o = q._3 = { type: dc ? 'sedan' : PAL[Math.floor(Math.random() * PAL.length)], hue: Math.random(), y: 0, pitch: 0, roll: 0, spin: 0, steer: 0, ind: 0, h: HP, len: 4.7, wid: 1.86, x: X(q.y), z: Z(q.x), v0: q.v }; if (o.type === 'van') o.len = 5.1; if (dc) o._col = new T3.Color(0xc2231c).convertSRGBToLinear(); }
-    var x = X(q.y), z = Z(q.x), dx = x - o.x, dz = z - o.z; if (dt > 0 && dx > 0.001) { var h = Math.atan2(dx, dz), k = Math.min(1, dt * 9); if (Math.abs(h - HP) < 1.2) { o.h += (h - o.h) * k; o.steer = (h - o.h) * 0.8; } o.spin += dx; }
+    var x = X(q.y), z = Z(q.x), dx = x - o.x, dz = z - o.z; if (dt > 0 && dx > 0.001) { var h = Math.atan2(dx, dz), k = Math.min(1, dt * 9); h = HP + Math.max(-0.34, Math.min(0.34, h - HP)); { o.h += (h - o.h) * k; o.steer = (h - o.h) * 0.8; } o.spin += dx; }
     if (dt > 0) { o.brake = q.v < o.v0 - 0.4; o.pitch += ((o.brake ? 0.026 : 0) - o.pitch) * Math.min(1, dt * 6); o.v0 = q.v; } o.ind = Math.abs(dz) > 0.004 ? (dz < 0 ? 1 : -1) : 0; o.x = x; o.z = z; return o;
   }
   var ZB = -1;

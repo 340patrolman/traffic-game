@@ -82,6 +82,13 @@
     for (var k = 0; k < carsT.length; k++) if (carsT[k].lane === l && Math.abs(carsT[k].y - y) < 120) return;
     carsT.push({ lane: l, x: laneX(l), y: y, v: 95 + Math.random() * 40, col: COLS[Math.floor(Math.random() * COLS.length)] });
   }
+  // 앞차를 뚫고 지나가지 않게(사실적인 화면): 같은 줄에 앞차가 가까우면 그 빠르기로 늦춘다. 끼어드는 차에는 길을 내준다
+  function follow(q, dt) {
+    var all = carsT.concat(S.dc && S.dc.state === 'go' ? [S.dc] : []), v = q.v0 || (q.v0 = q.v), lw = laneW(); all.forEach(function (o) {
+      if (o === q) return; var side = Math.abs(o.x - q.x) < lw * .72 || (o === S.dc && o.merged && Math.abs(laneX(o.to) - q.x) < lw * .72) || Math.abs(o.x - laneX(q.lane)) < lw * .72, gap = o.y - q.y; if (!side || gap < 0) return;
+      if (gap < 66) v = Math.min(v, Math.max(0, o.v + (gap - 34) * 3)); });
+    q.v += clamp(v - q.v, -260 * dt, 60 * dt);
+  }
   function updCars(dt) {
     for (var i = carsT.length - 1; i >= 0; i--) {
       var q = carsT[i];
@@ -89,7 +96,9 @@
         var best = -1, bd = 99; for (var l = 0; l < S.sc.N; l++) if (S.closed.indexOf(l) < 0 && l !== S.sc.a && Math.abs(l - q.lane) < bd) { bd = Math.abs(l - q.lane); best = l; }
         if (best >= 0) q.lane = best;
       }
-      q.x = lerp(q.x, laneX(q.lane), Math.min(1, dt * 4)); q.y += q.v * dt;
+      if (G3) follow(q, dt);
+      if (G3) { var wv = clamp((laneX(q.lane) - q.x) * 1.5, -laneW() * .72, laneW() * .72); q.vx = (q.vx || 0) + (wv - (q.vx || 0)) * Math.min(1, dt * 3); q.x += q.vx * dt; }   // 실제 차처럼 천천히 옆 차로로
+      else q.x = lerp(q.x, laneX(q.lane), Math.min(1, dt * 4)); q.y += q.v * dt;
       if (q.y > H + 60) carsT.splice(i, 1);
     }
     if (Math.random() < dt * 1.1 && carsT.length < 7) spawnCar(false);
@@ -102,14 +111,15 @@
     if (d.state === 'go') {
       if (p.out === 'safe') {
         var by = obst - 260;
-        if (d.y > by) { d.v = Math.max(55, d.v - 220 * dt); if (!d.merged && d.y > by + 40) { d.merged = true; d.to = p.merge; d.mt = 0; } }
+        if (d.y > by) { d.v = Math.max(G3 ? 95 : 55, d.v - 220 * dt); if (!d.merged && d.y > by + 40) { d.merged = true; d.to = p.merge; d.mt = 0; d.md = clamp((obst - 22 - d.y) / Math.max(70, d.v * .8), .8, .9 + 1.1 * Math.abs(d.to - S.sc.a)); } }
       } else if (p.out === 'late') {
         if (d.y > obst - 95) { d.v = Math.max(40, d.v - 700 * dt); if (!d.merged) { d.merged = true; d.to = p.merge; d.mt = 0; shake = .35; flash = .35; flashCol = '255,150,40'; tone(180, .2); vib(60); } }
       } else {   // near — 마지막에 서지만 아슬아슬
         if (d.y > obst - 70) { d.v = Math.max(0, d.v - 900 * dt); if (d.v === 0 && !d.stop) { d.stop = true; shake = .45; flash = .4; flashCol = '255,60,60'; tone(110, .3); vib(120); d.stopT = d.t; } }
       }
-      if (d.merged && d.to != null) { d.mt += dt; d.x = lerp(laneX(S.sc.a), laneX(d.to), ease(d.mt / (p.out === 'safe' ? .9 : .35))); }
-      if (d.merged && d.y > obst + 30 && p.out !== 'near') d.v = Math.max(d.v, 240);   // 막은 구간을 지나면 빠져나간다(한 판이 늘어지지 않게)
+      if (d.merged && d.to != null) { d.mt += dt; d.x = lerp(laneX(S.sc.a), laneX(d.to), ease(d.mt / (p.out === 'safe' ? (G3 ? d.md : .9) : G3 ? .6 : .35))); }
+      if (d.merged && d.y > obst + 30 && p.out !== 'near') d.v = G3 ? Math.max(d.v, Math.min(200, d.v + 170 * dt)) : Math.max(d.v, 240);   // 막은 구간을 지나면 빠져나간다(한 판이 늘어지지 않게)
+      if (G3) { var lim = d.v; carsT.forEach(function (o) { var gap = o.y - d.y, near = Math.abs(o.x - d.x) < laneW() * .72 || (d.to != null && Math.abs(o.x - laneX(d.to)) < laneW() * .72); if (near && gap > 0 && gap < 100) lim = Math.min(lim, Math.max(20, o.v + (gap - 32) * 3)); }); d.v += clamp(lim - d.v, -520 * dt, 0); }
       d.y += d.v * dt;
       if (d.y > (p.out === 'near' ? H + 70 : 580)) { d.state = 'gone'; if (p.done) p.done(); }
       if (d.stop && d.t - d.stopT > .9) { d.state = 'gone'; if (p.done) p.done(); }
@@ -141,7 +151,7 @@
       tap: function (x, y) { if (y > 560 && x > 100 && x < 260) { if (S.sel.length) resolveTwo(); return; } if (G3) { var lp = G3.pick(x, y); if (!lp || lp.lane < 0 || lp.lane >= S.sc.N) return; x = laneX(lp.lane); y = 300; } for (var i = 0; i < S.sc.N; i++) if (x > roadL() + laneW() * i && x < roadL() + laneW() * (i + 1) && y < 540) { var k = S.sel.indexOf(i); if (k < 0) S.sel.push(i); else S.sel.splice(k, 1); tone(520, .06); } },
       okMsg: function () { return tb('two', 0) + ' ' + tb('two', 1); }, okHead: '두 차로 차단!' },
     { id: 'cones', title: '③ 라바콘 3중 — 뒤차가 오기 전에!', hint: '빛나는 자리 셋을 모두 누르세요 · 일부러 삐뚤빼뚤', enter: function () { S.t0 = 0; S.limit = 6.5; var cl = S.closed, mid = (cl.length ? (laneX(cl[0]) + laneX(cl[cl.length - 1])) / 2 : laneX(S.sc.a)), z = [-14, 12, -10];
-        S.rings = [50, 100, 150].map(function (m, i) { return { m: m, x: mid + z[i], y: ym(m), on: false }; }); launchDanger(-40, { out: 'hold', v: (ym(150) + 40) / S.limit, obstY: 330 }); S.dc.hold = true; },
+        S.rings = [50, 100, 150].map(function (m, i) { return { m: m, x: mid + z[i], y: ym(m), on: false }; }); launchDanger(G3 ? -150 : -40, { out: 'hold', v: (ym(150) + 40) / S.limit, obstY: 330 }); S.dc.hold = true; },
       tap: function (x, y) { var hit = null; var hd = 1e9; S.rings.forEach(function (r) { if (r.on || !near(r, x, y, 32, 0.4)) return; var p = pt(r.x, r.y, 0.4), d = Math.hypot(x - p.x, y - p.y); if (d < hd) { hd = d; hit = r; } }); if (!hit) { popup('여기가 아니에요', x, y, '#ff9d9d'); return; } hit.on = true; S.cones.push({ x: hit.x, y: hit.y }); tone(660 + S.cones.length * 90, .1); var pp = pt(hit.x, hit.y, 1.2); popup('+' + (hit.m) + 'm', pp.x, pp.y - 18, '#ffd35a'); if (S.rings.every(function (r) { return r.on; })) resolveCones(); },
       okMsg: function () { return tb('cones', 0) + ' ' + tb('zigzag', 1); }, okHead: '라바콘 3중 완성!' },
     { id: 'flare', title: '④ 불꽃신호기를 쓸까?', hint: '', enter: function () { S.need = S.sc.w.flare; },
@@ -154,7 +164,7 @@
         { x: roadR() + 34, y: ym(14), label: '가드레일 바깥', ok: true },
         { x: roadR() - 14, y: ym(55), gz: 15.4, label: '갓길에서 등지고', ok: false, why: '갓길에서도 차 흐름을 등지면 접근차를 못 본다 — 접근차를 늘 시야에' + DSG }]; },
       tap: function (x, y) { var s = S.spots.filter(function (o) { return near(o, x, y, 38, 0.9); })[0]; if (!s) return; S.people = s; S.spots = null; S.lock = true;
-        launchDanger(-40, { out: s.ok ? 'safe' : 'near', obstY: s.ok ? 330 : s.y - 40, merge: nearestOpen(), v: 170, done: function () { finish(s.ok, s.why, 'people', null); } }); },
+        launchDanger(-40, { out: s.ok ? 'safe' : 'near', obstY: s.ok ? (G3 ? 150 : 330) : s.y - 40, merge: nearestOpen(), v: 170, done: function () { finish(s.ok, s.why, 'people', null); } }); if (G3 && !s.ok) S.dc.x = laneX(nearestOpen()); },   // 라바콘을 밟지 않게 열린 차로로 온다
       okMsg: function () { return tb('out', 0); }, okHead: '안전한 자리!' }
   ];
 
