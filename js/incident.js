@@ -305,7 +305,7 @@ TG.IncidentScene = function (game) {
   self.apply = function (camera) {
     if (!VIEW || (game.show && game.state === 'show')) return false;
     if (VIEW.talk) {   // 경찰관 어깨 너머로 두 운전자를
-      var tq = VIEW.Q, tl = window.innerHeight > window.innerWidth, tc = tq.at(tl ? 5.0 : 4.2, 1.55), tt = tq.at(-0.9, -0.15); camera.position.set(tc.x, (tc.y || 0) + 2.15, tc.z); if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } camera.lookAt(tt.x, (tt.y || 0) + 1.05, tt.z); return true;
+      var tq = VIEW.Q, tl = window.innerHeight > window.innerWidth, tc = tq.at(tl ? 7.0 : 4.2, 1.55), tt = tq.at(tl ? 0.3 : -0.9, tl ? -0.2 : -0.15); camera.position.set(tc.x, (tc.y || 0) + 2.15, tc.z); if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } camera.lookAt(tt.x, (tt.y || 0) + 1.05, tt.z); return true;
     }
     if (VIEW.line) {
       var LV = VIEW, u = Math.min(1, LV.t / 5.4), eu = u * u * (3 - 2 * u), bk = LV.far + 42 - eu * (LV.far * 0.62), pa = LV.F.at(bk, LV.F.offs[LV.F.lanes - 1] + 1.5), pl2 = LV.F.at(bk - 62, LV.F.offs[LV.F.lanes - 2]);
