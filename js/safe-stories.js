@@ -237,7 +237,7 @@ TG.SafeStories = [];
       each: function (f, T, br) { var b = f.prop('cycle'), m = f.actor('jun'), s = Math.sin(m.h), c = Math.cos(m.h), on = br === 'wrong' || T < 3.2; m.pk = 'teen'; f.helmet(m, true, 0xf4f6f8); if (on) { b.put(m.x + s * 0.17, br === 'wrong' && m.z > 3.7 ? 0.15 : 0, m.z + c * 0.17, m.h, br === 'wrong' ? dash(T).s : 3.6 * T); m.lift = b.position.y; b.crank.rotation.x = m.cyc; } else { m.cyc = undefined; m.lift = undefined; b.put(m.x - c * 0.46 + s * 0.12, f.stage.groundY(m.x - c * 0.46, m.z), m.z + s * 0.46 + c * 0.12, m.h, m.z, 0); b.crank.rotation.x = 0.9; } },
       clips: {
         main: [
-          { a: 0, z: 3.15, title: { t: '횡단보도에서는 내려서 끌기', s: '자전거 타고 집에 가는 길' }, cam: { on: 'jun', p: [[2.9, 1.2, 3.4], [2.5, 1.15, 2.7]], l: [0, 0.95, 0.1], f: [44, 40] } },
+          { a: 0, z: 3.15, title: { t: '횡단보도에서는 내려서 끌기', s: '자전거 타고 집에 가는 길' }, cam: { on: 'jun', p: [[3.9, 1.2, 1.3], [3.3, 1.1, 1.0]], l: [0, 0.95, 0.05], f: [46, 42] } },
           { a: 3.3, z: 5.8, sub: { t: '길을 건너야 해요. 횡단보도 앞에 멈췄어요.' }, cam: { p: [[-7.6, 1.5, 7.8], [-8.0, 1.45, 7.4]], l: [-11.4, 0.95, 5.0], f: 44 } },
           { a: 5.9, pick: { q: '초록불이에요. 자전거로 어떻게 건널까요?', o: [{ i: '🚴', t: '타고 쌩 건너기', go: 'wrong' }, { i: '🚶', t: '내려서 끌고 걷기', ok: 1, go: 'right' }] }, cam: { on: 'jun', p: [[2.0, 1.5, 1.9], [1.7, 1.45, 1.6]], l: [-0.1, 1.15, 0], f: 38 } }],
         wrong: [
