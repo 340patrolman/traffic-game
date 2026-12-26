@@ -1,9 +1,12 @@
 # 실제처럼 근무(real.html)의 건물 자리: seocho-full-buildings.json(OSM)에서 서울성모병원사거리 둘레만 떼어 교차로 축에 맞춰 돌린다 → js/real-data.js
 #  python3 tools/real-bake.py   (사거리 가운데 = 127.00347, 37.5020 · 반포대로 방향이 -z 가 되게 30.2도 돌림)
-import json, math, os
+#  python3 tools/real-bake.py gt   고속터미널사거리(가운데 = 127.00126, 37.50495 · data/ontology-seocho.json ix.terminalUnder · 그 자리 반포대로 방향 22도) → js/real-data-gt.js
+import json, math, os, sys
+GT = len(sys.argv) > 1 and sys.argv[1] == 'gt'
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 b = json.load(open(os.path.join(R, 'data/maps/seocho-full-buildings.json')))['buildings']
-CX, CZ, TH = 2062.4, 599.7, math.radians(-30.2)
+CX, CZ, TH = (1866.1, 272.25, math.radians(-22)) if GT else (2062.4, 599.7, math.radians(-30.2))
+FAR = 470 if GT else 700; EX, EZ = (32, 22) if GT else (29, 30)   # 건물이 넘지 않게 할 길가
 def rot(p): x, z = p[0] - CX, p[1] - CZ; return (x * math.cos(TH) + z * math.sin(TH), -x * math.sin(TH) + z * math.cos(TH))
 def kind(n, lv):
     n = n or ''
@@ -20,12 +23,12 @@ for q in b:
     P = [rot(p) for p in q['p']]
     if P[0] == P[-1]: P = P[:-1]
     d = min(math.hypot(*p) for p in P)
-    if d > 700: continue
+    if d > FAR: continue
     # 길 위로 넘어온 모서리는 길가 9m 밖으로 민다(실제 길은 조금 굽었는데 여기서는 곧게 편 탓)
     def push(p):
         x, z = p
-        if abs(z) < 420 and abs(x) < 29 and abs(z) > 32: x = math.copysign(29, x if x else 1)
-        if abs(x) < 420 and abs(z) < 30 and abs(x) > 32: z = math.copysign(30, z if z else 1)
+        if abs(z) < 420 and abs(x) < EX and abs(z) > EZ + 2: x = math.copysign(EX, x if x else 1)
+        if abs(x) < 420 and abs(z) < EZ and abs(x) > EX + 3: z = math.copysign(EZ, z if z else 1)
         return (x, z)
     cx, cz = sum(p[0] for p in P) / len(P), sum(p[1] for p in P) / len(P)
     if (abs(cx) < 24 or abs(cz) < 24): continue
@@ -39,7 +42,8 @@ for q in b:
     k = kind(q.get('n'), q['lv']); lv = q['lv'] or LV[k]
     if k == 'low' and not q['lv']: lv = 3 + int(abs(A)) % 4
     out.append({'k': k, 'lv': lv, 'r': 1 if q['lv'] else 0, 'n': q.get('n') or '', 'p': [round(v, 1) for p in Q for v in p]})
-s = '// 건물 자리(tools/real-bake.py 가 만든다 — 손으로 고치지 않는다). 윤곽 = © OpenStreetMap contributors(ODbL) 2026-09-28 수집. r = 1 이면 층수도 OSM 값, 0 이면 설계값.\nTG.RealSite = ' + json.dumps({'b': out}, ensure_ascii=False, separators=(',', ':')) + ';\n'
-open(os.path.join(R, 'js/real-data.js'), 'w').write(s); print(len(out), len(s)); 
+if GT: out = [q for q in out if q['k'] != 'hosp']
+s = '// 건물 자리(tools/real-bake.py 가 만든다 — 손으로 고치지 않는다). 윤곽 = © OpenStreetMap contributors(ODbL) 2026-09-28 수집. r = 1 이면 층수도 OSM 값, 0 이면 설계값.\nTG.RealSite' + ('GT' if GT else '') + ' = ' + json.dumps({'b': out}, ensure_ascii=False, separators=(',', ':')) + ';\n'
+open(os.path.join(R, 'js/real-data-gt.js' if GT else 'js/real-data.js'), 'w').write(s); print(len(out), len(s)); 
 for q in out:
     if min(math.hypot(q['p'][i], q['p'][i + 1]) for i in range(0, len(q['p']), 2)) < 130: print(q['k'], q['lv'], q['n'], q['p'][:12])

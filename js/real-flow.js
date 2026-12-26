@@ -123,7 +123,7 @@ TG.RealFlow = function (o) {
     if (cand.length && !c.sh) {   // 앞길이 곧으면 옆으로 떨어진 거리만 보면 된다(폰에서 셈을 줄인다)
       at(c.w, front + best, O); if (O.fx * c.fx + O.fz * c.fz > 0.9998) { var c2 = []; for (i = 0; i < cand.length; i++) { q = cand[i]; dx = q.x - c.x; dz = q.z - c.z; var dt2 = q.fx * c.fx + q.fz * c.fz, ad = Math.abs(dt2), sn2 = Math.sqrt(Math.max(0, 1 - ad * ad)), lt = Math.abs(-dx * c.fz + dz * c.fx), ext = q.wid / 2 * ad + q.len / 2 * sn2 + hw + 0.22; if (lt > ext) continue; if (ad > 0.985) { var g4 = dx * c.fx + dz * c.fz - (q.len + c.len) / 2; if (g4 < best) { best = Math.max(0.05, g4); bv = Math.max(0, q.v * dt2); who = q; } } else c2.push(q); } cand = c2; }
     }
-    var ob = self.obstacles, on = 0, OB = []; for (i = 0; i < ob.length; i++) { q = ob[i]; dx = q.x - c.x; dz = q.z - c.z; if (dx * dx + dz * dz < (look + 4) * (look + 4) && dx * c.fx + dz * c.fz > 0) { OB.push(q); on++; } }
+    var ob = c.w.ramp ? [] : self.obstacles, on = 0, OB = []; for (i = 0; i < ob.length; i++) { q = ob[i]; dx = q.x - c.x; dz = q.z - c.z; if (dx * dx + dz * dz < (look + 4) * (look + 4) && dx * c.fx + dz * c.fz > 0) { OB.push(q); on++; } }
     if (cand.length || on) for (var s = 0.3; s < best; s += s < 14 ? 0.7 : 1.4) {
       pt(c, front + s, O); var hit = null, hv = 0;
       for (i = 0; i < cand.length; i++) { q = cand[i]; dx = O.x - q.x; dz = O.z - q.z; var a1 = dx * q.fx + dz * q.fz, l1 = Math.abs(-dx * q.fz + dz * q.fx), cs = Math.abs(O.fx * q.fx + O.fz * q.fz), sn = Math.sqrt(Math.max(0, 1 - cs * cs)); var ex = sn > 0.35 ? 0.75 : 0.1; if (Math.abs(a1) < q.len / 2 + hw * sn + ex && l1 < q.wid / 2 + hw * cs + 0.12 + ex) { hit = q; hv = Math.max(0, q.v * (q.fx * O.fx + q.fz * O.fz)); break; } }
@@ -195,7 +195,8 @@ TG.RealFlow = function (o) {
     var k, nW = 0; for (k in FEED) {
       if (ft[k] === undefined) ft[k] = FEED[k] * rnd(); ft[k] -= dt; if (ft[k] > 0) continue; var kk = k;
       if (SITE) kk = SITE.next(k, self.closed); else if (self.closed >= 2) { if (k === 'W4') kk = 'W3'; if (k === 'W4b') kk = 'W3b'; }
-      if (cars.length >= MAX) { ft[k] = 1; continue; }
+      if (cars.length >= MAX + (SITE && SITE.first && SITE.first.test(k) ? 8 : 0)) { ft[k] = 1; continue; }
+      if (SITE && SITE.quota && SITE.quota[W[kk].arm]) { var qn = 0; for (var qi = 0; qi < cars.length; qi++) if (cars[qi].w.arm === W[kk].arm && cars[qi].s < (cars[qi].w.stop || 1e9)) qn++; if (qn >= SITE.quota[W[kk].arm]) { ft[k] = 1; continue; } }   // 한쪽 줄이 차 자리를 다 차지하지 않게
       at(W[kk], 0, O2); var ok = true, v = Math.min(10, W[kk].v0 * 0.8), sp = W[kk].ramp ? 0 : 0;
       for (var i = 0; i < cars.length; i++) { var q = cars[i]; if (q.w.ramp !== W[kk].ramp) continue; var dx = q.x - O2.x, dz = q.z - O2.z, al = dx * O2.fx + dz * O2.fz, la = Math.abs(-dx * O2.fz + dz * O2.fx); if (la < 2.4 && al > -9 && al < 30) { if (al < 13) ok = false; v = Math.min(v, Math.sqrt(q.v * q.v + 2 * 2 * Math.max(0, al - 11))); } }
       if (!ok) { ft[k] = 0.6; continue; } ft[k] = FEED[k] * (0.6 + 0.8 * rnd()); add(kk, sp, v);
