@@ -1035,7 +1035,7 @@
       if (nx.step === 'cone') {
         var r = G.iscene.closeLane(car);
         if (!r.ok) { hud.notice(r.why === 'off-grid' ? '🚧 이 자리에서는 차로를 차단할 수 없습니다 — 차로가 하나뿐인 길입니다' : '🚧 더 막을 차로가 없습니다 — 모든 차로를 막을 수는 없습니다', 'warn', 2600); return; }
-        hud.notice('🚧 라바콘 ' + r.cones + '개 — ' + r.closed + '/' + r.need + ' 차로 차단(' + (r.hw ? '모두 ' + r.total + '개 · 맨 뒤 ' + r.far + 'm' : '뒤 100m') + ')', 'good', 3000);
+        hud.notice('🚧 라바콘 ' + r.cones + '개 — ' + r.closed + '/' + r.need + ' 차로 차단(모두 ' + r.total + '개 · 맨 뒤 ' + (r.hw ? r.far : 100) + 'm · ' + TG.ConeRule.say(r.cars, r.kmh) + ')', 'good', 3000);
         hud.hint(nx.hint || ''); TG.audio.ui && TG.audio.ui();
         addScore(C.SCORE.sceneClose || 15, null);
         TG.audio.say('라바콘으로 차로를 차단했습니다', { kind: 'officer', queue: true });

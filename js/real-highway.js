@@ -9,9 +9,9 @@ TG.HighwayDuty = function (L, ui, o) {
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; }
   function wrap(a) { while (a > Math.PI) a -= 6.28319; while (a < -Math.PI) a += 6.28319; return a; }
   function sm(k) { k = cl(k, 0, 1); return k * k * (3 - 2 * k); }
-  var I = this.input = { x: 0, y: 0, gas: 0, brk: 0, yaw: 0, pit: 0 }, C = flow.CONES, N = C.length, MINE = 13, CAP = 8, S1 = H.S1, S2 = H.S2, BAY = [-100, 11.8], ANG = 0.24, TAIL = S1 - 17;
+  var I = this.input = { x: 0, y: 0, gas: 0, brk: 0, yaw: 0, pit: 0 }, C = flow.CONES, N = C.length, MINE = C.filter(function (c) { return c.g === 'me'; }).length, CAP = 8, S1 = H.S1, S2 = H.S2, BAY = [-100, 11.8], ANG = 0.24, TAIL = S1 - 17;
   var hearts = 3, nearT = 0, safe = true, done = [], placed = 0, carry = 0, act = null, can = '', target = null, step = 0, M = null, yaw = HP, shake = 0, handT = 0, hint0 = '';
-  self.total = N; self.hw = true; self.night = NT; self.name = NT ? '고속도로 밤 사고' : '고속도로 사고'; self.sub = NT ? '어두운 길, 불꽃신호기부터 켜라' : '못 움직이는 사고차, 뒤차를 막아라'; self.credit = '라바콘 거리와 개수는 국토교통부 공사장 지침을 바탕으로 한 시안 · 도로와 건물은 그림';
+  self.total = N; self.hw = true; self.night = NT; self.name = NT ? '고속도로 밤 사고' : '고속도로 사고'; self.sub = NT ? '어두운 길, 불꽃신호기부터 켜라' : '못 움직이는 사고차, 뒤차를 막아라'; self.rule = TG.ConeRule.say(H.CARS, H.kmh()) + ' → 라바콘 ' + N + '개'; self.credit = '라바콘 개수는 보유량 × 차 속도, 거리는 국토교통부 공사장 지침을 바탕으로 한 시안 · 도로와 건물은 그림';
   // 「막기 전」 — tools/real-audit-hw.js 를 라바콘 없이 돌린 평균(1분에)
   var B0 = NT ? { hard: 0.3, pass: 18.2, kmh: 68 } : { hard: 2.4, pass: 36.5, kmh: 63 }, FX = [[S1 - 27, 14.65], [S1 - 36, 15.0], [S1 - 45, 15.4]], FL = [], fl = 0, LT = null, FA = null;
   function line1(x) { return 13.75 - 3.25 * cl((x - S1) / 175, 0, 1); }   // 첫 사선(4차로)
@@ -113,7 +113,7 @@ TG.HighwayDuty = function (L, ui, o) {
   }
   function toTail() {   // 2호차가 맨 뒤에 서고, 나는 가드레일 밖으로 걸어와 합류한다(어두워진 사이)
     st = 'place'; stT = 0; I.yaw = I.pit = 0; clearRoad(S1 - 60, S1 + 8, 10.4); park(car2, TAIL, 15.45); me.x = S1 - 6.5; me.z = 13.7; me.h = HP; me.v = me.y = 0; yaw = HP; carry = me.n = CAP; flow.shut3 = NT ? S1 - 50 : S1; pal.show(true); pal.x = S1 - 11.5; pal.z = 13.5; pal.h = -HP; pal.n = 0; pal.v = 0; pal.y = 0; pal.job = 'watch'; for (var q = 0; q < 12; q += 1 / 12) { obst(); flow.step(1 / 12); }
-    clearRoad(S1 - 40, S1 + 4, 10.9); CP.set(me.x - 5, 2, me.z); CL.set(me.x + 6, 1.1, me.z); ui.mode('walk'); ui.toast(NT ? '라바콘을 받았어요. 순찰차 앞쪽부터 놓아요' : '2호차가 맨 뒤에 섰어요. 라바콘을 받았어요');
+    clearRoad(S1 - 40, S1 + 4, 10.9); CP.set(me.x - 5, 2, me.z); CL.set(me.x + 6, 1.1, me.z); ui.mode('walk'); ui.toast((NT ? '' : '2호차가 맨 뒤에 섰어요. ') + self.rule);
   }
   // ───── 안전한 곳에서 확인(소유자 2026-12-26 「안전한곳으로 이동후 운전면허증 확인 종합보험 가입여부 확인 음주여부 확인도하지」) — 가드레일 밖, 차가 오는 쪽을 보고 선다 ─────
   var PQ = [{ k: 'lic', btn: '운전면허증 확인', hint: '여기는 안전해요. 운전면허증부터 확인해요', d: 2.3, ok: '두 사람 모두 면허증을 확인했어요' }, { k: 'ins', btn: '종합보험 확인', hint: '종합보험에 들었는지 확인해요', d: 2.3, ok: '두 차 모두 종합보험에 들었어요' }, { k: 'alc', btn: '음주 확인', hint: '술을 마셨는지 감지기로 확인해요', d: 3.0, ok: '감지기에 반응이 없어요. 두 사람 모두 마시지 않았어요' }], ps = 0, tool = null, HV = new T3.Vector3();
@@ -179,7 +179,7 @@ TG.HighwayDuty = function (L, ui, o) {
   }
   this.finish = function () {
     st = 'end'; stT = 0; self.fast = false; flow.hotOn = false; flow.hold = null; me.set('rest'); target = null; var o = M.out(), ok = flow.okHot || 0, all = X.max(1, ok + (flow.miss || 0)), a = ok >= all - 1, b = NT ? o.kmh < B0.kmh - 8 : o.hard < B0.hard * 0.75, f1 = function (v) { return (X.round(v * 10) / 10).toString(); }; tow.g.visible = true; tow.x = -122; tow.z = 15.75; tow.h = HP; tow.v = 14;
-    self.result = { hw: true, star: X.max(1, (a ? 1 : 0) + (b ? 1 : 0) + (safe ? 1 : 0)), safe: safe, hearts: hearts, raw: o, msg: !a ? '빠른 차를 놓쳤어요. 멀리 있을 때부터 신호를 보내 보세요.' : '뒤차들이 멀리서부터 늦추고 차로를 옮겼어요. 견인차가 올 때까지 그대로 막아 둬요.', table: [['사고 옆을 지나는 빠르기', X.round(B0.kmh) + 'km', X.round(o.kmh) + 'km'], ['급하게 줄인 차(1분)', f1(B0.hard) + '대', f1(o.hard) + '대', o.hard >= B0.hard], ['지나간 차(1분)', X.round(B0.pass) + '대', X.round(o.pass) + '대', o.pass < B0.pass], ['늦춘 빠른 차', '–', ok + ' / ' + all + '대']], note: (NT ? '불꽃신호기 3개와 ' : '') + '라바콘 28개, 맨 뒤에서 사고차까지 480m. 국토교통부 공사장 지침(시속 80km)을 바탕으로 한 시안이에요.' };
+    self.result = { hw: true, star: X.max(1, (a ? 1 : 0) + (b ? 1 : 0) + (safe ? 1 : 0)), safe: safe, hearts: hearts, raw: o, msg: !a ? '빠른 차를 놓쳤어요. 멀리 있을 때부터 신호를 보내 보세요.' : '뒤차들이 멀리서부터 늦추고 차로를 옮겼어요. 견인차가 올 때까지 그대로 막아 둬요.', table: [['사고 옆을 지나는 빠르기', X.round(B0.kmh) + 'km', X.round(o.kmh) + 'km'], ['급하게 줄인 차(1분)', f1(B0.hard) + '대', f1(o.hard) + '대', o.hard >= B0.hard], ['지나간 차(1분)', X.round(B0.pass) + '대', X.round(o.pass) + '대', o.pass < B0.pass], ['늦춘 빠른 차', '–', ok + ' / ' + all + '대']], note: (NT ? '불꽃신호기 3개와 ' : '') + '라바콘 ' + N + '개(가진 ' + TG.ConeRule.stock(H.CARS) + '개 × 시속 ' + H.kmh() + 'km ÷ ' + TG.ConeRule.full + '), 맨 뒤에서 사고차까지 480m. 거리는 국토교통부 공사장 지침(시속 80km)을 바탕으로 한 시안이에요.' };
     var bk = NT ? 'real_best_highway_night' : 'real_best_highway'; if (self.result.star > TG.save.get(bk, 0)) TG.save.set(bk, self.result.star); ui.mode('none'); ui.action(''); ui.hint(''); ui.end(self.result, 5200);
   };
 

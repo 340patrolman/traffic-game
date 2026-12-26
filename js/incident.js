@@ -38,7 +38,7 @@ TG.IncidentScene = function (game) {
     var fr = city.frameAt(car.pos.x, car.pos.z, car.heading);
     if (!fr || fr.kind !== 'grid') return null;
     var d = TG.headingToDir(car.heading);
-    return { axis: fr.axis, idx: fr.idx, d: d, lanes: city.lanesOf(fr.axis, fr.idx), center: fr.center };
+    return { axis: fr.axis, idx: fr.idx, d: d, lanes: city.lanesOf(fr.axis, fr.idx), center: fr.center, limit: fr.limit };
   }
 
   // ---------- 🛣 고속도로 현장 (v0.10.199) ----------
@@ -63,19 +63,19 @@ TG.IncidentScene = function (game) {
   self.reach = function (car) { return car && car.incident && car.incident.kind === 'crash' && !city.inGridArea(car.pos.x, car.pos.z) && hwOf(car) ? 80 : 0; };
   // 속도에 맞춘 놓는 거리 — laws.json incidentScene.cones.highway (국토부 공사장 지침을 바탕으로 한 시안. 사고 현장 기준으로 확정된 값이 아니다)
   function conePlan(limit) {
-    var L = laws(), H = L && L.cones && L.cones.highway, q = H && H.bySpeed && (H.bySpeed[String(limit)] || H.bySpeed['80']);
+    var L = laws(), H = L && L.cones && L.cones.highway; if (L && L.cones) TG.ConeRule.use(L.cones.rule); var q = H && H.bySpeed && (H.bySpeed[String(limit)] || H.bySpeed['80']);
     return q || { taper: 175, gap: 15, straight: 130, side: 3, shield: 100 };
   }
   self.conePlan = conePlan;
-  // n개 차로를 막을 때 라바콘 자리(맨 뒤부터) — 차로마다 사선 하나씩, 마지막 사선에서 현장까지는 막은 차로 왼쪽 선 위에 옆줄
-  function hwCones(F, n) {
-    var q = conePlan(F.limit), out = [], c, k, m, W = 1.75, prev = F.edge - 0.5;
+  // n개 차로를 total 개로 막을 때 라바콘 자리(맨 뒤부터) — 차로마다 사선 하나씩, 마지막 사선에서 현장까지는 막은 차로 왼쪽 선 위에 옆줄
+  function hwCones(F, n, total) {
+    var q = conePlan(F.limit), out = [], c, k, m, W = 1.75, prev = F.edge - 0.5, sp = TG.ConeRule.split(total || TG.ConeRule.count(3, F.limit, n), n), side = sp[n];
     for (c = 0; c < n; c++) {
-      var ln = F.lanes - 1 - c, to = F.offs[ln] - W + 0.65, s0 = q.straight + q.taper * (n - c), s1 = s0 - q.taper; m = Math.round(q.taper / q.gap);
+      var ln = F.lanes - 1 - c, to = F.offs[ln] - W + 0.65, s0 = q.straight + q.taper * (n - c), s1 = s0 - q.taper; m = c ? sp[c] : sp[c] - 1;
       for (k = c ? 1 : 0; k <= m; k++) out.push({ back: s0 + (s1 - s0) * k / m, off: prev + (to - prev) * k / m, c: c });
       prev = to;
     }
-    for (k = 1; k <= q.side; k++) out.push({ back: q.straight * (1 - k / q.side) - 5, off: prev, c: n - 1 });
+    for (k = 1; k <= side; k++) out.push({ back: q.straight * (1 - k / side) - 5, off: prev, c: n - 1 });
     return out;
   }
   self.hwCones = hwCones;
@@ -102,23 +102,63 @@ TG.IncidentScene = function (game) {
     if (game.traffic.control) { game.traffic.control.zones = game.traffic.control.zones || []; game.traffic.control.zones.push(z); }
     return z;
   }
-  function closeHw(car) {
-    var F = S.hw, n = S.closed + 1, q = conePlan(F.limit), list = hwCones(F, n), old = S.cones.length;
+  // 🚧 개수 = 와 있는 순찰차의 보유량 × 차 속도(js/cone-rule.js · v0.10.200). 순찰차가 더 오면 그만큼 더 놓는다
+  function carsHere() { return 1 + (S && S.backup ? 1 : 0) + (S && S.backup3 ? 1 : 0); }
+  function limitHere() { if (S.hw) return S.hw.limit; var fr = frameOf(S.car); return (fr && fr.limit) || 50; }
+  function coneTotal(n) { var N = Math.max(n, S.need || 1), T = TG.ConeRule.count(carsHere(), limitHere(), N); return n < N ? Math.max(TG.ConeRule.min, Math.ceil(T * n / N)) : T; }   // 막을 차로가 더 남았으면 그 몫은 남겨 둔다
+  // 세워 둔 순찰차 자리에는 놓지 않는다 — 겹치면 조금 뒤로 민다
+  function offCars(at, back) {
+    var P = [game.player, S.backup, S.backup3].filter(function (c) { return c && c.pos && Math.abs(c.v || 0) < 0.6; }), n, p;
+    for (n = 0; n < 8; n++) { p = at(back); if (!P.some(function (c) { var f = [Math.sin(c.heading), Math.cos(c.heading)], dx = p.x - c.pos.x, dz = p.z - c.pos.z; return Math.abs(dx * f[0] + dz * f[1]) < (c.len || 4.7) / 2 + 1.3 && Math.abs(-dx * f[1] + dz * f[0]) < (c.wid || 1.9) / 2 + 0.55; })) break; back += 1.4; }
+    return { p: p, back: back };
+  }
+  // 이미 놓은 것은 가장 가까운 새 자리가 맡는다 — 줄 전체가 옮겨 다니지 않게. 돌려주는 값: 새 자리마다 라바콘 하나
+  function reuse(list) {
+    var got = list.map(function () { return null; });
+    S.cones.forEach(function (m) { var b = -1, bd = 1e9; list.forEach(function (o, k) { if (got[k]) return; var d = Math.hypot(o.p.x - m.position.x, o.p.z - m.position.z); if (d < bd) { bd = d; b = k; } }); if (b >= 0) got[b] = m; else S.group.remove(m); });
+    return got;
+  }
+  function layHw(n) {
+    var F = S.hw, q = conePlan(F.limit), list = hwCones(F, n, coneTotal(n)), old = S.cones.length, i = 0;
     if (!S.group) { S.group = new THREE.Group(); scene.add(S.group); }
+    list.forEach(function (o) { var r = offCars(function (b) { return F.at(b, o.off); }, o.back); o.p = r.p; o.back = r.back; });
     // 이미 놓은 것은 새 자리로 옮기고 모자란 만큼만 더 놓는다 — 화면에서는 맨 뒤부터 차례로 나타난다
     var zs = (game.traffic.control && game.traffic.control.zones) || [], mine = S.zones;
     if (game.traffic.control) game.traffic.control.zones = zs.filter(function (z) { return mine.indexOf(z) < 0; });
     S.zones = [];
     for (var c = 0; c < n; c++) hwZone(F.lanes - 1 - c, q.straight + q.taper * (n - c), false);
+    var got = reuse(list); S.cones = [];
     S.queue = list.map(function (o, k) {
-      var p = F.at(o.back, o.off), m = S.cones[k];
-      if (!m) { m = coneMesh(p.x, p.z, dark() && k % 2 === 0); m.scale.setScalar(1.25); m.visible = false; m.castShadow = true; S.group.add(m); S.cones.push(m); }
-      return { m: m, p: p, back: o.back, off: o.off, t: 0.12 * k };
+      var p = o.p, m = got[k], near = m && m.visible && Math.hypot(m.position.x - p.x, m.position.z - p.z) < 0.6;
+      if (!m) { m = coneMesh(p.x, p.z, dark() && k % 2 === 0); m.scale.setScalar(1.25); m.visible = false; m.castShadow = true; S.group.add(m); }
+      S.cones.push(m); return { m: m, p: p, back: o.back, off: o.off, t: near ? 0 : 0.12 * i++ };
     });
     S.closed = n; S.far = Math.round(q.straight + q.taper * n);
+    return { cones: list.length - old, total: list.length };
+  }
+  function closeHw(car) {
+    var F = S.hw, n = S.closed + 1, r = layHw(n);
     VIEW = { line: true, car: car, F: F, far: S.far, t: 0 };
     if (S.backup && S.closed >= S.need) S.third = 2.5;   // 2호차가 와 있으면 3호차가 맨 뒤를 맡는다
-    return { ok: true, hw: true, closed: n, need: S.need, cones: list.length - old, total: list.length, lane: F.lanes - n, far: S.far };
+    return { ok: true, hw: true, closed: n, need: S.need, cones: r.cones, total: r.total, lane: F.lanes - n, far: S.far, cars: carsHere(), kmh: F.limit };
+  }
+  // 시내: 바깥 차로부터 — 뒤 8m~100m(T-Book 「사고차량 후방 100m까지 차로 차단」)에 고르게
+  function layCity(n) {
+    var f = TG.DIR_VEC[S.d], r = [-f[1], f[0]], T = coneTotal(n), list = [], old = S.cones.length, c, k, car = S.car;
+    for (c = 0; c < n; c++) {
+      var off = city.laneOff(S.axis, S.idx, Math.max(0, S.lanes - 1 - c)), m = Math.floor(T / n) + (c < T % n ? 1 : 0);
+      for (k = 0; k < m; k++) (function (off2, back) {
+        var q = offCars(function (b) { return S.axis === 'v' ? { x: S.center + r[0] * off2, z: car.pos.z - f[1] * b } : { x: car.pos.x - f[0] * b, z: S.center + r[1] * off2 }; }, back); list.push({ p: q.p, back: q.back });
+      })(off, 8 + (100 - 8) * (k / (m - 1 || 1)));
+    }
+    if (!S.group) { S.group = new THREE.Group(); scene.add(S.group); }
+    var got = reuse(list); S.cones = list.map(function (o, k) { var m = got[k]; if (m) { m.position.x = o.p.x; m.position.z = o.p.z; } else { m = coneMesh(o.p.x, o.p.z, k % 2 === 0); S.group.add(m); } return m; });
+    return { cones: list.length - old, total: list.length };
+  }
+  // 순찰차가 더 와서 보유량이 늘면 라바콘도 더 놓는다
+  function topUp(who) {
+    if (!S || !S.closed) return; var old = S.cones.length, r = S.hw ? layHw(S.closed) : layCity(S.closed);
+    if (r.total > old && game.hud) S.say = { t: 2.6, s: '🚧 ' + who + '의 라바콘까지 모두 ' + r.total + '개로 늘립니다 — ' + TG.ConeRule.say(carsHere(), limitHere()) };
   }
   // 라바콘은 맨 뒤부터 하나씩 — 차가 바로 곁을 지나는 동안은 기다린다
   function queueTick(dt) {
@@ -325,29 +365,16 @@ TG.IncidentScene = function (game) {
     if (!S || S.car !== car) { if (!begin(car)) return { ok: false, why: 'off-grid' }; }
     if (S.closed >= Math.max(1, S.lanes - 1)) return { ok: false, why: 'max' };
     if (S.hw) return closeHw(car);   // 🛣 고속도로는 속도에 맞춘 사선으로(v0.10.199)
-    var f = TG.DIR_VEC[S.d], r = [-f[1], f[0]];
     // 막는 차로는 **바깥(오른쪽)부터** 안쪽으로. 현장 차량이 선 차로가 첫 번째다.
-    var lane = Math.max(0, S.lanes - 1 - S.closed);
-    var off = city.laneOff(S.axis, S.idx, lane);
-    if (!S.group) { S.group = new THREE.Group(); scene.add(S.group); }
-    // 개수: 첫 차로 6개(최소 6개) · 차로를 더 막을 때마다 4개 추가(다차로 차단 시 추가 4개 필요)
+    // 개수는 와 있는 순찰차의 보유량과 차 속도에 비례한다(js/cone-rule.js). 적어도 첫 차로 6개 · 차로를 더 막을 때마다 4개(T-Book).
     // 라바콘은 **도로 좌표**로 놓는다(현장 차량이 어느 차로에 섰든 차로 중앙에 정확히 선다).
-    // 뒤로 8m~100m(T-Book 「사고차량 후방 100m까지 차로 차단」), 3중(50·100·150m 감각)의 앞쪽 두 겹이 이 구간이다.
-    var n = S.closed === 0 ? 6 : 4, made = 0;
-    for (var k = 0; k < n; k++) {
-      var back = 8 + (100 - 8) * (k / (n - 1 || 1));
-      var bx, bz;
-      if (S.axis === 'v') { bx = S.center + r[0] * off; bz = car.pos.z - f[1] * back; }
-      else { bz = S.center + r[1] * off; bx = car.pos.x - f[0] * back; }
-      var cm = coneMesh(bx, bz, k % 2 === 0);
-      S.group.add(cm); S.cones.push(cm); made++;
-    }
+    var lane = Math.max(0, S.lanes - 1 - S.closed), lr = layCity(S.closed + 1), made = lr.cones;
     S.closed++;
     // 차량 AI 에게 「이 차로는 막혔다」고 알린다 — 130m 앞에서 안쪽 차로로 옮기고 서행한다
     var zone = { x: car.pos.x, z: car.pos.z, d: S.d, axis: S.axis, idx: S.idx, lane: lane, back: 110 };
     S.zones.push(zone);
     if (game.traffic.control) { game.traffic.control.zones = (game.traffic.control.zones || []); game.traffic.control.zones.push(zone); }
-    return { ok: true, closed: S.closed, need: S.need, cones: made, lane: lane, total: S.cones.length };
+    return { ok: true, closed: S.closed, need: S.need, cones: made, lane: lane, total: S.cones.length, cars: carsHere(), kmh: limitHere() };
   };
 
   // 불꽃신호기 점화 — 라바콘 후방(차단 구간 끝)에 둘.
@@ -426,7 +453,7 @@ TG.IncidentScene = function (game) {
       pb = S.hw.at(bk, S.hw.offs[S.lanes - 1]); if (pl && Math.hypot(pb.x - pl.pos.x, pb.z - pl.pos.z) < 16) { bk += 25; pb = S.hw.at(bk, S.hw.offs[S.lanes - 1]); }
       var ch = game.traffic.spawnBackup ? game.traffic.spawnBackup({ x: pb.x, z: pb.z, y: pb.y, heading: pb.heading - 0.24 }) : null;
       if (!ch) return { ok: false, why: 'no-car' };
-      S.backup = ch; if (S.closed >= S.need) S.third = 2.5; return { ok: true, back: bk };
+      S.backup = ch; topUp('2호차'); if (S.closed >= S.need) S.third = 2.5; return { ok: true, back: bk };
     }
     var f = TG.DIR_VEC[S.d], r = [-f[1], f[0]], lane = S.closed ? Math.max(0, S.lanes - S.closed) : S.lanes - 1;
     var off = city.laneOff(S.axis, S.idx, Math.min(lane, S.lanes - 1)), bx, bz, back = 45;
@@ -434,7 +461,7 @@ TG.IncidentScene = function (game) {
     else { bz = S.center + r[1] * off; bx = car.pos.x - f[0] * back; }
     var c = game.traffic.spawnBackup ? game.traffic.spawnBackup({ x: bx, z: bz, heading: TG.DIR_HEADING[S.d] }) : null;
     if (!c) return { ok: false, why: 'no-car' };
-    S.backup = c; return { ok: true, back: back };
+    S.backup = c; topUp('2호차'); return { ok: true, back: back };
   };
   self.hasBackup = function (car) { return !!(S && S.car === car && S.backup); };
   // 무전을 받은 순간 도착 시계를 건다(현장이 아직 안 열렸으면 열고 건다)
@@ -590,11 +617,12 @@ TG.IncidentScene = function (game) {
     moveTick(dt); viewTick(dt); talkTick(dt);
     if (!S) return;
     queueTick(dt);
+    if (S.say && (S.say.t -= dt) <= 0) { game.hud.notice(S.say.s, 'info', 3600); S.say = null; }
     if (S.third > 0 && !S.queue.length) {   // 3호차 — 라바콘이 다 놓인 뒤 막은 바깥 차로 맨 뒤쪽에
       S.third -= dt;
       if (S.third <= 0) {
         var q3 = conePlan(S.hw.limit), p3 = S.hw.at(q3.straight + q3.taper * (S.closed - 1) + 8, S.hw.offs[S.lanes - 1] + 0.6), c3 = game.traffic.spawnBackup && game.traffic.spawnBackup({ x: p3.x, z: p3.z, y: p3.y, heading: p3.heading - 0.12 });
-        if (c3) { S.backup3 = c3; if (game.hud) game.hud.notice('🚓 3호차 도착 — 라바콘 줄 뒤쪽을 맡습니다', 'info', 2400); }
+        if (c3) { S.backup3 = c3; if (game.hud) game.hud.notice('🚓 3호차 도착 — 라바콘 줄 뒤쪽을 맡습니다', 'info', 2400); topUp('3호차'); }
       }
     }
     // 🚑 부른 차가 도착한다 — 무전 뒤 8~14초(게임 설계값). 즉시 나타나면 무전이 뜻을 잃는다.
