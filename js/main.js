@@ -859,6 +859,8 @@
       optQ.checked = settings.hq === true;
       optQ.addEventListener('change', function () { settings.hq = optQ.checked; TG.save.set('settings', settings); applyQuality(); resize(); hud.notice(optQ.checked ? '고화질 켬 — 해상도·그림자를 올렸습니다' : '표준 화질', 'info', 2200); });
     }
+    var optOl = $('optOld');   // 🖼 (v0.10.197) 사실적인 그림층을 끄고 예전 그림으로
+    if (optOl) { optOl.checked = settings.oldLook === true; optOl.addEventListener('change', function () { settings.oldLook = optOl.checked; TG.save.set('settings', settings); location.reload(); }); }
     var optE = $('optEasy');
     if (optE) { optE.checked = settings.easy !== false; optE.addEventListener('change', function () { settings.easy = optE.checked; TG.save.set('settings', settings); }); }
     // 🎵 근무 배경 음악(v0.10.17) — 끄면 그 자리에서 내려간다. 기기에 저장한다.

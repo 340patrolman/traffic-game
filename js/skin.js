@@ -59,27 +59,43 @@ TG.Skin = (function () {
   function markAll() { S.scene.children.forEach(function (o) { if (!o.isMesh || o.matrixAutoUpdate || o.userData.st || o.userData.noBake || o === L.dome) return; var g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); o.userData.st = true; o.castShadow = false; }); }
   S.area = null;
   S.bake = function (x, z) {
-    markAll(); if (!S.city) { var hn = L.q === 'low' ? 210 : 260; S.roam = true; S.area = [x || 0, z || 0, hn]; S.dirty = false; return L.bake(hn, x || 0, z || 0); } var c = S.city, X = c.xs, Z = c.zs, cx = (X[0] + X[X.length - 1]) / 2, cz = (Z[0] + Z[Z.length - 1]) / 2, h = Math.max(X[X.length - 1] - X[0], Z[Z.length - 1] - Z[0]) / 2 + 60, HM = L.q === 'low' ? 230 : 280;
+    markAll(); if (!S.city) { var hn = L.q === 'low' ? 210 : 260; S.roam = true; S.area = [x || 0, z || 0, hn]; S.dirty = false; S.beforeBake(x || 0, z || 0, hn); return L.bake(hn, x || 0, z || 0); } var c = S.city, X = c.xs, Z = c.zs, cx = (X[0] + X[X.length - 1]) / 2, cz = (Z[0] + Z[Z.length - 1]) / 2, h = Math.max(X[X.length - 1] - X[0], Z[Z.length - 1] - Z[0]) / 2 + 60, HM = L.q === 'low' ? 230 : 280;
     var out = x !== undefined && Math.max(Math.abs(x - cx), Math.abs(z - cz)) > h - 20; S.roam = false;   // 도시 밖(연습 서킷·순환도로·따로 세운 무대)은 보는 자리를 가운데로
-    if (h > HM || out) { h = HM; cx = x === undefined ? cx : x; cz = z === undefined ? cz : z; S.roam = true; } S.area = [cx, cz, h]; S.dirty = false; return L.bake(h, cx, cz);
+    if (h > HM || out) { h = HM; cx = x === undefined ? cx : x; cz = z === undefined ? cz : z; S.roam = true; } S.area = [cx, cz, h]; S.dirty = false; S.beforeBake(cx, cz, h); return L.bake(h, cx, cz);
   };
   S.focus = function (x, z) { L.focus(x, z); L.sun.target.updateMatrixWorld(); S.fx = x; S.fz = z; if (S.area && Math.max(Math.abs(x - S.area[0]), Math.abs(z - S.area[1])) > S.area[2] - (S.roam ? 95 : 20)) S.dirty = true; };
   var t0 = 0, lodT = 0, V = new T3.Vector3();
   S.frame = function (cam) {
     var t = performance.now(), dt = Math.min(0.1, (t - t0) / 1000); t0 = t; L.U.rTime.value += dt; cam.getWorldPosition(V); L.dome.position.copy(V); if (!S.city && !S.net) return; if (S.dirty) S.bake(S.fx, S.fz);
-    if (t - lodT > 220 || t < lodT) { lodT = t; lod(V); }
+    lod(V, cam);
   };
 
   // ───────── 나무: 칸(120m)마다 묶어 가까운 칸은 잎이 많은 모양, 먼 칸은 성긴 모양 ─────────
   var tiles = {}, TS = 120, bigs = [];
   S.tree = function (x, y, z, s, dark) { S.trees.push([x, y, z, s, dark ? 1 : 0]); };
-  function lod(p) { var far = S.scene.fog.far + 40, near = L.q === 'low' ? 75 : L.q === 'mid' ? 120 : 170; for (var k in tiles) { var t = tiles[k], d = Math.hypot(p.x - t.x, p.z - t.z) - TS * 0.7, n = d < near, v = d < far && !S.noTree; t.n.forEach(function (m) { m.visible = v && n; }); t.f.forEach(function (m) { m.visible = v && !n; }); } far += 60; for (var i = 0; i < bigs.length; i++) { var b = bigs[i], q = b.geometry.boundingSphere; b.visible = p.distanceTo(q.center) - q.radius < far; } }
+  /* 나무는 모양(셋)마다 가까운 것·먼 것 두 묶음뿐 — 보이는 칸이 바뀔 때만 자리를 다시 채운다(폰: 그리기 천여 번 → 열두 번) */
+  var TK = [], TB = null, treeSig = '', FR = new T3.Frustum(), PM = new T3.Matrix4(), SP = new T3.Sphere();
+  function near() { return L.q === 'low' ? 75 : L.q === 'mid' ? 120 : 170; }
+  function fill(pick) {   // pick(칸) → 0 안 그림 · 1 가까운 모양 · 2 먼 모양
+    for (var a = 0; a < 3; a++) { var K = TK[a]; if (!K) continue; var c = [0, 0], h = [K.n, K.f]; for (var i = 0; i < K.tiles.length; i++) { var t = K.tiles[i], w = pick(t.T); if (!w) continue; var o = h[w - 1], q = c[w - 1]; o.mat.set(t.m, q * 16); o.col.set(t.c, q * 3); c[w - 1] = q + t.c.length / 3; }
+      [K.n, K.f].forEach(function (o, w) { o.ms.forEach(function (m) { m.count = c[w]; m.visible = c[w] > 0; }); o.im.updateRange.count = c[w] * 16; o.ic.updateRange.count = c[w] * 3; o.im.needsUpdate = true; o.ic.needsUpdate = true; }); }
+  }
+  function lod(p, cam) {
+    var far = S.scene.fog.far + 40, nr = near(), sg = ''; PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM);
+    for (var k in tiles) { var t = tiles[k], d = Math.hypot(p.x - t.x, p.z - t.z) - TS * 0.7, w = 0; if (d < far && !S.noTree) { SP.center.set(t.x, t.y + 6, t.z); SP.radius = TS * 0.75 + 14; if (d < 0 || FR.intersectsSphere(SP)) w = d < nr ? 1 : 2; } t.w = w; sg += w; }
+    if (sg !== treeSig) { treeSig = sg; fill(function (t) { return t.w; }); }
+    far += 60; for (var i = 0; i < bigs.length; i++) { var b = bigs[i], q = b.geometry.boundingSphere; b.visible = p.distanceTo(q.center) - q.radius < far; }
+  }
+  S.beforeBake = function (x, z, h) { if (!TK.length) return; fill(function (t) { return Math.max(Math.abs(t.x - x), Math.abs(t.z - z)) < h + TS ? 1 : 0; }); treeSig = ''; };
   var CRW = null;
   S.plant = function () {
     if (!S.trees.length) return; var K = S.kit, low = L.q === 'low', N = low ? 84 : 150; if (!CRW) CRW = [[K.crown(3, N, 1.95, 4.3, 2.7, 0.66), K.crown(8, N, 2.15, 4.6, 2.9, 0.66), K.crown(14, N, 1.7, 4.8, 2.6, 0.62)], [K.crown(3, 20, 1.95, 4.3, 2.7, 1.25), K.crown(8, 20, 2.15, 4.6, 2.9, 1.3), K.crown(14, 20, 1.7, 4.8, 2.6, 1.2)]]; var A = CRW[0], B = CRW[1], bark = L.concrete(0x5d4f42, 0.95), r = TG.makeRNG(99), M = new T3.Matrix4(), Q = new T3.Quaternion(), P = new T3.Vector3(), Sc = new T3.Vector3(), UP = new T3.Vector3(0, 1, 0), C = new T3.Color(), G = {};
-    S.trees.forEach(function (t, i) { var k = Math.floor(t[0] / TS) + ',' + Math.floor(t[2] / TS), g = G[k] || (G[k] = { x: (Math.floor(t[0] / TS) + 0.5) * TS, z: (Math.floor(t[2] / TS) + 0.5) * TS, l: [[], [], []] }); g.l[i % 3].push([t, r() * 6.283, 0.92 + r() * 0.16, r()]); });
-    Object.keys(G).forEach(function (k) { var g = G[k], T = tiles[k] || (tiles[k] = { x: g.x, z: g.z, n: [], f: [] });
-      g.l.forEach(function (list, a) { if (!list.length) return; [[A[a], T.n], [B[a], T.f]].forEach(function (pr) { [[pr[0].leaf, K.leaf, 1], [pr[0].trunk, bark, 0]].forEach(function (gm) { if (!gm[0]) return; var m = new T3.InstancedMesh(gm[0], gm[1], list.length); list.forEach(function (e, i) { var t = e[0], s = t[3] * e[2]; M.compose(P.set(t[0], t[1], t[2]), Q.setFromAxisAngle(UP, e[1]), Sc.set(s, s, s)); m.setMatrixAt(i, M); if (gm[2]) { var v = 0.82 + e[3] * 0.34; if (t[4]) C.setRGB(v * 0.62, v * 0.80, v * 0.72); else C.setRGB(v * (0.92 + e[3] * 0.16), v, v * 0.9); m.setColorAt(i, C); } }); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; m.visible = pr[1] === T.n; m.userData.st = pr[1] === T.n; if (pr[1] === T.f) m.userData.noBake = true; S.scene.add(m); pr[1].push(m); }); }); }); }); S.trees = []; S.dirty = true;
+    S.trees.forEach(function (t, i) { var k = Math.floor(t[0] / TS) + ',' + Math.floor(t[2] / TS), g = G[k] || (G[k] = { x: (Math.floor(t[0] / TS) + 0.5) * TS, z: (Math.floor(t[2] / TS) + 0.5) * TS, y: 0, n: 0, l: [[], [], []] }); g.y += t[1]; g.n++; g.l[i % 3].push([t, r() * 6.283, 0.92 + r() * 0.16, r()]); });
+    var per = [[], [], []]; Object.keys(G).forEach(function (k) { var g = G[k], T = tiles[k] || (tiles[k] = { x: g.x, z: g.z, y: g.y / g.n, w: 0 });
+      g.l.forEach(function (list, a) { if (!list.length) return; var mt = new Float32Array(list.length * 16), cl = new Float32Array(list.length * 3); list.forEach(function (e, i) { var t = e[0], s = t[3] * e[2], v = 0.82 + e[3] * 0.34; M.compose(P.set(t[0], t[1], t[2]), Q.setFromAxisAngle(UP, e[1]), Sc.set(s, s, s)); M.toArray(mt, i * 16); if (t[4]) C.setRGB(v * 0.62, v * 0.80, v * 0.72); else C.setRGB(v * (0.92 + e[3] * 0.16), v, v * 0.9); C.toArray(cl, i * 3); }); per[a].push({ T: T, m: mt, c: cl }); }); });
+    per.forEach(function (list, a) { if (!list.length) return; var K0 = TK[a], all = (K0 ? K0.tiles : []).concat(list), n = all.reduce(function (s, t) { return s + t.c.length / 3; }, 0); if (K0) [K0.n, K0.f].forEach(function (o) { o.ms.forEach(function (m) { S.scene.remove(m); m.dispose && m.dispose(); }); });
+      function set(g, st) { var mat = new Float32Array(n * 16), col = new Float32Array(n * 3), im = new T3.InstancedBufferAttribute(mat, 16), ic = new T3.InstancedBufferAttribute(col, 3), ms = []; im.setUsage(T3.DynamicDrawUsage); ic.setUsage(T3.DynamicDrawUsage); [[g.leaf, K.leaf, 1], [g.trunk, bark, 0]].forEach(function (q) { if (!q[0]) return; var m = new T3.InstancedMesh(q[0], q[1], 1); m.instanceMatrix = im; if (q[2]) m.instanceColor = ic; m.count = 0; m.visible = false; m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; m.userData.st = st; if (!st) m.userData.noBake = true; S.scene.add(m); ms.push(m); }); return { mat: mat, col: col, im: im, ic: ic, ms: ms }; }
+      TK[a] = { tiles: all, n: set(A[a], true), f: set(B[a], false) }; }); treeSig = ''; S.trees = []; S.dirty = true;
   };
 
   // ───────── 바닥 ─────────
