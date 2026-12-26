@@ -141,6 +141,7 @@ TG.Humans = (function () {
       nb.castShadow = true; nb.visible = false; nb.position.copy(d).multiplyScalar(0.075); nb.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); bones.LeftHand.add(nb); R.parts.baton = nb;
     }
     R.glb = { root: root, bones: bones, mesh: mesh, kind: kind, K: K, M: M };
+    if (TG.KidFace && TG.KidFace.auto && /^(kid|kidf|tot|totf|p_k|p_kf)$/.test(P.data) && !opts.helmet) TG.KidFace.rig(R, D, P.data, face);   // 아이 얼굴은 js/kid-face.js(2026-12-26)
     S.count++; sync(R); return true;
   }
 

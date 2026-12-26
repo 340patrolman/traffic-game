@@ -19,6 +19,7 @@
 })();
 TG.SafeFilm = function (cv, UI, o) {
   o = o || {}; var T3 = THREE, HP = Math.PI / 2, self = this, L = TG.RealLook.open(cv, { q: o.q || 'high', keep: o.keep }), S = L.scene, cam = L.camera, A = TG.RealMood, V = new T3.Vector3(), au = o.mute ? null : TG.audio;
+  if (TG.KidFace) TG.KidFace.auto = false;   // 여기서는 표정까지 직접 정한다(kid)
   var st = self.stage = new TG.SafeStage(L), RC = self.RC = new TG.RealCars(L, 40), PP = self.PP = new TG.RealPeople(L), patrol = {}, pool = {}, fall = null, mood = '', lights = A.lights(L, 40);
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; } function sm(t) { t = cl(t, 0, 1); return t * t * (3 - 2 * t); } function mix(a, b, k) { return a + (b - a) * k; } function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
   self.L = L; self.sm = sm; self.UI = UI; TG.Humans.kinds.senior = { data: 'p_em', height: 1.66 }; TG.Humans.kinds.seniorf = { data: 'p_ef', height: 1.54 }; TG.Humans.kinds.teen = { data: 'p_k', height: 1.60 }; TG.Humans.kinds.teenf = { data: 'p_kf', height: 1.56 };
@@ -26,19 +27,27 @@ TG.SafeFilm = function (cv, UI, o) {
   // ───────── 사람 ─────────
   var EX = {   // 이 화면에만 있는 팔 자세: [오른 어깨 x,z, 팔꿈치, 왼 어깨 x,z, 팔꿈치]
     raise: [-2.92, -0.10, -0.10, null], wave: [-2.35, -0.42, -0.55, null], thumb: [-1.15, -0.10, -1.05, null], ride: [-1.02, -0.05, -0.62, -1.02, 0.05, -0.62], ride2: [-0.66, 0.02, -0.74, -0.66, -0.02, -0.74], hold: [-0.52, 0.02, -0.10, null], phone: [-0.95, 0.28, -1.25, null], peek: [-1.35, -0.25, -1.9, null], clap: [-1.05, 0.30, -0.95, -1.05, -0.30, -0.95], oh: [-1.55, 0.35, -1.7, -1.55, -0.35, -1.7], hold2: [-1.55, -0.12, -0.25, null], hug: [-1.10, 0.42, -0.55, -1.10, -0.42, -0.55], bars: [-1.12, -0.06, -0.42, -1.12, 0.06, -0.42], push2: [-0.86, -0.20, -0.62, -0.92, 0.30, -0.66],
-    hand: [-0.10, -0.42, -0.12, -0.10, 0.42, -0.12], hup: [-2.92, -0.10, -0.10, -0.10, 0.42, -0.12]
+    hand: [-0.10, -0.42, -0.12, -0.10, 0.42, -0.12], hup: [-2.92, -0.10, -0.10, -0.10, 0.42, -0.12], hupL: [-0.10, -0.42, -0.12, -2.92, 0.10, -0.10]
   };
   var XA = new T3.Vector3(1, 0, 0);
   function man(key, kind, opt) { var k = key + '|' + kind; if (pool[k]) return pool[k]; var m = PP.make(kind, opt || {}); m.ex = 0; m.exv = [0, 0, 0, 0, 0, 0]; m.key = key; pool[k] = m; kid(m, kind, opt || {}); m.show(false); return m; }
   // 아이 얼굴(js/kid-face.js). 청소년은 머리를 조금 작게
   function kid(m, kind, opt) { var kd = opt.model && TG.Humans.kinds[opt.model] ? opt.model : kind === 'kid' && opt.female ? 'kidf' : kind, i = TG.Humans.kinds[kd], d = i && i.data; if (kind === 'civilian' && opt.female && !opt.model) { kd = 'civilianf'; d = TG.Humans.kinds.civilianf.data; } var gr = /^(p_m|p_f)$/.test(d) ? 1 : 0; if (!TG.KidFace || !d || !(gr || /^(kid|kidf|tot|totf|p_k|p_kf)$/.test(d))) return; m.pk = kd; TG.KidFace.dress(m, { L: L, data: TG.PEOPLE_DATA[d], girl: /f$/.test(d), tot: /^tot/.test(d), grown: gr, size: /^teen/.test(kd) ? 0.88 : 1, hair: kd === 'teenf' || (gr && /f$/.test(d)) ? 'bob' : null, style: o.face }); }
-  var FE = { oh: 'oh', wave: 'big', clap: 'big', raise: 'smile', hup: 'big', thumb: 'smile' };
+  var FE = { oh: 'oh', wave: 'big', clap: 'big', raise: 'smile', hup: 'big', hupL: 'big', thumb: 'smile' };
   function mood2(m) { if (!m.kf) return; var s = C && C.sub, e = FE[m.xact] || 'smile'; if (s && s.who && m.def && s.who === m.def.name && ct < 0.35 + s.t.length * 0.11) e = 'talk'; m.kf.set(e); m.kf.tick(wall); }
   function extra(m, dt, t) {
     var e = EX[m.xact], on = e ? 1 : 0; if (!e) { if (m.snap) m.ex = 0; m.snap = false; } m.ex += (on - m.ex) * (m.snap ? 1 : Math.min(1, Math.abs(dt) * 7)); if (m.ex < 0.01) return; if (e) { var tr = [e[0], e[1], e[2], e[3], e[4], e[5]]; if (m.xact === 'wave') { tr[1] += 0.30 * Math.sin(t * 9); tr[2] += 0.15 * Math.sin(t * 9 + 1); } if (m.xact === 'clap') { var q = 0.16 * Math.sin(t * 16); tr[1] += q; tr[4] -= q; } m.two = e[3] !== null && e[3] !== undefined; for (var i = 0; i < 6; i++) if (tr[i] !== null && tr[i] !== undefined) m.exv[i] += (tr[i] - m.exv[i]) * Math.min(1, Math.abs(dt) * 11 + (m.ex < 0.1 || m.snap ? 1 : 0)); } m.snap = false;
     var J = m.R.joints, k = m.ex, X = m.exv; J.shR.rotation.set(mix(J.shR.rotation.x, X[0], k), J.shR.rotation.y * (1 - k), mix(J.shR.rotation.z, X[1], k)); J.elR.rotation.set(mix(J.elR.rotation.x, X[2], k), 0, 0); if (m.two) { J.shL.rotation.set(mix(J.shL.rotation.x, X[3], k), J.shL.rotation.y * (1 - k), mix(J.shL.rotation.z, X[4], k)); J.elL.rotation.set(mix(J.elL.rotation.x, X[5], k), 0, 0); }
     TG.Humans.sync(m.R); m.B.LeftFoot.quaternion.setFromAxisAngle(XA, m.ftL); m.B.RightFoot.quaternion.setFromAxisAngle(XA, m.ftR);
   }
+  // 손잡기: 어른(a)의 왼손과 아이(b)의 오른손이 실제로 만나도록 두 어깨뼈를 돌린다(팔 길이 두 개로 만나는 점을 잰다)
+  var VH = [0, 1, 2, 3, 4, 5, 6, 7].map(function () { return new T3.Vector3(); }), QH = [0, 1, 2, 3].map(function () { return new T3.Quaternion(); });
+  function aim(m, side, S0, H0, P) { var b = m.B[side + 'Arm'], d0 = VH[4].copy(H0).sub(S0).normalize(), d1 = VH[5].copy(P).sub(S0).normalize(), q = QH[0].setFromUnitVectors(d0, d1), pw = b.parent.getWorldQuaternion(QH[1]), pi = QH[2].copy(pw); if (pi.invert) pi.invert(); else pi.inverse(); b.quaternion.premultiply(pw).premultiply(q).premultiply(pi); }
+  self.link = function (a, b) {
+    a = acts[a]; b = acts[b]; if (!a || !b || a.hidd || b.hidd) return; a.g.updateMatrixWorld(true); b.g.updateMatrixWorld(true); var A1 = a.B.LeftArm.getWorldPosition(VH[0]), Ha = a.B.LeftHand.getWorldPosition(VH[1]), B1 = b.B.RightArm.getWorldPosition(VH[2]), Hb = b.B.RightHand.getWorldPosition(VH[3]), l1 = A1.distanceTo(Ha) + 0.045, l2 = B1.distanceTo(Hb) + 0.03, d = A1.distanceTo(B1), u = VH[6].copy(B1).sub(A1).divideScalar(d), P = VH[7], x, h;
+    if (d >= l1 + l2) { P.copy(A1).addScaledVector(u, d * l1 / (l1 + l2)); } else { x = (d * d + l1 * l1 - l2 * l2) / (2 * d); h = Math.sqrt(Math.max(0, l1 * l1 - x * x)); var n = VH[4].set(0, -1, 0); n.addScaledVector(u, u.y).normalize(); P.copy(A1).addScaledVector(u, x).addScaledVector(n, h); }
+    aim(a, 'Left', A1, Ha, P); aim(b, 'Right', B1, Hb, P); self.gap = d - l1 - l2;
+  };
   // 자전거 타기: 안장에 앉아 발판을 따라 다리를 굽힌다. m.cyc = 발판 각도(없으면 걷는다). 자전거 가운데는 몸보다 0.17m 앞
   function limb(m, J, d, fz, fy, pitch) { var a = m.a, b = m.b, q = cl(Math.hypot(fz, fy), 0.2, (a + b) * 0.9995), bend = Math.PI - Math.acos(cl((a * a + b * b - q * q) / (2 * a * b), -1, 1)), al = Math.acos(cl((a * a + q * q - b * b) / (2 * a * q), -1, 1)), hp = Math.atan2(fz, -fy) + al; J['hp' + d].rotation.set(-hp, 0, d === 'L' ? 0.03 : -0.03); J['kn' + d].rotation.set(bend, 0, 0); m['ft' + d] = hp - bend + pitch; }
   function cyclist(m) { var J = m.R.joints, H = 0.86, p = m.cyc, r = 0.15, bz = 0.17, by = 0.27 + m.ank; limb(m, J, 'L', bz + r * Math.sin(p), by + r * Math.cos(p) - H, 0.1); limb(m, J, 'R', bz - r * Math.sin(p), by - r * Math.cos(p) - H, 0.1); m.R.parts.torso.rotation.x = 0.20; TG.Humans.sync(m.R); m.B.LeftFoot.quaternion.setFromAxisAngle(XA, m.ftL); m.B.RightFoot.quaternion.setFromAxisAngle(XA, m.ftR); m.g.position.y = m.y + H - m.hip - (m.hid ? 60 : 0); }
@@ -133,7 +142,8 @@ TG.SafeFilm = function (cv, UI, o) {
   var fovNow = 40;
   function camera(dt, u) {
     var c = (hold && hold.cam) || C.cam; if (!c) return; var P, Q, f = num(c.f, u) || 40, pt = cam.aspect < 1; if (pt && c.pt) c = Object.assign({}, c, c.pt), f = num(c.f, u) || f;
-    if (c.pov) { var car = cars[c.pov]; P = eye(car, c.ey); var yw = car.h + (num(c.yaw, u) || 0), pi = num(c.pit, u); pi = pi === undefined ? -0.06 : pi; Q = [P[0] + Math.sin(yw) * 10, P[1] + pi * 10, P[2] + Math.cos(yw) * 10]; self.povCar = c.pov; cabin.g.visible = true; cabin.g.position.set(car.x, (c.ey || 1.42) - 1.30, car.z); cabin.g.rotation.y = car.h; cabin.wheel.rotation.z = car.steer * 6; var hh = car.h; cabin.g.position.x += Math.sin(hh) * 0.30; cabin.g.position.z += Math.cos(hh) * 0.30; }
+    if (c.pov) { var car = cars[c.pov]; P = eye(car, c.ey); var yw = car.h + (num(c.yaw, u) || 0), sk = pt && c.seek && acts[c.seek]; if (sk) yw = Math.atan2(sk.x - P[0], sk.z - P[2]);   // 세로 화면은 좁아서 그 사람을 가운데로
+      var pi = num(c.pit, u); pi = pi === undefined ? -0.06 : pi; Q = [P[0] + Math.sin(yw) * 10, P[1] + pi * 10, P[2] + Math.cos(yw) * 10]; self.povCar = c.pov; cabin.g.visible = true; cabin.g.position.set(car.x, (c.ey || 1.42) - 1.30, car.z); cabin.g.rotation.y = car.h; cabin.wheel.rotation.z = car.steer * 6; var hh = car.h; cabin.g.position.x += Math.sin(hh) * 0.30; cabin.g.position.z += Math.cos(hh) * 0.30; }
     else { self.povCar = null; cabin.g.visible = false; P = vec(c.p, u); Q = vec(c.l, u); if (c.on) { var a = acts[c.on] || cars[c.on]; P = [P[0] + a.x, P[1] + (a.y || 0), P[2] + a.z]; Q = [Q[0] + a.x, Q[1] + (a.y || 0), Q[2] + a.z]; } else if (c.lon) { var b = acts[c.lon] || cars[c.lon]; Q = [Q[0] + b.x, Q[1] + (b.y || 0), Q[2] + b.z]; } }
     sway += dt; var h = c.pov ? 0.004 : (c.hand === undefined ? 0.012 : c.hand); CP.set(P[0] + Math.sin(sway * 0.9) * h, P[1] + Math.sin(sway * 1.3 + 1) * h, P[2] + Math.cos(sway * 0.8) * h); CL.set(Q[0] + Math.sin(sway * 0.7 + 2) * h * 1.5, Q[1] + Math.cos(sway * 1.1) * h, Q[2]); if (shake > 0) { shake = Math.max(0, shake - dt); CP.x += (Math.random() - 0.5) * shake * 0.12; CP.y += (Math.random() - 0.5) * shake * 0.12; }
     var gy = st.groundY(CP.x, CP.z) + 0.12; if (CP.y < gy) CP.y = gy; cam.position.copy(CP); cam.lookAt(CL); if (c.roll) cam.rotateZ(num(c.roll, u)); var k = pt ? Math.pow(1.55 / Math.max(0.42, cam.aspect), 0.52) : cam.aspect < 1.5 ? 1.08 : 1; var ff = 2 * Math.atan(Math.tan(f * Math.PI / 360) * k) * 180 / Math.PI; ff = Math.min(ff, c.pov ? 84 : 88); if (Math.abs(ff - cam.fov) > 0.01) { cam.fov = ff; cam.updateProjectionMatrix(); } cam.near = c.pov ? 0.08 : 0.12; cam.updateMatrixWorld();
@@ -154,7 +164,7 @@ TG.SafeFilm = function (cv, UI, o) {
   };
   function draw(dt, dT) {
     var all = [], k; for (k in cars) if (!cars[k].def.patrol) all.push(cars[k]); (self.extraCars || []).forEach(function (c) { all.push(c); }); RC.update(all, cam); for (k in patrol) patrol[k].sync(wall);
-    var d = cl(Math.abs(dT), 0, 0.06), far; for (k in pool) { var m = pool[k]; if (!m.g.visible) continue; } PP.update(Math.max(d, dt * 0.25), wall, cam); for (k in pool) if (pool[k].g.visible) { extra(pool[k], Math.max(d, dt * 0.35), wall); if (pool[k].cyc !== undefined) cyclist(pool[k]); mood2(pool[k]); } if (self.after) self.after(dt, dT);
+    var d = cl(Math.abs(dT), 0, 0.06), far; for (k in pool) { var m = pool[k]; if (!m.g.visible) continue; } PP.update(Math.max(d, dt * 0.25), wall, cam); for (k in pool) if (pool[k].g.visible) { extra(pool[k], Math.max(d, dt * 0.35), wall); if (pool[k].cyc !== undefined) cyclist(pool[k]); mood2(pool[k]); } if (ST && ST.late) ST.late(self, T); if (self.after) self.after(dt, dT);
     if (L.U.rNight.value > 0.3) lights.update(all.concat(Object.keys(patrol).map(function (p) { return patrol[p]; }).filter(function (p) { return p.g.visible; }))); if (fall) fall.update(dt); var c = C && C.foc ? acts[C.foc] || cars[C.foc] : null; if (c) L.focus(c.x, c.z); else { V.set(0, 0, -1).applyQuaternion(cam.quaternion); L.focus(cam.position.x + V.x * 14, cam.position.z + V.z * 14); } L.render(dt);
   }
   self.still = function (dt) { draw(dt, dt); };

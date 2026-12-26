@@ -264,10 +264,11 @@ TG.SafeStories = [];
     return { id: 'tot', icon: '🧊', name: '토수니와 얼음 땡', who: '영아', mood: 'day', az: 116, el: 40, rule: '빨간불에는 얼음! 초록불이면 차를 보고, 손잡고 건너요.', adult: '어린아이는 키가 작아 차에서 잘 보이지 않습니다. 길에서는 늘 손을 잡아 주세요.', law: '', talk: '오늘 산책길에 “얼음 땡” 놀이 해 볼까?', cls: 'tot', soft: 1,
       sig: function (T) { return [T < 7.4 ? 'r' : 'g', T < 8.2 ? 'r' : 'g', Math.max(1, 30 - T)]; },
       people: [
-        { id: 'tot', kind: 'tot', model: 'tot', tr: { main: function (m, T, f) { go(m, T, f, K(11.0, -4.95)); m.xact = T > 12.6 && T < E ? 'hup' : T > 10.6 && T < E ? 'hand' : T > E + 0.3 ? 'clap' : null; } } },
-        { id: 'tea', name: '선생님', kind: 'civilian', v: 'mom', model: 'civilian', opt: { female: true, shirt: 0xe9a23b, pants: 0x39465a }, tr: { main: function (m, T, f) { go(m, T, f, K(11.95, -5.0)); m.xact = T > 12.8 && T < E ? 'raise' : T > E + 0.5 ? 'clap' : null; } } },
+        { id: 'tot', kind: 'tot', model: 'tot', tr: { main: function (m, T, f) { go(m, T, f, K(11.0, -4.95)); if (T < 5.2) m.h = turnH(T); m.xact = T > 12.6 && T < E ? 'hupL' : T > E + 0.3 ? 'clap' : null; } } },
+        { id: 'tea', name: '선생님', kind: 'civilian', v: 'mom', model: 'civilian', opt: { female: true, shirt: 0xe9a23b, pants: 0x39465a }, tr: { main: function (m, T, f) { var h = T < 5.2 ? turnH(T) : HP; go(m, T, f, K(11.0, -4.95)); if (T < 5.2) m.h = h; m.x += -Math.cos(h) * 0.5; m.z += Math.sin(h) * 0.5; m.xact = T > 12.8 && T < E ? 'raise' : T > E + 0.5 ? 'clap' : null; } } },
         { id: 'cop', kind: 'officer', model: 'officer', tr: { main: [[0, 6.5, 13.6, { h: -HP }], [E - 1, 6.5, 13.6, { h: -2.4 }], [E + 0.4, 6.5, 13.6, { h: 2.6, x: 'thumb' }], [60, 6.5, 13.6]] } }],
       cars: [{ id: 'van', type: 'van', col: 0xf2c230, path: van, ind: function (T) { return T > 3 ? 1 : 0; }, mv: { main: { sp: V(42.05, [[4.4, 0], [6.6, 4.4], [7.9, 4.4], [10.3, 0]]) } } }, { id: 'c2', type: 'hatch', col: 0xb8332c, path: sn, mv: { main: { sp: V(40, [[0, 8], [2.2, 8], [5.85, 0]]) } } }, { id: 'c1', type: 'sedan', col: 0xf1f2f3, path: ns, mv: { main: { sp: V(76, [[0, 7.5]]) } } }],
+      late: function (f, T) { if (T < E) f.link('tea', 'tot'); },   // 선생님 왼손과 아이 오른손이 실제로 맞닿는다
       setup: function (f) { f.prop('bear'); }, close: function (f) { f.unprop(); },
       each: function (f, T) { var b = f.prop('bear'), q = f.walkAt(BR, T), h = q.dir !== null ? q.dir : q.hh, ice = T > 5.0 && T < 8.4; b.pose(q.x0, f.stage.groundY(q.x0, q.z0), q.z0, h, q.v, ice ? 0 : T, T > E + 0.3 ? 2 : T < 3.6 && T > 1.4 ? 0 : T > 12.6 && T < E ? 1 : 0, T < 5 ? -0.5 * f.sm((T - 1) * 2) : T > 8.6 && T < 10.4 ? 0.9 : 0); },
       clips: {
@@ -279,14 +280,15 @@ TG.SafeStories = [];
           { a: 5.3, z: 7.6, s0: 'totIce', sub: { t: '얼음! 빨간불에는 딱 멈춰요.' }, cam: { p: [[-1.5, 1.0, 11.5], [-1.9, 0.97, 11.4]], l: [-5.0, 0.86, 11.05], f: 42 } },
           { a: 7.6, z: 10.5, ev: [[0.25, 'cuckoo']], sub: { t: '초록불! 그래도 먼저 차를 봐요.', who: '토수니', k: 'kid' }, cam: { p: [[-6.9, 1.25, 11.9], [-6.6, 1.2, 11.7]], l: [[-1.5, 1.2, 9.4], [-2.4, 0.9, 7.0]], f: 46 } },
           { a: 10.55, pick: { q: '노란 차가 멈췄나요?', o: [{ i: '👀', t: '네, 멈췄어요!', ok: 1, go: 's2' }] }, wait: 3.0, cam: { p: [[-6.4, 1.2, 11.9], [-6.2, 1.2, 11.8]], l: [-2.6, 0.85, 7.0], f: 46 } }],
-        s2: [{ a: 10.7, z: 12.2, s0: 'totDing', sub: { t: '참 잘 봤어요! 이제 손을 꼭 잡아요.', who: '토수니', k: 'kid' }, cam: { p: [[-1.6, 1.0, 11.9], [-1.9, 1.0, 11.7]], l: [-5.0, 0.84, 11.05], f: 42 } }, { a: 12.2, pick: { q: '손을 잡았어요. 그다음은?', o: [{ i: '🙋', t: '손 번쩍!', ok: 1, go: 's3' }] }, wait: 3.0, cam: { p: [[-1.6, 1.0, 11.4], [-1.7, 1.0, 11.4]], l: [-5.0, 0.84, 11.05], f: 42 } }],
+        s2: [{ a: 10.7, z: 12.2, s0: 'totDing', sub: { t: '참 잘 봤어요! 손을 더 꼭 잡아요.', who: '토수니', k: 'kid' }, cam: { p: [[-1.6, 1.0, 11.9], [-1.9, 1.0, 11.7]], l: [-5.0, 0.84, 11.05], f: 42 } }, { a: 12.2, pick: { q: '손을 꼭 잡았지요? 그다음은?', o: [{ i: '🙋', t: '손 번쩍!', ok: 1, go: 's3' }] }, wait: 3.0, cam: { p: [[-1.6, 1.0, 11.4], [-1.7, 1.0, 11.4]], l: [-5.0, 0.84, 11.05], f: 42 } }],
         s3: [
           { a: 12.6, z: 14.6, s0: 'totBoing', sub: { t: '손 번쩍! 차를 보면서 걸어요.' }, cam: { p: [[-2.4, 0.9, 11.6], [-1.4, 0.9, 11.8]], l: [[-5.0, 0.8, 11.1], [-4.0, 0.8, 11.1]], f: 44 } },
           { a: 14.6, z: 18.6, sub: { t: '뛰지 않아요. 하나, 둘, 하나, 둘.', who: '토수니', k: 'kid' }, cam: { p: [[2.0, 0.95, 10.4], [4.6, 0.95, 10.6]], l: [[-3.8, 0.8, 11.1], [0.0, 0.8, 11.2]], f: 42 } },
-          { a: 18.6, z: 21.4, step: '운전석에서 보면?', fx: 'pov', sub: { t: '손을 들고 천천히 걸으니 잘 보여요.' }, mark: { on: 'tot', t: '잘 보여요', y: 0.8, at: 0.1 }, cam: { pov: 'van', yaw: [0.10, 0.36], pit: -0.12, f: 56, ey: 1.5 } },
+          { a: 18.6, z: 21.4, step: '운전석에서 보면?', fx: 'pov', sub: { t: '손을 들고 천천히 걸으니 잘 보여요.' }, mark: { on: 'tot', t: '잘 보여요', y: 0.8, at: 0.1 }, cam: { pov: 'van', seek: 'tot', yaw: [0.10, 0.36], pit: -0.12, f: 56, ey: 1.5 } },
           { a: 21.4, z: 25.4, sub: { t: '끝까지 손을 꼭 잡아요.' }, cam: { p: [[9.0, 1.3, 9.6], [8.8, 1.2, 10.0]], l: [[2.6, 0.75, 11.4], [5.6, 0.75, 11.4]], f: 42 } },
           { a: 25.7, z: 29.4, s0: 'totFanfare', ev: [[0.2, 'totClap']], sub: { t: '참 잘했어요! 다 같이 박수!', who: '토수니', k: 'kid' }, cam: { p: [[8.6, 1.05, 8.3], [8.3, 1.0, 8.6]], l: [6.1, 0.75, 11.5], f: 44 } }]
       } };
+    function turnH(T) { var u = Math.max(0, Math.min(1, (T - 3.1) / 1.0)); u = u * u * (3 - 2 * u); return Math.PI + (HP - Math.PI) * u; }
     function go(m, T, f, K) { var q = f.walkAt(K, T); m.x = q.x0; m.z = q.z0; m.v = q.v; m.h = q.dir !== null ? q.dir : q.hh; m.set('idle'); m.look = T > 8.6 && T < 10.4 ? 0.8 : 0; m.crouch = 0; m.hidd = false; }
   });
 })();

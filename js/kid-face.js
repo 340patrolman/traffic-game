@@ -82,7 +82,7 @@ TG.KidFace = (function () {
     else { var sw = style === 2 ? 0.0165 : 0.0185, sd = style === 3 ? 0.0090 : 0.0115; cur([-sw, my + 0.003, 0, my - sd, sw, my + 0.003], 0.0044, '#b0504a'); if (style !== 2) { rad(-sw - 0.002, my + 0.003, 0.006, '225,120,100', 0.35); rad(sw + 0.002, my + 0.003, 0.006, '225,120,100', 0.35); } rad(0, my - 0.0165, 0.012, '235,130,110', 0.22, 0.5); }
     return c;
   }
-  function tex(L, style, girl, tot, ex, lid) { var k = [style, girl ? 1 : 0, +tot || 0, ex, lid ? 1 : 0].join(); if (TEX[k]) return TEX[k]; var t = L && L.tex ? L.tex(draw(style, girl, tot, ex, lid)) : new T3.CanvasTexture(draw(style, girl, tot, ex, lid)); t.anisotropy = 4; return (TEX[k] = t); }
+  function tex(L, style, girl, tot, ex, lid) { var k = [style, girl ? 1 : 0, +tot || 0, ex, lid ? 1 : 0].join(); if (TEX[k]) return TEX[k]; var t = L && L.tex ? L.tex(draw(style, girl, tot, ex, lid)) : new T3.CanvasTexture(draw(style, girl, tot, ex, lid)); if (!L) t.encoding = T3.sRGBEncoding; t.anisotropy = 4; return (TEX[k] = t); }
 
   // ───────── 사람에게 입히기 ─────────
   var IDX = {};
@@ -90,14 +90,22 @@ TG.KidFace = (function () {
     var g = o.geometry, k = g.uuid, r = IDX[k]; if (!r) { var hide = [], sk = [], j, last = 0; parts.forEach(function (p) { last = Math.max(last, p[1] + p[2]); }); hide.push([last, 1e9]); parts.forEach(function (p) { if (p[0] === 'head' || p[0] === 'hair' || p[0] === 'tie') hide.push([p[1], p[1] + p[2]]); if (p[0] === 'neck' || p[0] === 'arms' || p[0] === 'legs' || p[0] === 'hands') sk.push(p); }); var A = g.index.array, I = [], In = function (v) { for (j = 0; j < hide.length; j++) if (v >= hide[j][0] && v < hide[j][1]) return true; return false; }; for (var i = 0; i < A.length; i += 3) if (!In(A[i])) I.push(A[i], A[i + 1], A[i + 2]); r = new T3.BufferGeometry(); for (var n in g.attributes) r.setAttribute(n, n === 'color' ? g.attributes[n].clone() : g.attributes[n]); r.setIndex(I); var C = r.attributes.color, c = new T3.Color(SKIN).convertSRGBToLinear(); sk.forEach(function (p) { for (var v = p[1]; v < p[1] + p[2]; v++) C.setXYZ(v, c.r, c.g, c.b); }); IDX[k] = r; } o.geometry = r;
   }
   K.dress = function (m, o) {
-    o = o || {}; var L = o.L, D = o.data, st = o.style || K.style, girl = !!o.girl, tot = o.grown ? 2 : o.tot ? 1 : 0, c = (D.headBox[1][1] - D.headBox[0][1]) / 0.395, B = m.B.Head, G = new T3.Group(), bone = D.bones.filter(function (b) { return b[0] === 'Head'; })[0][2], mat = function (p) { return L ? L.mat(p, NF) : new T3.MeshLambertMaterial({ color: p.color, map: p.map || null, vertexColors: !!p.vertexColors }); };
+    o = o || {}; var L = o.L, D = o.data, st = o.style || K.style, girl = !!o.girl, tot = o.grown ? 2 : o.tot ? 1 : 0, c = (D.headBox[1][1] - D.headBox[0][1]) / 0.395, B = m.B.Head, G = new T3.Group(), bone = D.bones.filter(function (b) { return b[0] === 'Head'; })[0][2], mat = function (p) { return L ? L.mat(p, NF) : new T3.MeshLambertMaterial({ color: p.vertexColors ? new T3.Color(1.9, 1.9, 1.9) : p.color, map: p.map || null, vertexColors: !!p.vertexColors, emissive: p.vertexColors ? 0x000000 : 0x1c120d }); };
     m.g.traverse(function (q) { if (q.isSkinnedMesh) strip(q, D.parts); }); (m.face || []).forEach(function (f) { if (f.parent) f.parent.remove(f); }); m.face = []; B.scale.set(1, 1, 1);
     var fm = mat({ color: 0xffffff, map: tex(L, st, girl, tot, 'smile', 0), roughness: 0.62 }), hm = mat({ color: 0xffffff, vertexColors: true, roughness: 0.58, envMapIntensity: 0.7 }), sk = mat({ color: new T3.Color(SKIN).convertSRGBToLinear(), roughness: 0.62 }), hd = new T3.Mesh(headGeo(), fm), hr = new T3.Mesh(hairGeo(o.hair || (tot === 1 ? 't' : '') + (girl ? 'g' : 'b')), hm);
     G.add(hd, hr); [-1, 1].forEach(function (s) { var e = new T3.Mesh(GEO.ear || (GEO.ear = new T3.SphereGeometry(1, 18, 14)), sk); e.scale.set(0.014, 0.032, 0.024); e.position.set(s * 0.160, -0.030, -0.006); e.rotation.set(0, s * 0.35, s * -0.12); G.add(e); var ei = new T3.Mesh(GEO.ear, K._in || (K._in = mat({ color: new T3.Color(0xf4b49a).convertSRGBToLinear(), roughness: 0.7 }))); ei.scale.set(0.0068, 0.019, 0.013); ei.position.set(s * 0.1695, -0.030, 0.001); ei.rotation.copy(e.rotation); G.add(ei);
       if (girl && !tot && !o.hair) { var t = new T3.Mesh(tailGeo(), hm); t.position.set(s * 0.170, 0.040, -0.052); t.scale.set(s, 1, 1); G.add(t); var b = new T3.Mesh(GEO.ear, K._tie || (K._tie = mat({ color: new T3.Color(0xff6f8d).convertSRGBToLinear(), roughness: 0.5 }))); b.scale.set(0.016, 0.021, 0.021); b.position.set(s * 0.176, 0.052, -0.052); G.add(b); } });
     G.traverse(function (q) { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.frustumCulled = false; } }); G.scale.setScalar(c * (o.size || 1)); if (o.grown) { G.scale.x *= 0.92; G.scale.y *= 1.05; } G.position.set(0, D.headBox[0][1] - bone[1] + 0.160 * c * (o.size || 1) + 0.004, 0.012 * c); B.add(G);
-    var cur = 'smile', shut = 0, nb = 1.5 + Math.random() * 3, me = { group: G, style: st, girl: girl, tot: tot };
+    var cur = 'smile', shut = 0, nb = 1.5 + Math.random() * 3, me = { group: G, head: hd, style: st, girl: girl, tot: tot };
     me.set = function (e) { cur = e || 'smile'; }; me.tick = function (t) { if (t > nb) { shut = t + 0.13; nb = t + 2.2 + Math.random() * 3.4; } if (nb - t > 8) nb = t + 2; var l = t < shut && cur !== 'big' && cur !== 'oh' ? 1 : 0, e = cur === 'talk' && Math.sin(t * 13) < -0.1 ? 'smile' : cur, x = tex(L, st, girl, tot, e, l); if (fm.map !== x) { fm.map = x; if (fm.uniforms) fm.needsUpdate = true; } }; m.kf = me; return me;
+  };
+  // 게임 속 교통안전 교실 아이(js/humans.js attach 가 부른다): 눈 깜빡임·말하기·웃음은 원래 몸짓 코드가 주는 값을 그대로 읽는다
+  K.auto = true;
+  K.rig = function (R, D, name, face) {
+    var m = { g: R.group, B: R.glb.bones, face: [face.eyeL, face.eyeR, face.mouth].filter(Boolean) }, me = K.dress(m, { data: D, girl: /f$/.test(name), tot: /^tot/.test(name) }), e1 = { scale: { y: 1 } }, e2 = { scale: { y: 1 } }, mo = { scale: new T3.Vector3(1, 1, 1), position: new T3.Vector3() };
+    R.parts.eyes = [e1, e2]; R.parts.mouth = mo; if (R.parts.head) R.parts.head.userData.my = 0.0001; var fm = me.head.material, girl = me.girl, tot = me.tot; R.kidFace = me;
+    me.head.onBeforeRender = function () { var ex = R.kidOh ? 'oh' : R.smile > 0.5 ? 'big' : mo.scale.y > 1.8 ? 'talk' : 'smile', x = tex(null, K.style, girl, tot, ex, e1.scale.y < 0.5 && ex !== 'big' ? 1 : 0); if (fm.map !== x) fm.map = x; };
+    return me;
   };
   K.draw = draw; return K;
 })();
