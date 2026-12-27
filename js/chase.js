@@ -2,10 +2,11 @@
 //
 // 이 모드는 빨리 달리는 재미를 주지만, 이기는 방법은 난폭 운전이 아니다.
 //  ① 📡 무전 전파가 먼저다. 무전 없이 쫓으면 추격이 정당화되지 않는다(감점).
-//  ② 안전 거리 10~40m 를 지키며 따라간다. 8m 안으로 붙으면 추돌·회피 사고를 만든다(감점).
+//  ② 안전 거리 50~70m 를 지키며 따라간다(v0.10.205 — 순찰차 운전 자료. 전에는 10~40m). 8m 안으로 붙으면 추돌·회피 사고를 만든다(감점).
 //  ③ 부수적 피해가 생기면(차량 접촉·보행자 근접) 상황실이 추격 중단을 지시한다.
 //  ④ 어린이보호구역·보행자가 많은 곳으로 도주하면 **추격을 끊는 것이 정답**이다(중단 = 큰 가점).
 //     번호판은 이미 무전으로 전파됐고, 블랙박스 영상이 남아 있다 — 사람이 다치는 것보다 낫다.
+//     v0.10.205: 앞에 보행자가 많거나, 빨간불 교차로에 차가 오가거나, 대상이 반대 차로로 가면 묻는다 — 경광등을 끄고 늦추면 중단(가점), 그대로 붙으면 감점.
 //  ⑤ 원칙대로 20초를 따라가면 대상이 포기하고 우측에 정차한다(검거).
 // 대상은 등급 A(수배차량)뿐이다. 이륜차·자전거·PM 의 단순 위반은 이 모드에 나오지 않는다(js/response.js 등급 C).
 TG.Chase = function (game) {
@@ -22,6 +23,7 @@ TG.Chase = function (game) {
   // 🔥 비스트 모드(v0.9.88) — 소유자 「추격전의 비스트 모드를 해서 니드포스피드 같은 상황으로」.
   // 다만 이 게임의 원칙은 그대로다: **원칙대로 따라갈 때만 충전되고, 붙거나 들이받거나 경광등을 끄면 비워진다.**
   // 난폭 운전에 상을 주지 않는다 — 규칙을 지킨 사람에게 「한 번 더 밀어붙일 힘」을 준다.
+  var OK0 = 45, OK1 = 78, NEAR = 25;   // 적정 간격(50~70m 에 여유 조금) · 이보다 가까우면 「너무 가깝다」
   var B = cfg.BEAST || { gain: 9, decay: 7, need: 100, sec: 8, torque: 1.55, top: 1.22, cool: 6 };
   this.beast = { g: 0, t: 0, cool: 0, uses: 0, on: false };
 
@@ -42,10 +44,10 @@ TG.Chase = function (game) {
       self.car = car; self.kind = KIND[Math.floor(Math.random() * KIND.length)];
       self.state = 'follow'; self.t = { safe: 0, close: 0, follow: 0, lost: 0, warn: 0, tick: 0 };
       self.log = { collateral: 0, closeCalls: 0, safeAwards: 0, radioed: false, result: '', topKmh: 0 };
-      self.said = {};
+      self.said = {}; self.risk = null; self.riskCd = 0;
       endBeast(true); self.beast = { g: 0, t: 0, cool: 0, uses: 0, on: false };
       game.hud.notice('📡 상황실 — ' + self.kind.name + ' 발견. 경광등 켜고 뒤에 붙되 안전거리를 지키세요', 'alert', 5200);
-      game.hud.hint('경광등을 켜고 안전거리 10~40m 로 따라간다. 📡 무전을 하면 공조로 앞을 막아 준다(모든 것을 무전보고하지는 않는다)');
+      game.hud.hint('경광등을 켜고 안전거리 50~70m 로 따라간다. 📡 무전을 하면 공조로 앞을 막아 준다(모든 것을 무전보고하지는 않는다)');
       if (TG.audio.squelch) TG.audio.squelch(); TG.audio.pa(self.kind.radio);   // 상황실 무전(📡)
       game.slowmo = 0.85; game.punch = 1.0; if (game.hud.vignette) game.hud.vignette(0.3);   // 대상 발견 순간 연출(짧게)
       if (TG.audio.chaseTheme) TG.audio.chaseTheme();   // 추격 음악 시작 — 대상과 가까울수록 밝고 크게(chaseTension)
@@ -67,14 +69,14 @@ TG.Chase = function (game) {
     var d = dist(), radioed = !!(self.car.radioed || self.car.pursuitOk), need = radioed ? 12 : 20, siren = game.player.siren;
     var nm = q('.ch-name'); if (nm) nm.textContent = '🚨 ' + self.kind.name;
     var wy = q('.ch-why'); if (wy) wy.textContent = self.kind.why || '';
-    var pct = TG.clamp(d / 60, 0, 1) * 100, mk = q('.ch-mark');
-    if (mk) { mk.style.left = pct.toFixed(1) + '%'; mk.className = 'ch-mark ' + (d < 9 ? 'near' : d > 42 ? 'far' : 'ok'); }
+    var pct = TG.clamp(d / 120, 0, 1) * 100, mk = q('.ch-mark');
+    if (mk) { mk.style.left = pct.toFixed(1) + '%'; mk.className = 'ch-mark ' + (d < NEAR ? 'near' : d < OK0 || d > OK1 ? 'far' : 'ok'); }
     var nu = q('.ch-num'); if (nu) nu.textContent = Math.round(d) + 'm';
     var fl = q('.ch-fill'); if (fl) fl.style.width = (Math.min(1, self.t.safe / need) * 100).toFixed(0) + '%';
     var pt = q('.ch-ptxt'); if (pt) pt.textContent = '검거까지 ' + Math.max(0, Math.ceil(need - self.t.safe)) + '초';
     var cs = q('.ch-siren'); if (cs) { cs.textContent = siren ? '경광등 ON' : '경광등 OFF'; cs.className = 'ch-siren ' + (siren ? 'on' : 'warn'); }
     var cc = q('.ch-coop'); if (cc) { cc.textContent = radioed ? '📡 공조' : '단독'; cc.className = 'ch-coop ' + (radioed ? 'on' : ''); }
-    var cd = q('.ch-dist'); if (cd) { cd.textContent = d < 9 ? '너무 가깝다' : d > 42 ? '멀다' : '적정 거리'; cd.className = 'ch-dist ' + (d < 9 ? 'warn' : d > 42 ? '' : 'on'); }
+    var cd = q('.ch-dist'); if (cd) { cd.textContent = d < NEAR ? '너무 가깝다' : d < OK0 ? '조금 가깝다' : d > OK1 ? '멀다' : '적정 거리'; cd.className = 'ch-dist ' + (d < NEAR ? 'warn' : d < OK0 || d > OK1 ? '' : 'on'); }
     // 🔥 비스트 게이지 · 버튼
     var bs = self.beast, bb = q('.ch-beast'), bf = q('.ch-bfill'), bx = q('.ch-btxt');
     if (bb) bb.className = 'ch-beast' + (bs.on ? ' full' : bs.g >= B.need ? ' full' : '');
@@ -146,6 +148,7 @@ TG.Chase = function (game) {
     game.hud.notice('✅ 대상 정차 — ' + (coop ? '📡 공조 검거' : '단독 검거') + ' (+' + bonus + ')', 'good', 3200);
     game.hud.pop('✅ +' + bonus, 'good'); TG.audio.jingle(4);
     game.hud.hint(coop ? '📡 공조로 검거했다 — 앞을 막으면 무리한 추격이 필요 없다' : '안전거리를 지켜 스스로 세웠다. 무전으로 공조하면 더 빨리 끝난다');
+    if (!self.inPatrol) game.hud.hint('세운 다음은 앞·옆·뒤로 둘러싸고 지원과 함께 한 명씩 — 근무 고르기의 「추격과 검거」에서 해 본다');
     if (coop && TG.audio.squelch) TG.audio.squelch();
   }
   // 🔥 비스트 — 켜기 / 끄기 / 충전
@@ -166,7 +169,7 @@ TG.Chase = function (game) {
     if (self.state !== 'follow' || !self.car) return false;
     if (bs.on) return false;
     if (bs.cool > 0) { game.hud.hintNow('🔥 비스트 재충전 중 — ' + Math.ceil(bs.cool) + '초'); return false; }
-    if (bs.g < B.need) { game.hud.hintNow('🔥 비스트는 원칙대로 따라간 만큼 찬다 — 경광등 ON · 대상이 앞 · 9~42m (' + Math.round(bs.g / B.need * 100) + '%)'); return false; }
+    if (bs.g < B.need) { game.hud.hintNow('🔥 비스트는 원칙대로 따라간 만큼 찬다 — 경광등 ON · 대상이 앞 · 50~70m (' + Math.round(bs.g / B.need * 100) + '%)'); return false; }
     if (!game.player.siren) { game.hud.hintNow('경광등을 켠다 — 알리지 않고 밀어붙이지 않는다'); return false; }
     bs.on = true; bs.t = B.sec; bs.g = 0; bs.uses++;
     setBoost(B.torque, B.top);
@@ -198,6 +201,25 @@ TG.Chase = function (game) {
       if (was < B.need && bs.g >= B.need) { game.hud.notice('🔥 비스트 충전 완료 — 🔥 버튼(H)', 'good', 2400); if (TG.audio.jingle) TG.audio.jingle(2); }
     } else bs.g = Math.max(0, bs.g - B.decay * dt);
   }
+  // 앞이 위험한가: 대상이 갈 40m 안의 보행자 셋 이상 · 차가 오가는 빨간불 교차로 · 반대 차로
+  function dangerAhead(c) {
+    var f = [Math.sin(c.heading), Math.cos(c.heading)], n = 0, L = game.peds && game.peds.peds || [], i;
+    for (i = 0; i < L.length; i++) { var p = L[i].pos || L[i]; if (!p || p.x === undefined || L[i] === game.walker) continue; var dx = p.x - c.pos.x, dz = p.z - c.pos.z, a = dx * f[0] + dz * f[1]; if (a > 0 && a < 40 && Math.abs(-dx * f[1] + dz * f[0]) < 13) n++; }
+    if (n >= 3) return 'people';
+    var fr = city.frameAt(c.pos.x, c.pos.z, c.heading); if (fr.kind !== 'grid') return '';
+    if (fr.onRoad && fr.lateral < -1.0 && !(city.nearIntersectionZone && city.nearIntersectionZone(c.pos.x, c.pos.z))) { c._opp = (c._opp || 0) + 1; if (c._opp >= 4) return 'opposite'; } else c._opp = 0;   // 1.5초 넘게 반대쪽에 있을 때만
+    var dir = TG.headingToDir(c.heading), v = TG.DIR_VEC[dir], node = city.nodeAhead(c.pos.x, c.pos.z, dir, 0); if (!node) return '';
+    var da = (node.x - c.pos.x) * v[0] + (node.z - c.pos.z) * v[1]; if (da > 6 && da < 45 && game.signals && game.signals.moveState(node, dir, 'S').s === 'red' && game.dispatch && game.dispatch.crossConflict(node, dir)) return 'junction';
+    return '';
+  }
+  var DWHY = { people: '사람이 많은 곳으로 달아납니다', junction: '차가 오가는 빨간불 교차로로 달아납니다', opposite: '반대 차로로 달아납니다' };
+  function dangerTick(dt, c, d, siren) {
+    var q = self.risk; self.riskCd = Math.max(0, (self.riskCd || 0) - dt); self.riskT = (self.riskT || 0) - dt;
+    if (!q) { if (self.t.follow < 6 || self.riskCd > 0 || self.riskT > 0 || d > 110) return; self.riskT = 0.4; var w = dangerAhead(c); if (!w) return; q = self.risk = { w: w, t: 0 };
+      game.hud.notice('⚠ ' + DWHY[w] + ' — 멈출까요? 경광등을 끄고 늦추면 추격 중단', 'alert', 5200); game.hud.hint('사람이 다칠 것 같으면 추격을 멈추는 것이 정답이다 — 경광등 OFF · 감속'); if (TG.audio.squelch) TG.audio.squelch(); return; }
+    q.t += dt; if (!siren && game.player.speedKmh() < 45) { self.risk = null; breakOff(DWHY[q.w] + ' — 추격을 끊고 위치를 알렸다', S.chaseBreak); return; }
+    if (q.t > 6) { var still = dangerAhead(c); self.risk = null; self.riskCd = 14; if (still && d < 60 && siren) { self.log.riskOn = (self.log.riskOn || 0) + 1; game.penalize('chaseReckless', '위험한 곳으로 계속 추격', '사람이 다칠 뻔했다 — 멈추고 위치와 방향을 알린다'); } }
+  }
   this.update = function (dt) {
     var pl = game.player, c = self.car;
     if (self.state !== 'follow' || !c) return;
@@ -219,9 +241,9 @@ TG.Chase = function (game) {
       self.said.solo = true;
       game.hud.hint('💭 혼자 쫓기 어려우면 📡 무전으로 공조를 부른다 — 앞을 막아 주면 12초에 끝난다');
     }
-    if (!self.said.near && d < 12 && behind()) {
+    if (!self.said.near && d < NEAR && behind()) {
       self.said.near = true;
-      game.hud.hint('💭 너무 붙었다 — 대상이 급제동하면 그대로 추돌이다. 10m 이상 벌린다');
+      game.hud.hint('💭 너무 붙었다 — 대상이 급제동하면 그대로 추돌이다. 50m 이상 벌린다');
     }
     // 아슬아슬: 다른 차를 2m 안으로 스치며 지나갈 때. 점수는 없다 — 부수적 피해 직전이라는 긴장 신호다.
     self.t.miss = (self.t.miss || 0) - dt;
@@ -239,6 +261,9 @@ TG.Chase = function (game) {
     }
     // 어린이보호구역으로 도주 → 추격을 끊는 것이 정답
     if (self.t.follow > 5 && city.inSchoolZone(c.pos.x, c.pos.z) && d < 90) { breakOff('어린이보호구역으로 도주 — 추격을 끊고 무전·영상으로', S.chaseBreak); return; }
+    // 보행자 밀집 · 빨간불 교차로 · 반대 차로 → 멈출지 스스로 정한다(v0.10.205)
+    dangerTick(dt, c, d, siren);
+    if (self.state !== 'follow') return;
     // 상황실 중단 지시를 따랐는가(경광등 끄고 감속)
     if (self.order && !siren && pl.speedKmh() < 45) { breakOff('상황실 지시에 따라 중단', S.chaseBreak); return; }
     // 안전 거리
@@ -246,10 +271,10 @@ TG.Chase = function (game) {
       self.t.close += dt;
       if (self.t.close > 1.2) { self.t.close = 0; self.log.closeCalls++; game.penalize('chaseClose', '추격 중 안전거리 미확보(8m 안)', '뒤에 붙어 밀어내지 않는다 — 대상이 급제동하면 추돌이다'); }
     } else self.t.close = Math.max(0, self.t.close - dt * 0.5);
-    // 원칙대로 따라가는 시간: 경광등 ON · 무전 전파 · 10~40m · 대상이 앞에
-    // 원칙대로 따라가는 시간: 경광등 ON · 대상이 앞에 · 10~42m. **무전은 필수가 아니다** —
+    // 원칙대로 따라가는 시간: 경광등 ON · 무전 전파 · 50~70m · 대상이 앞에
+    // 원칙대로 따라가는 시간: 경광등 ON · 대상이 앞에 · 45~78m. **무전은 필수가 아니다** —
     // 무전을 하면 공조(인접 순찰차가 앞을 막는다)로 12초에 끝나고, 안 하면 단독으로 20초를 따라간다.
-    var ok = siren && bh && d >= 9 && d <= 42;
+    var ok = siren && bh && d >= OK0 && d <= OK1;
     beastTick(dt, ok, d < 8 && bh, siren);
     var need = radioed ? 12 : 20;
     if (ok) {
@@ -262,7 +287,7 @@ TG.Chase = function (game) {
       if (self.t.lost > 4 && self.t.warn <= 0) {
         self.t.warn = 8;
         game.hud.hint(!siren ? '경광등을 켠다 — 다른 차와 보행자에게 알리는 것이 먼저다'
-          : d > 42 ? '너무 멀어졌다 — 먼지와 제동등을 보고 따라간다' : '너무 가깝다 — 10m 이상 벌린다');
+          : d > OK1 ? '너무 멀어졌다 — 제동등을 보고 따라간다' : '가깝다 — 50~70m 로 벌린다');
       }
       self.t.warn -= dt;
     }
@@ -272,7 +297,7 @@ TG.Chase = function (game) {
   this.line = function () {
     if (self.state !== 'follow' || !self.car) return self.state === 'break' ? '🛑 추격 중단 — 무전·영상 처리' : self.state === 'stopped' ? '✅ 대상 정차' : '';
     var d = Math.round(dist()), radioed = !!(self.car.radioed || self.car.pursuitOk);
-    return '🚨 ' + self.kind.name + ' · ' + d + 'm ' + (d < 9 ? '⚠ 너무 가깝다' : d > 42 ? '멀다' : '적정') +
+    return '🚨 ' + self.kind.name + ' · ' + d + 'm ' + (d < NEAR ? '⚠ 너무 가깝다' : d < OK0 ? '조금 가깝다' : d > OK1 ? '멀다' : '적정') +
            ' · ' + (game.player.siren ? '경광등 ON' : '⚠ 경광등 OFF') + ' · ' + (radioed ? '📡 공조' : '단독') +
            ' · ' + self.t.safe.toFixed(0) + '/' + (radioed ? 12 : 20) + '초';
   };

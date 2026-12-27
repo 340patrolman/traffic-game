@@ -19,7 +19,7 @@
     self.t = 0; self.theme = false; self.live = false; self.video = null;
     function $(id) { return document.getElementById(id); }
     self.start = function () {
-      var por = window.innerHeight > window.innerWidth, box = $('intro'), V = TG.CONFIG && TG.CONFIG.VERSION || '';
+      var por = window.innerHeight > window.innerWidth, box = $('intro'), V = TG.VERSION || '';
       self.t = 0; cue = -1; bad = false; wait = 0; self.theme = false;
       if (game.hud.introLines) game.hud.introLines([], -1);
       game.hud.showIntro(true); document.body.classList.remove('cine-out'); document.body.classList.add('trailer');
