@@ -49,7 +49,7 @@
       for (i = 0; i < (F.mer || []).length; i++) { m = F.mer[i]; if (m.want !== c.k) continue; g = m.x - c.x - (m.len + c.len) / 2; if (g < -2 || g > 12 + c.v * 1.5 || H.dist(F, +m.k[1], m.x) > 130) continue; if (c.gv !== undefined && c.gv !== m.id) continue; if (m.gy !== undefined && m.gy !== c.id && F.cars.some(function (q) { return q.id === m.gy && q.x < m.x; })) continue; c.gv = m.id; m.gy = c.id; v = Math.min(v, Math.max(2.2, m.v + (g < 4 ? -1.5 : 0.8))); break; }
       return v;
     },
-    // 라바콘 개수 = 순찰차 3대의 보유량 × 차 속도(js/cone-rule.js · 소유자 2026-12-26). 낮 36개: 첫 사선 16(4차로) · 둘째 사선 15(3차로) · 옆줄 5. 밤에는 차가 더 빨라 39개
+    // 라바콘 개수 = 순찰차 3대의 보유량 × 차 속도(js/cone-rule.js · 소유자 2026-12-26). 시속 80km 부터 가진 것을 다 놓으므로 낮과 밤 모두 45개: 첫 사선 16(4차로) · 둘째 사선 16(3차로) · 옆줄 13, 간격은 모두 10~12m
     CARS: 3, kmh: function () { return Math.round(this.KMH * (this.night === true ? 1.07 : 1)); },
     coneN: function () { return TG.ConeRule.count(this.CARS, this.kmh(), 2); },
     cones: function () {

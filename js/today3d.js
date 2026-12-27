@@ -43,7 +43,7 @@ TG.Today3D = function (cv, sc, q, W, H) {
     band.visible = !!S.flareMode; band.position.set(X(135 * -K + REAR) - 35 , 0.025, Z0 + sc.N * LW / 2); band.material.opacity = 0.26 + 0.10 * Math.sin(t * 6);
     // 라바콘
     S.closed.forEach(function (j) { [-0.9, 0.9].forEach(function (d, n) { C.push({ x: X(340 + n * 6), y: 0, z: Z0 + (j + 0.5) * LW + d, h: d }); }); });
-    // 한 번 누르면 한 묶음이 놓인다: 모두 합쳐 순찰차 2대의 보유량 × 시속 50km = 15개(js/cone-rule.js) — 현장 앞 것을 뺀 나머지를 셋으로 나눠 막은 차로를 비스듬히
+    // 한 번 누르면 한 묶음이 놓인다: 모두 합쳐 순찰차 2대의 보유량 × 시속 50km = 19개(js/cone-rule.js) — 현장 앞 것을 뺀 나머지를 셋으로 나눠 막은 차로를 비스듬히
     var CT = TG.ConeRule.count(2, 50, S.closed.length || 1) - S.closed.length * 2, cA = Math.min.apply(null, S.closed), cB = Math.max.apply(null, S.closed) + 1;
     S.cones.forEach(function (o, n) { var m = S.closed.length ? Math.floor(CT / 3) + (n < CT % 3 ? 1 : 0) : 1, z0 = Z0 + cB * LW - 0.55, z1 = Z0 + cA * LW + 0.75, i; for (i = 0; i < m; i++) { var u = m > 1 ? i / (m - 1) : 0.5; C.push(m > 1 ? { x: X(o.y) - 3.2 + 6.4 * u + (i % 2 ? 0.5 : -0.4), y: 0, z: z0 + (z1 - z0) * u + (i % 2 ? 0.16 : -0.12), h: n + i } : { x: X(o.y), y: 0, z: Z(o.x), h: n }); } }); if (S.rings && S.r === 2 && S.phase === 'play') S.rings.forEach(function (r) { if (!r.on) G.push({ x: X(r.y), z: Z(r.x), hot: true }); });
     // 사람: 나는 가드레일 밖이 기본, 고른 자리가 있으면 거기. 운전자는 처음부터 가드레일 밖
