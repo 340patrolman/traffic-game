@@ -50,9 +50,20 @@ TG.SafeFilm = function (cv, UI, o) {
   };
   // 자전거 타기: 안장에 앉아 발판을 따라 다리를 굽힌다. m.cyc = 발판 각도(없으면 걷는다). 자전거 가운데는 몸보다 0.17m 앞
   function limb(m, J, d, fz, fy, pitch) { var a = m.a, b = m.b, q = cl(Math.hypot(fz, fy), 0.2, (a + b) * 0.9995), bend = Math.PI - Math.acos(cl((a * a + b * b - q * q) / (2 * a * b), -1, 1)), al = Math.acos(cl((a * a + q * q - b * b) / (2 * a * q), -1, 1)), hp = Math.atan2(fz, -fy) + al; J['hp' + d].rotation.set(-hp, 0, d === 'L' ? 0.03 : -0.03); J['kn' + d].rotation.set(bend, 0, 0); m['ft' + d] = hp - bend + pitch; }
-  function cyclist(m) { var J = m.R.joints, H = 0.86, p = m.cyc, r = 0.15, bz = 0.17, by = 0.27 + m.ank; limb(m, J, 'L', bz + r * Math.sin(p), by + r * Math.cos(p) - H, 0.1); limb(m, J, 'R', bz - r * Math.sin(p), by - r * Math.cos(p) - H, 0.1); m.R.parts.torso.rotation.x = 0.20; TG.Humans.sync(m.R); m.B.LeftFoot.quaternion.setFromAxisAngle(XA, m.ftL); m.B.RightFoot.quaternion.setFromAxisAngle(XA, m.ftR); m.g.position.y = m.y + H - m.hip - (m.hid ? 60 : 0); }
-  // 걸음 표: [[T, x, z, {act, x, look, h}] …]. 두 줄 사이는 고른 빠르기로 걷는다
-  function walkAt(K, T) { var n = K.length, i = 0, q = {}, j; while (i < n - 1 && K[i + 1][0] <= T) i++; for (j = 0; j <= i; j++) if (K[j][3]) for (var k in K[j][3]) q[k] = K[j][3][k]; var a = K[i], b = K[Math.min(n - 1, i + 1)], d = b[0] - a[0], u = d > 0 ? cl((T - a[0]) / d, 0, 1) : 0, dx = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dz); q.x0 = mix(a[1], b[1], u); q.z0 = mix(a[2], b[2], u); q.v = d > 0 && l > 0.02 && T >= a[0] && T < b[0] ? l / d : 0; q.dir = q.v > 0 ? Math.atan2(dx, dz) : null; if (q.dir === null) { for (j = i; j > 0; j--) { var e = Math.hypot(K[j][1] - K[j - 1][1], K[j][2] - K[j - 1][2]); if (e > 0.02) { q.last = Math.atan2(K[j][1] - K[j - 1][1], K[j][2] - K[j - 1][2]); break; } } if (q.last === undefined) q.last = 0; if (K[i][3] && K[i][3].h !== undefined) q.hh = K[i][3].h; else { var hk = null; for (j = i; j >= 0; j--) { if (K[j][3] && K[j][3].h !== undefined) { hk = K[j][3].h; break; } if (j > 0 && Math.hypot(K[j][1] - K[j - 1][1], K[j][2] - K[j - 1][2]) > 0.02) break; } q.hh = hk !== null ? hk : q.last; } } return q; }
+  function cyclist(m) { var J = m.R.joints, H = 0.86, p = m.cyc, r = 0.15, bz = 0.17, by = 0.27 + m.ank; limb(m, J, 'L', bz + r * Math.sin(p), by + r * Math.cos(p) - H, 0.1); limb(m, J, 'R', bz - r * Math.sin(p), by - r * Math.cos(p) - H, 0.1); m.R.parts.torso.rotation.x = 0.20; TG.Humans.sync(m.R); m.B.LeftFoot.quaternion.setFromAxisAngle(XA, m.ftL); m.B.RightFoot.quaternion.setFromAxisAngle(XA, m.ftR); m.g.position.y = m.y + H - m.hip - (m.hid ? 60 : 0); m.gait.reset(); }
+  // 걸음 표: [[T, x, z, {act, x, look, h}] …]. 두 줄 사이는 고른 빠르기로 걷되, 출발·멈춤·꺾임은 앞뒤 0.22초를 고르게 섞어 부드럽게 잇는다(2026-12-26 「걸음걸이 동작이 뚝뚝 끊어져」)
+  var WT = 0.22;
+  function rawAt(K, T, o) { var n = K.length, i = 0; while (i < n - 1 && K[i + 1][0] <= T) i++; var a = K[i], b = K[Math.min(n - 1, i + 1)], d = b[0] - a[0], u = d > 0 ? cl((T - a[0]) / d, 0, 1) : 0; o[0] = mix(a[1], b[1], u); o[1] = mix(a[2], b[2], u); return i; }
+  var r0 = [0, 0], r1 = [0, 0], r2 = [0, 0];
+  function walkAt(K, T) {
+    var n = K.length, q = {}, j, k, i = rawAt(K, T, r2); for (j = 0; j <= i; j++) if (K[j][3]) for (k in K[j][3]) q[k] = K[j][3][k];
+    var t0 = T - WT, t1 = T + WT, x = 0, z = 0, t = t0, far = false, e; rawAt(K, t0, r0); var xa = r0[0], za = r0[1];
+    for (j = 0; j <= n && t < t1; j++) { e = j < n ? Math.min(t1, K[j][0]) : t1; if (e <= t) continue; if (j < n) { rawAt(K, e, r1); } else rawAt(K, t1, r1); if (Math.hypot(r1[0] - r0[0], r1[1] - r0[1]) > 7 * (e - t) + 0.02) far = true; x += (r0[0] + r1[0]) / 2 * (e - t); z += (r0[1] + r1[1]) / 2 * (e - t); r0[0] = r1[0]; r0[1] = r1[1]; t = e; }
+    if (far) { q.x0 = r2[0]; q.z0 = r2[1]; q.v = 0; } else { q.x0 = x / (2 * WT); q.z0 = z / (2 * WT); q.v = Math.hypot(r1[0] - xa, r1[1] - za) / (2 * WT); }
+    q.dir = q.v > 0.12 ? Math.atan2(r1[0] - xa, r1[1] - za) : null; if (q.v < 0.02) q.v = 0;
+    if (q.dir === null) { for (j = i; j > 0; j--) if (Math.hypot(K[j][1] - K[j - 1][1], K[j][2] - K[j - 1][2]) > 0.02) { q.last = Math.atan2(K[j][1] - K[j - 1][1], K[j][2] - K[j - 1][2]); break; } if (q.last === undefined) q.last = 0; if (K[i][3] && K[i][3].h !== undefined) q.hh = K[i][3].h; else { var hk = null; for (j = i; j >= 0; j--) { if (K[j][3] && K[j][3].h !== undefined) { hk = K[j][3].h; break; } if (j > 0 && Math.hypot(K[j][1] - K[j - 1][1], K[j][2] - K[j - 1][2]) > 0.02) break; } q.hh = hk !== null ? hk : q.last; } }
+    return q;
+  }
   self.walkAt = walkAt;
 
   // ───────── 운전석: 앞 기둥·계기판·핸들. 카메라에 붙어 다닌다 ─────────
@@ -115,13 +126,20 @@ TG.SafeFilm = function (cv, UI, o) {
   };
   function run(name) { seq = ST.clips[name]; ci = -1; next(); }
   self.go = run;
+  // 말이 잘리지 않게: 다음 말이 나올 때까지의 장면들이 이번 말보다 짧으면 그만큼 천천히(1.6배까지) 보여 준다. 첫 두 장면은 조금 앞에서부터 시작한다(2026-12-26)
+  var slowK = 1;
+  function fit() {
+    var s = C.sub && C.sub.say !== null ? C.sub : null; if (s && au && au.voiceLen) { var need = au.voiceLen(s.say || s.t, { kind: s.k || 'narrator', who: s.who }), sum = C.d0, i, q; slowK = 1; if (need > 0) { need += (au.voiceLeft ? au.voiceLeft() : 0) + 0.15; for (i = ci + 1; i < seq.length; i++) { q = seq[i]; if (q.pick || q.play) { sum += 3; break; } if (q.go || (q.sub && q.sub.say !== null)) break; sum += q.d0 !== undefined ? q.d0 : q.dur !== undefined ? q.dur : Math.abs(q.z - q.a) / (q.rate || 1); }
+      if (need > sum) { if (ci <= 1 && seq === ST.clips.main && C.z > C.a0 && C.fx !== 'slow') { var add = Math.min(4, need - sum); C.a = C.a0 - add * (C.z - C.a0) / C.d0; C.dur = C.d0 + add; return; } slowK = Math.min(1.6, need / sum); } } }
+    C.dur = C.d0 * slowK;
+  }
   function next() {
     ci++; hold = null; for (var a in acts) { acts[a].snap = true; acts[a].pose = {}; } UI.pick(null); UI.hud(null); if (!seq || ci >= seq.length) { playing = false; C = null; UI.sub(null); if (doneCb) doneCb(ST); return; }
-    var p = C; C = seq[ci]; if (C.go) { run(C.go); return; } playing = true; ct = 0; idle = 0; br = C.br || 'main'; T = prevT = C.a; if (C.dur === undefined && !C.play && !C.pick) C.dur = Math.abs(C.z - C.a) / (C.rate || 1); C.i0 = false;
-    UI.sub(C.sub || null); UI.step(C.step || ''); UI.mode(C.fx || ''); UI.mark(null); if (C.sub && C.sub.say !== null && au) au.say(C.sub.say || C.sub.t, { kind: C.sub.k || 'narrator' }); if (C.s0) snd(C.s0); if (C.title) UI.title(C.title); else UI.title(null);
+    var p = C; C = seq[ci]; if (C.go) { run(C.go); return; } playing = true; ct = 0; idle = 0; br = C.br || 'main'; T = prevT = C.a; if (!C.play && !C.pick) { if (C.d0 === undefined) { C.d0 = C.dur !== undefined ? C.dur : Math.abs(C.z - C.a) / (C.rate || 1); C.a0 = C.a; } C.a = C.a0; C.dur = C.d0; fit(); T = prevT = C.a; } C.i0 = false;
+    UI.sub(C.sub || null); UI.step(C.step || ''); UI.mode(C.fx || ''); UI.mark(null); if (C.sub && C.sub.say !== null && au) au.say(C.sub.say || C.sub.t, { kind: C.sub.k || 'narrator', who: C.sub.who, queue: au.voiceLeft && au.voiceLeft() > 0.05 }); if (C.s0) snd(C.s0); if (C.title) UI.title(C.title); else UI.title(null);
     cabin.pillar.opacity = 1; cabin.phone.visible = false; if (C.play) { hold = C.play(self, C); } if (C.on) C.on(self);
   }
-  self.next = next; self.skip = function () { if (C && !C.pick && !C.play) next(); };
+  self.next = next; self.skip = function () { if (C && !C.pick && !C.play) { if (au && au.hush) au.hush(); next(); } };
   function snd(n) { if (au && au.ready && au[n]) au[n](); else if (au && n === 'cuckoo') au.crossSignal && au.ready && au.crossSignal('cuckoo'); }
   self.snd = snd;
   self.T = function (v) { if (v !== undefined) T = v; return T; };
@@ -131,7 +149,7 @@ TG.SafeFilm = function (cv, UI, o) {
   self.actor = function (k) { return acts[k]; }; self.car = function (k) { return cars[k]; };
 
   function pose(dt) {   // 이야기 시각 T 의 모습으로 세운다
-    var k, dT = T - prevT; for (k in acts) { var m = acts[k], K = m.def.tr[br] && (typeof m.def.tr[br] === 'function' || T >= m.def.tr[br][0][0]) ? m.def.tr[br] : m.def.tr.main; if (typeof K === 'function') { K(m, T, self); } else { var q = walkAt(K, T); m.x = q.x0; m.z = q.z0; m.v = dT === 0 ? 0 : q.v * (dT < 0 ? -1 : 1) * Math.min(1.0, Math.max(0.0, 1)); var th = q.dir !== null ? q.dir : q.hh; if (m.fresh || Math.abs(dT) > 0.6) m.h = th; else m.h += wrap(th - m.h) * Math.min(1, Math.max(Math.abs(dT), dt * 0.4) * 8); m.set(q.act || 'idle'); m.xact = q.x || null; m.look = q.look || 0; m.crouch = q.cr || 0; m.hidd = !!q.hide; }
+    var k, dT = T - prevT; for (k in acts) { var m = acts[k], K = m.def.tr[br] && (typeof m.def.tr[br] === 'function' || T >= m.def.tr[br][0][0]) ? m.def.tr[br] : m.def.tr.main; if (typeof K === 'function') { K(m, T, self); } else { var q = walkAt(K, T); m.x = q.x0; m.z = q.z0; m.v = q.v * (dT < 0 ? -1 : 1); var th = q.dir !== null ? q.dir : q.hh; if (m.fresh || Math.abs(dT) > 0.6) m.h = th; else m.h += wrap(th - m.h) * (1 - Math.exp(-Math.max(Math.abs(dT), dt * 0.4) * 9)); m.set(q.act || 'idle'); m.xact = q.x || null; m.look = q.look || 0; m.crouch = q.cr || 0; m.hidd = !!q.hide; }
       m.y = m.lift !== undefined ? m.lift : st.groundY(m.x, m.z); if (m.fresh) { m.fresh = false; m.pose = {}; m.ex = 0; } m.show(!m.hidd); }
     for (k in cars) { var c = cars[k], f = c.def.mv[br] || c.def.mv.main; var r = c.man && hold ? c.man : typeof f === 'function' ? f(T, c) : f.sp(T), p = f.path || c.def.path, w = c.def.patrol ? c.wb : 2.7, a = p.at(r.s, w); if (!c.def.patrol && k === self.povCar) c.hid = true; else c.hid = !!(c.def.hide && c.def.hide(T, br)); c.x = a.x; c.z = a.z; c.v = r.v; var a2 = p.at(r.s + 0.5, w); c.steer = cl(wrap(a2.h - a.h) * 2 * w, -0.6, 0.6); c.h = a.h; c.spin = r.s; c.brake = r.a < -0.4 || (r.v < 0.05 && !c.def.park); c.acc = r.a; c.pitch = (c.pitch || 0) + (cl(-r.a * 0.0075, -0.03, 0.055) - (c.pitch || 0)) * Math.min(1, Math.abs(dT) * 9 + 0.02); if (c.def.ind) c.ind = c.def.ind(T); c.y = 0; if (c.def.patrol) c.g.visible = !c.hid; }
     if (ST.each) ST.each(self, T, br, dt); if (ST.sig) { var s = ST.sig(T, br); st.setSig(s[0], s[1], s[2]); }
@@ -157,22 +175,22 @@ TG.SafeFilm = function (cv, UI, o) {
       prevT = T; ct += dt;
       if (hold) { hold.step(dt); if (!C) return; } else if (C.pick) { T += dt * (C.slow === undefined ? 0.02 : C.slow); idle += dt; if (!C.i0) { C.i0 = true; UI.pick(C.pick, choose, played); } var w = o.auto ? (C.wait || 3.4) : 16; if (idle > w - 1.1) UI.ghost(autoPick()); if (idle > w) { choose(autoPick()); } u = Math.min(1, ct / 8); }
       else { u = C.dur > 0 ? cl(ct / C.dur, 0, 1) : 1; var ku = C.ease ? sm(u) : u; T = mix(C.a, C.z, ku); }
-      if (C && C.ev) C.ev.forEach(function (e, i) { var key = ST.id + br + ci + '_' + i; if (C['e' + i] !== ct && u >= e[0] && !C._d) { C._e = C._e || {}; if (!C._e[i]) { C._e[i] = 1; if (e[1] === 'shake') shake = 0.5; else if (typeof e[1] === 'function') e[1](self); else snd(e[1]); } } });
+      if (C && C.ev) C.ev.forEach(function (e, i) { var key = ST.id + br + ci + '_' + i; if (C['e' + i] !== ct && u >= e[0] && !C._d) { C._e = C._e || {}; if (!C._e[i]) { C._e[i] = 1; if (e[1] === 'shake') shake = 0.5; else if (typeof e[1] === 'function') e[1](self); else if (e[1] === 'skidBurst') { var stp = C.ev.filter(function (q) { return q[1] === 'shake'; })[0]; if (au && au.ready) au.skidBurst(((stp ? stp[0] : Math.min(1, e[0] + 0.5)) - e[0]) * C.dur); } else snd(e[1]); } } });
       pose(dt); if (C && C.tick) C.tick(self, u, dt); camera(dt, u); if (C && C.wedge && cars[C.wedge.car]) { wedge.visible = true; setWedge(cars[C.wedge.car], C.wedge.a0, C.wedge.a1, C.wedge.far || 14); wedge.material.opacity = 0.34 + 0.12 * Math.sin(wall * 5); } else wedge.visible = false; if (C && C.mark) { var m = acts[C.mark.on] || cars[C.mark.on], pr = self.project(m.x, (m.y || 0) + (C.mark.y || 0.9), m.z); UI.mark(pr.ok && u >= (C.mark.at || 0) ? pr : null, C.mark.t); }
       draw(dt, T - prevT); if (C && !hold && !C.pick && ct >= C.dur) { C._e = null; next(); }
     } else { UI.idle && UI.idle(self, dt); draw(dt, dt); }
   };
   function draw(dt, dT) {
     var all = [], k; for (k in cars) if (!cars[k].def.patrol) all.push(cars[k]); (self.extraCars || []).forEach(function (c) { all.push(c); }); RC.update(all, cam); for (k in patrol) patrol[k].sync(wall);
-    var d = cl(Math.abs(dT), 0, 0.06), far; for (k in pool) { var m = pool[k]; if (!m.g.visible) continue; } PP.update(Math.max(d, dt * 0.25), wall, cam); for (k in pool) if (pool[k].g.visible) { extra(pool[k], Math.max(d, dt * 0.35), wall); if (pool[k].cyc !== undefined) cyclist(pool[k]); mood2(pool[k]); } if (ST && ST.late) ST.late(self, T); if (self.after) self.after(dt, dT);
+    var d = cl(Math.abs(dT), 0, 0.1); PP.update(Math.max(d, dt * 0.25), wall, cam); for (k in pool) if (pool[k].g.visible) { extra(pool[k], Math.max(d, dt * 0.35), wall); if (pool[k].cyc !== undefined) cyclist(pool[k]); mood2(pool[k]); } if (ST && ST.late) ST.late(self, T); if (self.after) self.after(dt, dT);
     lights.update(L.U.rNight.value > 0.3 ? all.concat(Object.keys(patrol).map(function (p) { return patrol[p]; }).filter(function (p) { return p.g.visible; })) : []);   /* 낮에도 불러야 밤 이야기의 앞등 빛이 남지 않는다 */ if (fall) fall.update(dt); var c = C && C.foc ? acts[C.foc] || cars[C.foc] : null; if (c) L.focus(c.x, c.z); else { V.set(0, 0, -1).applyQuaternion(cam.quaternion); L.focus(cam.position.x + V.x * 14, cam.position.z + V.z * 14); } L.render(dt);
   }
   self.still = function (dt) { draw(dt, dt); };
   function autoPick() { var P = C.pick.o, i; for (i = 0; i < P.length; i++) if (!P[i].ok && !played[P[i].go]) return i; for (i = 0; i < P.length; i++) if (P[i].ok) return i; return 0; }
-  function choose(i) { if (!C || !C.pick) return; var p = C.pick.o[i]; UI.pick(null); snd('pop'); played[p.go] = 1; run(p.go); }
+  function choose(i) { if (!C || !C.pick) return; if (au && au.hush) au.hush(); var p = C.pick.o[i]; UI.pick(null); snd('pop'); played[p.go] = 1; run(p.go); }
   self.size = function (w, h, pr) { L.renderer.setPixelRatio(pr); L.renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
   self.state = function () { return { id: ST && ST.id, clip: ci, T: T, br: br, ct: ct, playing: playing, pick: !!(C && C.pick), hold: !!hold, dur: C && C.dur, fx: C && C.fx, sig: ST && ST.sig ? ST.sig(T, br) : null }; }; Object.defineProperty(self, 'all', { get: function () { return { acts: acts, cars: cars }; } });
-  self.stop = function () { var ST0 = ST; playing = false; C = null; ST = null; hold = null; for (var k in pool) { pool[k].show(false); } for (k in patrol) { patrol[k].g.visible = false; patrol[k].x = -3000; } if (ST0 && ST0.close) ST0.close(self); cars = {}; acts = {}; cabin.g.visible = false; wedge.visible = false; self.povCar = null; try { speechSynthesis.cancel(); } catch (e) { } UI.pick(null); UI.sub(null); UI.step(''); UI.mode(''); UI.mark(null); UI.title(null); UI.hud(null); };
+  self.stop = function () { var ST0 = ST; playing = false; C = null; ST = null; hold = null; for (var k in pool) { pool[k].show(false); } for (k in patrol) { patrol[k].g.visible = false; patrol[k].x = -3000; } if (ST0 && ST0.close) ST0.close(self); cars = {}; acts = {}; cabin.g.visible = false; wedge.visible = false; self.povCar = null; if (au && au.hush) au.hush(); else try { speechSynthesis.cancel(); } catch (e) { } UI.pick(null); UI.sub(null); UI.step(''); UI.mode(''); UI.mark(null); UI.title(null); UI.hud(null); };
   self.cam = cam; self.auto = function (v) { o.auto = v; };
   Object.defineProperty(self, 'isAuto', { get: function () { return !!o.auto; } });
 };

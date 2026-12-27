@@ -571,7 +571,7 @@ TG.Tot = function (game) {
       car.v = Math.min(car.v, 3); car.brakeHard = 1.2;
       if (G.vfx) for (var k = -1; k <= 1; k += 2) G.vfx.puff(car.pos.x + k * 0.8, 0.25, car.pos.z, 0, 0.5, 0, 1.6, 1.2);
     }
-    TG.audio.skidBurst && TG.audio.skidBurst();
+    TG.audio.skidSoft && TG.audio.skidSoft();   // 영아 교실은 진짜 같은 끼익을 쓰지 않는다(무서운 소리 금지)
     TG.audio.horn && TG.audio.horn(false);
     G.slowmo = 1.1; G.punch = 0.9; G.shake = 0.5;
     if (G.hud) { if (G.hud.vignette) G.hud.vignette(0.55); if (G.hud.burst) G.hud.burst('⚠️', 5); }
