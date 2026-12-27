@@ -59,8 +59,8 @@ TG.Show = function (G) {
   //  lanes = 막는 차로 수(1 = 바깥 한 차로 · 2 = 두 차로). 50·100·150m 에 비스듬한 묶음 셋 + 막은 쪽 안쪽 경계 줄.
   function coneSpots(lanes) {
     var n = S.L.n, inner = lane(n - lanes) - 1.75, outer = lane(n - 1) + 1.5, out = [];
-    // (v0.10.200) 개수 = 순찰차 2대의 보유량 × 이 길의 제한속도(js/cone-rule.js) — 시속 50km 면 15개. 3중 묶음에 먼저 쓰고 남는 것을 경계 줄에
-    var fr = city.frameAt(P(0, 0).x, P(0, 0).z, TG.DIR_HEADING[S.L.d]), T = TG.ConeRule.count(2, (fr && fr.limit) || 50, lanes), M = lanes === 2 ? 4 : 3, R = Math.max(0, T - M * 3), row = [10, 27, 61, 78, 112, 129, 146];
+    // (v0.10.200) 개수 = 순찰차 2대의 보유량 × 이 길의 제한속도(js/cone-rule.js) — 시속 50km 면 19개. 3중 묶음에 먼저 쓰고 남는 것을 경계 줄에
+    var fr = city.frameAt(P(0, 0).x, P(0, 0).z, TG.DIR_HEADING[S.L.d]), T = TG.ConeRule.count(2, (fr && fr.limit) || 50, lanes), row = [10, 27, 61, 78, 112, 129, 146], M = Math.max(lanes === 2 ? 4 : 3, Math.ceil((T - row.length) / 3)), R = Math.max(0, T - M * 3);
     for (var b = 0; b < Math.min(R, row.length); b++) out.push({ back: row[Math.round((b + 0.5) * row.length / Math.min(R, row.length) - 0.5)], lat: inner + 0.25, row: true });
     [50, 100, 150].forEach(function (c) {
       var m = M;
