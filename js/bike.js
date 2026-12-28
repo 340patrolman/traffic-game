@@ -62,7 +62,7 @@ TG.BikeClass = function (game) {
       var gr = new THREE.Group();
       gr.add(new THREE.Mesh(TG.vehmesh.build(type, COL[k % COL.length]), carMat));
       try { gr.add(new THREE.Mesh(TG.vehmesh.glass(type), glassMat)); } catch (e) { /* 유리 없는 차종 */ }
-      gr.position.set(p.x, terrain ? terrain.heightAt(p.x, p.z) : 0, p.z); gr.rotation.y = p.h;
+      gr.position.set(p.x, terrain ? terrain.footAt(p.x, p.z) : 0, p.z); gr.rotation.y = p.h;
       scene.add(gr);
       st.parked.push({ g: gr, x: p.x, z: p.z, len: (T && T.l) || 4.6, wid: (T && T.w) || 1.8 });
     });

@@ -17,7 +17,7 @@ TG.Walker = function (scene, city, terrain, cfg, opts) {
   var ring = new THREE.Mesh(new THREE.RingGeometry(1.6, 2.2, 32), new THREE.MeshBasicMaterial({ color: 0xffcf3f, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; beam.visible = false; ring.visible = false; scene.add(beam); scene.add(ring);
   this.marker = null;
-  this.setMarker = function (m) { this.marker = m; beam.visible = ring.visible = !!m; if (m) { var y = terrain ? terrain.heightAt(m.x, m.z) : 0; beam.position.set(m.x, y + 20, m.z); ring.position.set(m.x, y + 0.12, m.z); } };
+  this.setMarker = function (m) { this.marker = m; beam.visible = ring.visible = !!m; if (m) { var y = terrain ? terrain.footAt(m.x, m.z) : 0; beam.position.set(m.x, y + 20, m.z); ring.position.set(m.x, y + 0.12, m.z); } };
   // 목표 빔은 **찾을 때** 쓰는 것이다. 바로 앞에 서면 빔이 대상을 가린다 —
   // 교차로 근무에서 노란 기둥이 제어함을 반쯤 덮었다(화면 점검에서 발견). 6m 안에서는 바닥 고리만 남긴다.
   // 다만 **영아 교실**에서는 빛기둥이 「가리키는 손가락」이라 바로 앞이어도 남긴다(markerKeep).
@@ -45,7 +45,7 @@ TG.Walker = function (scene, city, terrain, cfg, opts) {
     if (this.bike) this.bike.visible = !!mode;
     var wasRiding = this.riding;
     this.riding = mode === 'ride';
-    if (this.bike) { if (this.riding) this.bike.position.set(0, -0.02, 0.3); else this.bike.position.set(-0.62, -0.02, 0.35); }   // +x 가 몸 왼쪽 — 끌 때는 오른쪽 옆
+    if (this.bike) { if (this.riding) this.bike.position.set(0, -0.02 / (g.scale.y || 1), 0.3); else this.bike.position.set(-0.62, -0.02, 0.35); }   // +x 가 몸 왼쪽 — 끌 때는 오른쪽 옆
     if (this.riding && !wasRiding) { TG.Character.pose(rig, 'ride'); this.v = Math.min(this.v, 1.0); }
     // 내릴 때 **자세를 되돌린다** — 안 되돌리면 탈 때의 벌린 다리·굽힌 허리가 그대로 남아 어색하게 서 있다
     // (소유자 2026-09-16: 「자전거를 타고 있다가 내렸을 때 다리를 너무 벌리고 서 있어서 부자연스러워」).
@@ -88,7 +88,7 @@ TG.Walker = function (scene, city, terrain, cfg, opts) {
   this.eyeHeight = function () { return this.kid ? 1.08 : 1.62; };
   this.eyeWorld = function () { return new THREE.Vector3(this.pos.x, this.y + this.eyeHeight(), this.pos.z); };
   this.sync = function (dt) {
-    this.y = terrain ? terrain.heightAt(this.pos.x, this.pos.z, this.y) : 0;
+    this.y = terrain ? terrain.footAt(this.pos.x, this.pos.z, this.y, dt) : 0;   // 그려진 바닥(보도 0.2 · 차도 0.05)에 선다
     rig.baseY = this.y; g.position.x = this.pos.x; g.position.z = this.pos.z; g.rotation.y = this.heading;
     if (this.riding) {
       g.position.y = this.y + 0.02; g.rotation.z = this.leanZ || 0;
@@ -113,6 +113,7 @@ TG.Walker = function (scene, city, terrain, cfg, opts) {
     }
     var sp = TG.audio.speaking, talking = sp === (this.kid ? 'kid' : 'officer');
     TG.Character.animate(rig, { speed: this.v, moving: this.moving, hand: this.hand, gesture: this.gesture, look: this.look, lookScan: this.lookScan, talking: talking, smile: !!this.smile }, dt || 0.016);
+    if (this.bike && this.bike.visible) this.bike.position.y = (this.y - g.position.y) / (g.scale.y || 1);   // 끌 때 바퀴는 땅에 — 걷는 몸의 위아래 움직임을 따라가지 않는다
   };
   this.raiseHand = function (sec) { this.hand = sec || 3; };
   // move: {x, y, run} — 카메라 기준(위 = 카메라가 보는 방향). camYaw: 카메라가 향하는 헤딩
