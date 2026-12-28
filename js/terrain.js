@@ -695,13 +695,28 @@ TG.buildTerrain = function (scene, city, cfg) {
   }
   // 🦶 (v0.10.208) **그려진 바닥**의 높이 — 사람·자전거가 딛는 면. surfaceAt 은 차가 쓰는 값이라 시내에서 0 을 주는데, 그림은 차도 0.05 · 보도 0.2 에 깔린다
   //  (world.js slab · skin.js road). 그래서 보도에 선 사람의 발과 자전거 바퀴가 21cm 묻혔다(소유자 「다리가 길에 묻히고 자전거 바퀴도 도로에 들어가서 안보여」).
-  //  차는 이 함수를 쓰지 않는다(주행 물리는 그대로).
+  //  차의 물리는 이 값을 쓰지 않는다(그림만 liftAt 으로 올린다).
   function slabAt(x, z) {
     if (!city || !city.xs) return null;
     var xs = city.xs, zs = city.zs, nx = xs.length - 1, nz = zs.length - 1, SW = cfg.SIDEWALK_W;
     var o0 = xs[0] - city.halfV[0], o1 = xs[nx] + city.halfV[nx], p0 = zs[0] - city.halfH[0], p1 = zs[nz] + city.halfH[nz];
-    if (x >= o0 && x <= o1 && z >= p0 && z <= p1) return city.onRoad(x, z) ? 0.05 : 0.2;
+    if (x >= o0 && x <= o1 && z >= p0 && z <= p1) { if (!city.onRoad(x, z)) return 0.2; return platAt(x, z) ? 0.26 : 0.05; }
+    // (v0.10.209) 시내 밖으로 나가는 짧은 길(스텁) — 둘레 보도가 끊긴 자리
+    var i = city.nearestIdx(xs, x), j = city.nearestIdx(zs, z);
+    if ((z < p0 || z > p1) && city.hasStub('v', i, 0) && Math.abs(x - xs[i]) <= city.halfV[i] && z >= zs[0] - city.EXT && z <= zs[nz] + city.EXT) return 0.05;
+    if ((x < o0 || x > o1) && city.hasStub('h', j, 0) && Math.abs(z - zs[j]) <= city.halfH[j] && x >= xs[0] - city.EXT && x <= xs[nx] + city.EXT) return 0.05;
     return x >= o0 - SW && x <= o1 + SW && z >= p0 - SW && z <= p1 + SW ? 0.2 : null;   // 바깥 둘레 보도(폭 SW)
+  }
+  // 중앙버스전용차로 승강장(js/brt.js · 길이 BRT_PLAT_LEN × 폭 1.9m · 바닥 0.26)
+  function platAt(x, z) {
+    var P = city.brtPlaced; if (!P) return false;
+    for (var i = 0; i < P.length; i++) { var S = P[i], v = S.axis === 'v'; if (Math.abs(v ? x - S.x : z - S.z) <= 0.95 && Math.abs(v ? z - S.z : x - S.x) <= S.len / 2) return true; }
+    return false;
+  }
+  // 🚗 (v0.10.209) 차를 **그릴 때만** 올리는 높이 — 물리·판정이 쓰는 y 는 그대로 두고 메시만 그려진 바닥(차도 0.05 · 보도 0.2)에 얹는다
+  function liftAt(x, z, y, prev, dt) {
+    var s = slabAt(x, z), t = s === null ? 0 : Math.max(0, s - y);
+    return dt && isFinite(prev) && Math.abs(t - prev) < 0.4 ? prev + (t - prev) * (1 - Math.exp(-dt * 12)) : t;
   }
   // prev·dt 를 주면 연석(15cm)을 한 화면에 튀지 않고 오르내린다. 시내 밖(경사 있는 길)은 surfaceAt 그대로
   function footAt(x, z, prev, dt) {
@@ -1274,7 +1289,7 @@ TG.buildTerrain = function (scene, city, cfg) {
   return {
     links: links, ring: ring, circuit: circuit, gate: gate, buildGateSigns: buildGateSigns, connE: connE, connN: connN, conns: conns, rampsE: rE, rampsN: rN, walls: walls, cloudMesh: cloudMesh, skyMesh: skyMesh, waterMat: waterMat, bounds: { x0: X0 + 20, x1: X1 - 20, z0: Z0 + 20, z1: Z1 - 20 },
     trees: { placed: placed, skipped: treeSkip }, treeOK: treeOK,   // 검증: 포장 위에 심긴 나무가 있는지 본다
-    heightAt: surfaceAt, footAt: footAt, groundAt: groundAt, nearestPaved: nearestPaved, ringRoadAt: ringRoadAt, busAt: busAt, busOn: busOn, setBusHours: function (h) { busHours = h || null; }, setBusClock: function (f) { busClock = f || null; }, busHours: function () { return busHours; }, icInfo: IC_INFO, hBase: hBase, isWater: isWater, riverZ: riverZ, yjZ: yjZ, scenery: scenery, nearest: nearest, onDeck: onDeck, laneOffsets: laneOffsets, shoulderOf: shoulderOf, limitOf: limitOf,
+    heightAt: surfaceAt, footAt: footAt, slabAt: slabAt, liftAt: liftAt, groundAt: groundAt, nearestPaved: nearestPaved, ringRoadAt: ringRoadAt, busAt: busAt, busOn: busOn, setBusHours: function (h) { busHours = h || null; }, setBusClock: function (f) { busClock = f || null; }, busHours: function () { return busHours; }, icInfo: IC_INFO, hBase: hBase, isWater: isWater, riverZ: riverZ, yjZ: yjZ, scenery: scenery, nearest: nearest, onDeck: onDeck, laneOffsets: laneOffsets, shoulderOf: shoulderOf, limitOf: limitOf,
     setFlood: setFlood, get flood() { return flood; }, yjZ: yjZ, riverZ: riverZ, nearStream: nearStream, jamsu: jamsu,
     // 도시 노드에서 나가는 출구: {link, dirA:true}
     exitFor: function (node, dir) {

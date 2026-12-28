@@ -392,7 +392,7 @@
     } else if (this.sirenPhase !== 0) { this.sirenPhase = 0; if (this.pc) TG.PatrolCar.flash(this, 0, false); else { this.barR.material.color.setHex(0x7a1010); this.barB.material.color.setHex(0x102270); } if (this.sirenLight) this.sirenLight.intensity = 0; }
     this.steer3d.rotation.z = -this.steer * 1.4;   // 핸들 회전(좌회전 +steer → 반시계)
     this.signUpdate(dt);                           // 승강식 전광판
-    this.syncMesh();
+    this.syncMesh(dt);
   };
   // 🤖 오토 모드(v0.10.176): 자리·방향·속도는 밖(js/auto.js)이 정하고, 등화·바퀴·핸들·경광등·계기는 평소 update 가 그린다
   P.follow = function (x, z, h, v, dt) {
@@ -408,7 +408,8 @@
     this.wheels[0].rotation.y = this.wheels[1].rotation.y = delta; this.steer3d.rotation.z = -this.steer * 1.4;
     this.syncMesh();
   };
-  P.syncMesh = function () { this.mesh.position.set(this.pos.x, this.y, this.pos.z); this.mesh.rotation.set(this.pitch, this.heading, this.roll); };
+  P.syncMesh = function (dt) { var T = this.city.terrain; this.lift = T && T.liftAt ? T.liftAt(this.pos.x, this.pos.z, this.y, this.lift, dt) : 0;   // 그림만 노면 위로(v0.10.209)
+    this.mesh.position.set(this.pos.x, this.y + this.lift, this.pos.z); this.mesh.rotation.set(this.pitch, this.heading, this.roll); };
   P.setSiren = function (on) { this.siren = on; };
   // 시점: 'chase'(추적) | 'cockpit'(차내). 차내에서는 실내를 보이고, 차체 뒷면 컬링 덕에 앞유리·후드가 자연스럽게 보인다.
   // 거울 갱신: 프레임마다 하나씩 돌아가며(3프레임에 한 번씩) 그린다. 거울 면 자체는 그리는 동안 숨긴다.

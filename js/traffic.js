@@ -628,10 +628,11 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   // mode 'incident' 인 차는 그 자리에 서서 비상등만 켠다. 삼각대(안전삼각대)·라바콘을 뒤에 놓는다.
   var incidentGroup = null;
   // 세워 둔 차를 그 자리 도로 높이에 얹는다 — 고속도로·연결로는 땅보다 높아, 전에는 사고 차가 노면 아래에 묻혔다(v0.10.198)
+  function lift(c, dt) { var T = self.terrain; return (c.lift = T && T.liftAt ? T.liftAt(c.pos.x, c.pos.z, c.y || 0, c.lift, dt) : 0); }   // 🚗 (v0.10.209) 그림만 노면·보도 위로 — car.y(판정)는 그대로
   function settle(c, hint) {
     var f = [Math.sin(c.heading), Math.cos(c.heading)], T = self.terrain, y = 0, p = 0;
     if (T && !city.inGridArea(c.pos.x, c.pos.z)) { var a = T.heightAt(c.pos.x + f[0] * 2, c.pos.z + f[1] * 2, hint), b = T.heightAt(c.pos.x - f[0] * 2, c.pos.z - f[1] * 2, hint); if (isFinite(a) && isFinite(b)) { y = (a + b) / 2; p = -Math.atan2(a - b, 4); } }
-    c.y = y; c.pitch = p; c.mesh.position.set(c.pos.x, y, c.pos.z); c.mesh.rotation.set(p, c.heading, 0);
+    c.y = y; c.pitch = p; c.mesh.position.set(c.pos.x, y + lift(c), c.pos.z); c.mesh.rotation.set(p, c.heading, 0);
   }
   this.settle = settle;
   function onHighway(x, z, h) { var fr = city.frameAt(x, z, h); return !!(fr && fr.kind === 'link' && fr.link && fr.link.kind === 'highway'); }
@@ -1277,7 +1278,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       var yA = self.terrain.heightAt(car.pos.x + fx3 * 2, car.pos.z + fz3 * 2, yh), yB = self.terrain.heightAt(car.pos.x - fx3 * 2, car.pos.z - fz3 * 2, yh);
       car.y = (yA + yB) / 2; car.pitch = -Math.atan2(yA - yB, 4);
     } else { car.y = 0; car.pitch = 0; }
-    car.mesh.position.set(car.pos.x, car.y, car.pos.z); car.mesh.rotation.set(car.pitch, car.heading, 0);
+    car.mesh.position.set(car.pos.x, car.y + lift(car, dt), car.pos.z); car.mesh.rotation.set(car.pitch, car.heading, 0);
     // 운전자·휴대전화는 가까운 차(90m)만 그린다. 손에 든 폰은 조금씩 오르내린다(화면을 만지는 손)
     if (car.driverMesh && self.player) {
       var ddx = car.pos.x - self.player.pos.x, ddz = car.pos.z - self.player.pos.z, nearD = ddx * ddx + ddz * ddz < 90 * 90;
@@ -1319,7 +1320,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     c.mode = 'parked'; c.v = 0; c.cruise = 0; c.speedK = 0; c.path = []; c.route = null; c.lastNode = null;
     c.illegalPark = true; c.parkNode = N; c.parkD = d; c.parkCw = +(back - T.l / 2 - city.crossFar(N, d)).toFixed(1);   // 횡단보도 바깥 끝까지(음수면 이미 걸침)
     if (c.driverMesh) c.driverMesh.visible = false;   // 운전자 부재 — 창 너머 빈 자리
-    var hy = city.heightAt ? city.heightAt(x, z, 0) : 0; c.y = isFinite(hy) ? hy : 0; c.mesh.position.y = c.y;
+    var hy = city.heightAt ? city.heightAt(x, z, 0) : 0; c.y = isFinite(hy) ? hy : 0; c.mesh.position.y = c.y + lift(c);
     return c;
   };
   // 위반은 목격 여부와 상관없이 차량에 기록한다(터치 단속 퀴즈의 정답 근거). 화살표·HUD 알림은 플레이어가 목격했을 때만.
