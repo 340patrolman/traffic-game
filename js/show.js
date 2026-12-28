@@ -156,7 +156,7 @@ TG.Show = function (G) {
       if (S.pop && a > 1.8) { S.labels.remove(S.pop); S.pop = null; }
     }
     H.back -= H.v * dt;
-    var p = P(H.back, H.lat); H.mesh.position.set(p.x, 0, p.z); H.mesh.rotation.y = TG.DIR_HEADING[S.L.d] + (H.hit >= 0 && H.v > 1 ? 0.07 : 0);
+    var p = P(H.back, H.lat); H.mesh.position.set(p.x, RY, p.z); H.mesh.rotation.y = TG.DIR_HEADING[S.L.d] + (H.hit >= 0 && H.v > 1 ? 0.07 : 0);
     if (S.hitT > 9) impactReset();
   }
 
@@ -186,7 +186,7 @@ TG.Show = function (G) {
     if (!m) m = S.props[key] = new THREE_.Mesh(TG.vehmesh.build(type, color, false), new THREE_.MeshLambertMaterial({ vertexColors: true }));
     scene.add(m); S.live.push(m); return m;
   }
-  function putCar(m, back, lat, yaw) { var p = P(back, lat); m.position.set(p.x, 0, p.z); m.rotation.y = TG.DIR_HEADING[S.L.d] + (yaw || 0); }
+  function putCar(m, back, lat, yaw) { var p = P(back, lat); m.position.set(p.x, RY, p.z); m.rotation.y = TG.DIR_HEADING[S.L.d] + (yaw || 0); }
   // 서 버린 차(교통 AI 안) — 뒤차가 스스로 줄을 선다
   function stuck(k, back, type, yaw) {
     var p = P(back, lane(k));
@@ -210,7 +210,7 @@ TG.Show = function (G) {
   // 모든 차로를 비스듬히 막는 라바콘 줄
   function coneWall(back) {
     var a = lane(0) - 1.4, z = lane(S.L.n - 1) + 1.5, m = S.L.n * 2 + 1;
-    for (var k = 0; k < m; k++) { var t = k / (m - 1), cm = S.wallPool[k] || (S.wallPool[k] = G.iscene.coneMesh(0, 0, k % 2 === 0)); cm.scale.setScalar(CONE_K); var p = P(back + 7 - t * 14, a + (z - a) * t); cm.position.set(p.x, 0, p.z); scene.add(cm); S.live.push(cm); }
+    for (var k = 0; k < m; k++) { var t = k / (m - 1), cm = S.wallPool[k] || (S.wallPool[k] = G.iscene.coneMesh(0, 0, k % 2 === 0)); cm.scale.setScalar(CONE_K); var p = P(back + 7 - t * 14, a + (z - a) * t); cm.position.set(p.x, RY, p.z); scene.add(cm); S.live.push(cm); }
   }
   function slideReset() { S.slide = { m: prop('slide', 'sedan', 0x7d3b46), back: 150, lat: lane(S.L.n - 2), v: 13, yaw: 0, t: 0 }; putCar(S.slide.m, 150, lane(S.L.n - 2), 0); }
   function updateSlide(dt) {
@@ -338,7 +338,7 @@ TG.Show = function (G) {
     var F = Q.front, d = Math.hypot(F.x - R.x, F.z - R.z);
     if (d > ROPE) { F.x = R.x + (F.x - R.x) * ROPE / d; F.z = R.z + (F.z - R.z) * ROPE / d; }
     var M = Q.mid, e = Math.hypot(M.x - F.x, M.z - F.z) || 1; M.x = F.x + (M.x - F.x) * (c.len / 2) / e; M.z = F.z + (M.z - F.z) * (c.len / 2) / e;
-    var ch = Math.atan2(F.x - M.x, F.z - M.z); c.m.position.set(M.x, 0, M.z); c.m.rotation.y = ch;
+    var ch = Math.atan2(F.x - M.x, F.z - M.z); c.m.position.set(M.x, RY, M.z); c.m.rotation.y = ch;
     putRope(Q.rope, R, F);
     Q.tag.position.set(M.x, 3.4, M.z);
     if (Q.danger) { putDanger(Q, R, F); speedBox(Q); }
@@ -348,9 +348,9 @@ TG.Show = function (G) {
     var Q = S.tow, t = S.t % HOOK_CUT[2], cut = hookCut(t), h = TG.DIR_HEADING[S.L.d];
     if (cut !== Q.cut) { Q.cut = cut; hookCam(Q, cut, true); } else hookCam(Q, cut, false);   // 컷이 바뀌면 카메라가 끊어 넘어간다(장면을 열 때는 enter 가 shot 뒤에 다시 맞춘다)
     var bp = P(Q.rear - 0.55, Q.lat0 - 0.15), hp, u;
-    if (cut === 0) { Q.hook.visible = true; Q.hook.position.set(bp.x, Q.deck + 0.2, bp.z); Q.hook.rotation.set(0, h + 0.9, 0); }
+    if (cut === 0) { Q.hook.visible = true; Q.hook.position.set(bp.x, Q.deck + 0.2 + RY, bp.z); Q.hook.rotation.set(0, h + 0.9, 0); }
     else if (cut === 1) Q.hook.visible = false;
-    else { u = EASE((t - HOOK_CUT[1] - 0.5) / 2.8); hp = P(Q.hole - 0.14 - (1 - u) * 0.95, Q.lat); Q.hook.visible = true; Q.hook.position.set(hp.x, HOLE_Y, hp.z); Q.hook.rotation.set(0, h, (1 - u) * Math.PI * 8); }
+    else { u = EASE((t - HOOK_CUT[1] - 0.5) / 2.8); hp = P(Q.hole - 0.14 - (1 - u) * 0.95, Q.lat); Q.hook.visible = true; Q.hook.position.set(hp.x, HOLE_Y + RY, hp.z); Q.hook.rotation.set(0, h, (1 - u) * Math.PI * 8); }
     // 범퍼 마개: ⓐ 닫힘 → ⓑ 1초 뒤 빠져서 바닥으로 → ⓒ 바닥에 놓여 있다
     var cu = cut === 0 ? 0 : cut === 2 ? 1 : EASE((t - HOOK_CUT[0] - 1) / 1.1), lift = Math.sin(Math.min(1, cu) * Math.PI) * 0.18;
     var cp = P(Q.hole - 0.02 - cu * 0.12, Q.lat + cu * 0.42); Q.cap.position.set(cp.x, HOLE_Y + (0.09 - HOLE_Y) * cu + lift, cp.z); Q.cap.rotation.set(-1.3 * cu, 0, 0);
@@ -447,7 +447,7 @@ TG.Show = function (G) {
     var mirOn = t > 4.2 && t < 7.4, mp = P(A.pb - Lp * 0.2, A.lat - W / 2 - 0.14);
     A.ring.visible = mirOn && (t % 0.6) < 0.42; A.mtag.visible = mirOn; A.ring.position.set(mp.x, 1.08, mp.z); A.mtag.position.set(mp.x, 1.75, mp.z);
     var du = EASE((t - 6.4) / 2.6), hp = P(A.pb - Lp * 0.13, A.lat - W / 2 + 0.03);   // 문은 2.6초에 걸쳐 천천히
-    A.door.visible = du > 0.02; A.door.position.set(hp.x, 0, hp.z); A.door.rotation.set(0, -0.95 * du, 0);
+    A.door.visible = du > 0.02; A.door.position.set(hp.x, RY, hp.z); A.door.rotation.set(0, -0.95 * du, 0);
     A.dtag.visible = t > 6.4; A.dtag.position.set(hp.x - 1.4, 1.9, hp.z + 0.6);
     if (t > 8.2 && A.off === 0) { A.off = 1; towOfficer(A.pb - Lp * 0.13 + 0.7, A.lat - W / 2 - 0.75, A.pb - Lp, A.lat - W / 2 - 0.75); if (S.officer) { var w1 = P(A.pb - Lp / 2 - 0.9, A.lat - W / 2 - 0.7); S.officer.goTo(w1.x, w1.z, 1.4); } }
     if (A.off === 1 && S.officer && !S.officer.target) { A.off = 2; var sp = shoulderSpot(), w2 = P(sp.back, sp.lat); S.officer.goTo(w2.x, w2.z, 1.5); }   // 앞 모서리를 돌아 차 흐름 바깥으로
@@ -465,7 +465,7 @@ TG.Show = function (G) {
     }
     var sp = new THREE_.Sprite(XMAT), p = P(back, lat); sp.scale.set(0.42, 0.42, 1); sp.renderOrder = 19; sp.position.set(p.x, y, p.z); S.labels.add(sp); return sp;   // 차체에 가려도 보이게(밑에 있다는 표시)
   }
-  var HOLE_Y = 0.41;
+  var HOLE_Y = 0.41, RY = 0.05;   // RY: 그려진 차도 높이(v0.10.209) — 차·라바콘·소품이 5cm 잠겼다
   var HOOK_CUT = [4.2, 7.8, 14];   // 컷이 바뀌는 시각(초) — 한 바퀴 14초
   function hookCut(t) { return t < HOOK_CUT[0] ? 0 : t < HOOK_CUT[1] ? 1 : 2; }
   function hookCam(Q, cut, snap) {
@@ -533,7 +533,7 @@ TG.Show = function (G) {
       car = broken(50, l0, 'sedan');
       var front = 50 - car.len / 2, rear = 50 + car.len / 2, hlat = l0 + car.wid * 0.31, deck = heightOf(car.m) * 0.72;
       // (v0.10.193) 새 차체는 앞이 둥글다 — 범퍼 겉면을 앞에서 쏘아 재어 구멍을 그 자리에 붙인다(전조등 아래 범퍼 높이 HOLE_Y)
-      var ro = P(front - 1.5, hlat); car.m.updateMatrixWorld(true); var hitF = new THREE_.Raycaster(new THREE_.Vector3(ro.x, HOLE_Y, ro.z), new THREE_.Vector3(0, 0, 1), 0, 3).intersectObject(car.m)[0]; if (hitF) front = front - 1.5 + hitF.distance;
+      var ro = P(front - 1.5, hlat); car.m.updateMatrixWorld(true); var hitF = new THREE_.Raycaster(new THREE_.Vector3(ro.x, HOLE_Y + RY, ro.z), new THREE_.Vector3(0, 0, 1), 0, 3).intersectObject(car.m)[0]; if (hitF) front = front - 1.5 + hitF.distance;
       var hole = part(new THREE_.CylinderGeometry(0.07, 0.07, 0.04, 20), 0x07080a), hp = P(front - 0.012, hlat); hole.rotation.x = Math.PI / 2; hole.position.set(hp.x, HOLE_Y, hp.z);
       var cap = part(new THREE_.BoxGeometry(0.15, 0.15, 0.03), 0x8d6a3b);
       // ⓐ 뒤: 열린 트렁크 — 어두운 속 · 세운 뚜껑 · 공구함(그 위에 견인고리)
@@ -756,7 +756,7 @@ TG.Show = function (G) {
     var n = jlanes(EB), inner = jlane(EB, n - 1) - 1.35, outer = jlane(EB, n - 1) + 1.55, from = back0 || jstop(EB) + JN;
     for (var k = 0; k < count; k++) {
       var along = from + k * 5.2, t = TG.clamp((k - Math.max(1, count - 4)) / 3, 0, 1), w = JW(EB, along, inner + (outer - inner) * t), p = P(w[0], w[1]);
-      var m = S.jpool[k] || (S.jpool[k] = G.iscene.coneMesh(0, 0, k % 2 === 0)); m.scale.setScalar(CONE_K * 1.15); m.position.set(p.x, 0, p.z); scene.add(m); S.jc.push(m);
+      var m = S.jpool[k] || (S.jpool[k] = G.iscene.coneMesh(0, 0, k % 2 === 0)); m.scale.setScalar(CONE_K * 1.15); m.position.set(p.x, RY, p.z); scene.add(m); S.jc.push(m);
     }
     if (open) return;   // 「푼다」 — 라바콘은 남아도 차로는 열린다
     var o = JW(EB, from - 4, 0), q = P(o[0], o[1]);
@@ -1023,7 +1023,7 @@ TG.Show = function (G) {
     G.cfg.DESPAWN = 700;   // 보여주기는 한 구간을 멀리까지 본다 — 이 화면을 나가면 새로 고쳐지므로 되돌리지 않는다
     S = { jc: [], jpool: [], jt: [0, 0, 0, 0], jk: [0, 0, 0, 0], topic: topic, D: D, L: L, i: 0, t: 0, cones: [], conePool: [], flares: [], flarePool: [], props: {}, live: [], stuck: [], wallPool: [], blink: [], spawnT: 0, spawnN: 0, voice: false, started: false,
           group: new THREE_.Group(), labels: new THREE_.Group(), marks: new THREE_.Group() };
-    scene.add(S.group); scene.add(S.labels); scene.add(S.marks);
+    S.group.position.y = S.marks.position.y = RY; scene.add(S.group); scene.add(S.labels); scene.add(S.marks);
     document.body.classList.add('showmode');
     var winter = topic === 'winter';
     if (G.weather && G.weather.set) G.weather.set(winter ? 'snow' : topic === 'rear' ? 'night' : topic === 'junction' ? 'cloudy' : 'clear');

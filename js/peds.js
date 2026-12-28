@@ -360,7 +360,8 @@ TG.Peds = function (scene, city, signals, cfg, rng) {
     for (var i2 = peds.length - 1; i2 >= 0; i2--) {
       var q = peds[i2];
       var moving = q.state !== 'wait' && q.state !== 'warned' && q.state !== 'plat' && !(q.state === 'flow' && q.flowWait), rt = 5.7 * Math.sqrt(Math.max(0.3, q.speed / 1.3)); q.mw = (q.mw || 0) + ((moving ? 1 : 0) - (q.mw || 0)) * (1 - Math.exp(-dt * 8)); if (moving) q.wp = (q.wp || q.t) + dt * rt; var w = q.wp || 0, sw = Math.sin(w) * Math.min(0.62, q.speed * 1.85 / rt) * q.mw;   // 간 거리와 다리 벌림을 맞추고, 멈출 때 뚝 서지 않게(2026-12-26)
-      q.mesh.position.set(q.pos.x, 0.2 + Math.abs(Math.cos(w)) * 0.03 * q.mw, q.pos.z); q.mesh.rotation.y = TG.DIR_HEADING[q.d];
+      var gT = city.terrain, gS = gT && gT.slabAt ? gT.slabAt(q.pos.x, q.pos.z) : 0.2; if (gS === null) gS = 0.2; q.gy = q.gy === undefined || Math.abs(gS - q.gy) > 0.4 ? gS : q.gy + (gS - q.gy) * (1 - Math.exp(-dt * 14));   // (v0.10.209) 보도 0.2 · 차도 0.05 · 승강장 0.26 — 횡단보도에서 15cm 떠 걷던 것
+      q.mesh.position.set(q.pos.x, q.gy + Math.abs(Math.cos(w)) * 0.03 * q.mw, q.pos.z); q.mesh.rotation.y = TG.DIR_HEADING[q.d];
       q.limbs[0].rotation.x = sw; q.limbs[1].rotation.x = -sw; q.limbs[2].rotation.x = -sw * 0.7; q.limbs[3].rotation.x = sw * 0.7;
     }
   };

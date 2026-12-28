@@ -29,11 +29,11 @@ TG.Talk = function (G) {
   function stage() {
     var L = S.L, lat = L.half + SIDE, car = L.half - 1.25;   // 연석에 붙여 세웠다
     var m = S.car = new THREE_.Mesh(TG.vehmesh.build('sedan', 0x7d3b46, false), new THREE_.MeshLambertMaterial({ vertexColors: true }));
-    var p = P(54.6, car); m.position.set(p.x, 0, p.z); m.rotation.y = TG.DIR_HEADING[L.d]; scene.add(m);
+    var p = P(54.6, car); m.position.set(p.x, 0.05, p.z); m.rotation.y = TG.DIR_HEADING[L.d]; scene.add(m);
     var g = m.geometry; if (!g.boundingBox) g.computeBoundingBox(); var bb = g.boundingBox;
     [-1, 1].forEach(function (a) { [-1, 1].forEach(function (c) {
       var b = new THREE_.Mesh(new THREE_.BoxGeometry(0.22, 0.16, 0.14), new THREE_.MeshBasicMaterial({ color: 0xffa51f }));
-      var q = P(54.6 + a * ((bb.max.z - bb.min.z) / 2 + 0.02), car + c * ((bb.max.x - bb.min.x) / 2 - 0.2)); b.position.set(q.x, 0.78, q.z); scene.add(b); S.blink.push(b);
+      var q = P(54.6 + a * ((bb.max.z - bb.min.z) / 2 + 0.02), car + c * ((bb.max.x - bb.min.x) / 2 - 0.2)); b.position.set(q.x, 0.83, q.z); scene.add(b); S.blink.push(b);
     }); });
     var pl = G.player, pp = P(71.8, car); pl.teleport(pp.x, pp.z, TG.DIR_HEADING[L.d]); pl.setSiren(true); pl.hazard = true; pl.mesh.visible = true;
     var d = P(DRV, lat), o = P(OFC, lat);
