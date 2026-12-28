@@ -35,17 +35,17 @@ TG.Walker = function (scene, city, terrain, cfg, opts) {
   //  ride: 스틱 위 = 페달, 아래·브레이크 단추 = 브레이크, 좌우 = 핸들(속도가 붙을수록 잘 돈다). 몸은 앉은 자세(Character.pose 'ride').
   //  walk: 걷는 몸 그대로, 자전거는 오른쪽 옆에서 같이 굴러간다. 제동 감속 dec 는 교실이 바꾼다(브레이크 없는 픽시 = 1.0).
   this.bike = null; this.riding = false; this.ride = { vmax: 5.5, acc: 1.6, dec: 3.5, coast: 0.18 }; this.brakeHold = false; this.braking = false; this.leanZ = 0;
-  var bikeMat = null;
+  var bikeMat = null, BK = 0.75, DROP = 1.03 * (1 - BK);   // (v0.10.209) 아이 몸에 맞춘 자전거(배율)와 그만큼 낮아진 안장 높이 — 어른 크기라 멈추면 딛는 발이 37cm 떠 있었다(게임 설계값)
   this.setBike = function (mode) {
     if (mode && !this.bike) {
       bikeMat = bikeMat || new THREE.MeshLambertMaterial({ vertexColors: true });
-      var bm = new THREE.Mesh(TG.vehmesh.build('bike', 0x2f8f5a, false, { noRider: true }), bikeMat); bm.castShadow = true;
+      var bm = new THREE.Mesh(TG.vehmesh.build('bike', 0x2f8f5a, false, { noRider: true }), bikeMat); bm.castShadow = true; bm.scale.setScalar(BK);
       g.add(bm); this.bike = bm;
     }
     if (this.bike) this.bike.visible = !!mode;
     var wasRiding = this.riding;
     this.riding = mode === 'ride';
-    if (this.bike) { if (this.riding) this.bike.position.set(0, -0.02 / (g.scale.y || 1), 0.3); else this.bike.position.set(-0.62, -0.02, 0.35); }   // +x 가 몸 왼쪽 — 끌 때는 오른쪽 옆
+    if (this.bike) { if (this.riding) this.bike.position.set(0, DROP, 0.24); else this.bike.position.set(-0.62, -0.02, 0.35); }   // +x 가 몸 왼쪽 — 끌 때는 오른쪽 옆
     if (this.riding && !wasRiding) { TG.Character.pose(rig, 'ride'); this.v = Math.min(this.v, 1.0); }
     // 내릴 때 **자세를 되돌린다** — 안 되돌리면 탈 때의 벌린 다리·굽힌 허리가 그대로 남아 어색하게 서 있다
     // (소유자 2026-09-16: 「자전거를 타고 있다가 내렸을 때 다리를 너무 벌리고 서 있어서 부자연스러워」).
@@ -91,7 +91,10 @@ TG.Walker = function (scene, city, terrain, cfg, opts) {
     this.y = terrain ? terrain.footAt(this.pos.x, this.pos.z, this.y, dt) : 0;   // 그려진 바닥(보도 0.2 · 차도 0.05)에 선다
     rig.baseY = this.y; g.position.x = this.pos.x; g.position.z = this.pos.z; g.rotation.y = this.heading;
     if (this.riding) {
-      g.position.y = this.y + 0.02; g.rotation.z = this.leanZ || 0;
+      // 멈추면 왼발 쪽으로 살짝 기울여 선다. 몸은 낮은 안장에 맞춰 DROP 만큼 내리고, 바퀴가 닿은 자리를 축으로 기운다
+      var foot = this.v > 0.2 ? 0 : 1; this.footK = dt ? (this.footK || 0) + (foot - (this.footK || 0)) * Math.min(1, dt * 7) : foot;
+      var ln = (this.leanZ || 0) - 0.2 * this.footK, dw = DROP * (g.scale.y || 1);
+      g.rotation.z = ln; g.position.y = this.y - dw * Math.cos(ln); g.position.x += dw * Math.sin(ln) * Math.cos(this.heading); g.position.z -= dw * Math.sin(ln) * Math.sin(this.heading);
       var J = rig.joints;
       if (J) {
         if (J.neck) J.neck.rotation.y = this.look || 0;
@@ -104,7 +107,7 @@ TG.Walker = function (scene, city, terrain, cfg, opts) {
           J.hpR.rotation.x = -1.0 - 0.30 * sR; J.knR.rotation.x = 1.45 + 0.40 * sR;
           J.hpL.rotation.z = 0.20; J.hpR.rotation.z = -0.20;
         } else {
-          J.hpL.rotation.x = -0.35; J.knL.rotation.x = 0.25; J.hpL.rotation.z = 0.32;   // 왼발 땅에
+          J.hpL.rotation.x = -0.06; J.knL.rotation.x = 0.06; J.hpL.rotation.z = 0.24;   // 왼발 땅에
           J.hpR.rotation.x = -1.0; J.knR.rotation.x = 1.55; J.hpR.rotation.z = -0.20;
         }
       }
