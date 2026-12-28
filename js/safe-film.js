@@ -20,8 +20,10 @@
 TG.SafeFilm = function (cv, UI, o) {
   o = o || {}; var T3 = THREE, HP = Math.PI / 2, self = this, L = TG.RealLook.open(cv, { q: o.q || 'high', keep: o.keep }), S = L.scene, cam = L.camera, A = TG.RealMood, V = new T3.Vector3(), au = o.mute ? null : TG.audio;
   if (TG.KidFace) TG.KidFace.auto = false;   // 여기서는 표정까지 직접 정한다(kid)
-  var st = self.stage = new TG.SafeStage(L), RC = self.RC = new TG.RealCars(L, 40), PP = self.PP = new TG.RealPeople(L), patrol = {}, pool = {}, fall = null, mood = '', lights = A.lights(L, 40);
+  var st, own; function build() { var a = S.children.slice(); st = self.stage = new TG.SafeStage(L); own = S.children.filter(function (o) { return a.indexOf(o) < 0; }); } if (o.near) L.near = o.near; build(); var RC = self.RC = new TG.RealCars(L, 40), PP = self.PP = new TG.RealPeople(L), patrol = {}, pool = {}, fall = null, mood = '', lights = A.lights(L, 40);
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; } function sm(t) { t = cl(t, 0, 1); return t * t * (3 - 2 * t); } function mix(a, b, k) { return a + (b - a) * k; } function wrap(a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+  // 내 둘레 자료(js/near.js)가 오면 무대만 다시 짓는다. 고르기 화면에서만 부른다
+  self.near = function (N) { own.forEach(function (o) { S.remove(o); if (o.geometry) o.geometry.dispose(); var m = o.material; if (m && (o.userData.wall || (m.map && m.map.image && m.map.image.width === 1024 && m.map.image.height === 200))) ['map', 'normalMap', 'roughnessMap'].forEach(function (k) { if (m[k]) m[k].dispose(); }); }); L.near = N || null; build(); var k = mood.split('|'); mood = ''; self.setMood(k[0] || 'day', k[1] ? +k[1] || undefined : undefined, k[2] ? +k[2] || undefined : undefined); };
   self.L = L; self.sm = sm; self.UI = UI; TG.Humans.kinds.senior = { data: 'p_em', height: 1.66 }; TG.Humans.kinds.seniorf = { data: 'p_ef', height: 1.54 }; TG.Humans.kinds.teen = { data: 'p_k', height: 1.60 }; TG.Humans.kinds.teenf = { data: 'p_kf', height: 1.56 };
 
   // ───────── 사람 ─────────
