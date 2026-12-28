@@ -86,17 +86,17 @@
   TG.sigBody = function (gb, x, y, z, yaw, cols, rows, m, depth, color, box) {
     var s = Math.sin(yaw), c = Math.cos(yaw), k = m / 0.355, i, j, q;
     function P(a, b, d) { return [x + a * c + d * s, y + b, z - a * s + d * c]; }
-    function two(p0, p1, p2, p3, n) { gb.quad(p0, p1, p2, p3, n, color); gb.quad(p3, p2, p1, p0, [-n[0], -n[1], -n[2]], color); }
+    function two(p0, p1, p2, p3) { var a = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], b = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]], n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(n[0], n[1], n[2]) || 1; n = [n[0] / l, n[1] / l, n[2] / l]; gb.quad(p0, p1, p2, p3, n, color); gb.quad(p3, p2, p1, p0, [-n[0], -n[1], -n[2]], color); }   // 안팎 두 면 — 법선은 감는 방향에서 낸다
     var o = P(0, 0, -depth / 2 - 0.02); gb.box(o[0], o[1], o[2], cols * m, rows * m, depth - 0.04, color, { rotY: yaw });
     for (i = 0; i < cols; i++) for (j = 0; j < rows; j++) {
       var cx = (i - (cols - 1) / 2) * m, cy = ((rows - 1) / 2 - j) * m; o = P(cx, cy, -depth - 0.012 * k); gb.box(o[0], o[1], o[2], m * 0.86, m * 0.86, 0.03 * k, color, { rotY: yaw });   // 뒤뚜껑
       if (box) {
         var h = m * 0.47, L = 0.17 * k, l = 0.05 * k;
-        two(P(cx - h, cy + h, -0.02), P(cx + h, cy + h, -0.02), P(cx + h, cy + h * 0.94, L), P(cx - h, cy + h * 0.94, L), [0, 1, 0]);
-        [-1, 1].forEach(function (g) { two(P(cx + g * h, cy + h, -0.02), P(cx + g * h, cy - h * 0.8, -0.02), P(cx + g * h, cy - h * 0.8, l), P(cx + g * h, cy + h * 0.94, L), [g * c, 0, -g * s]); });
+        two(P(cx - h, cy + h, -0.02), P(cx + h, cy + h, -0.02), P(cx + h, cy + h * 0.94, L), P(cx - h, cy + h * 0.94, L));
+        [-1, 1].forEach(function (g) { two(P(cx + g * h, cy + h, -0.02), P(cx + g * h, cy - h * 0.8, -0.02), P(cx + g * h, cy - h * 0.8, l), P(cx + g * h, cy + h * 0.94, L)); });
       } else {
         var R = 0.166 * k, N = 10, a0 = -0.42, a1 = Math.PI + 0.42, V = function (t) { var a = a0 + (a1 - a0) * t, e = 0.10 + 0.13 * Math.max(0, Math.sin(a)); return [Math.cos(a), Math.sin(a), e * k]; };
-        for (q = 0; q < N; q++) { var u = V(q / N), v = V((q + 1) / N), ma = (u[0] + v[0]) / 2, mb = (u[1] + v[1]) / 2; two(P(cx + u[0] * R, cy + u[1] * R, -0.02), P(cx + u[0] * R, cy + u[1] * R, u[2]), P(cx + v[0] * R, cy + v[1] * R, v[2]), P(cx + v[0] * R, cy + v[1] * R, -0.02), [ma * c, mb, -ma * s]); }
+        for (q = 0; q < N; q++) { var u = V(q / N), v = V((q + 1) / N); two(P(cx + u[0] * R, cy + u[1] * R, -0.02), P(cx + u[0] * R, cy + u[1] * R, u[2]), P(cx + v[0] * R, cy + v[1] * R, v[2]), P(cx + v[0] * R, cy + v[1] * R, -0.02)); }
       }
     }
   };
@@ -127,7 +127,7 @@ TG.GeoBuilder.prototype.tube = function (a, b, r0, r1, seg, color) {
     this.pos.push(a[0] + nx * r0, a[1] + ny * r0, a[2] + nz * r0); this.nor.push(nx, ny, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
     this.pos.push(b[0] + nx * r1, b[1] + ny * r1, b[2] + nz * r1); this.nor.push(nx, ny, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
   }
-  for (i = 0; i < seg; i++) { var k = base + i * 2; this.idx.push(k, k + 1, k + 3, k, k + 3, k + 2); }
+  for (i = 0; i < seg; i++) { var k = base + i * 2; this.idx.push(k, k + 3, k + 1, k, k + 2, k + 3); }   // (v0.10.210) 감는 방향이 안쪽이라 관의 속면이 보였다(아래가 햇빛 받은 색)
   this.n += (seg + 1) * 2;
   for (var e = 0; e < 2; e++) {   // 마개
     var P = e ? b : a, R = e ? r1 : r0, sg = e ? 1 : -1, cb = this.n;
