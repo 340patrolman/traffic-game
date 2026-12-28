@@ -29,14 +29,14 @@ TG.RealDuty = function (L, ui) {
     var SH = [0xdfe5ea, 0x39506b, 0x8b3a3f, 0x5f7f6a, 0xc9a26b, 0x2d2f34, 0x9fb7cf, 0xe7ddd0], PT = [0x23262c, 0x3a4a63, 0x6b6257, 0x2b3140], n = L.q === 'low' ? 5 : L.q === 'mid' ? 8 : 12, r = TG.makeRNG(77);
     for (var i = 0; i < n; i++) { var p = PP.make('civilian', { shirt: SH[i % 8], pants: PT[i % 4], female: i % 2 === 1, ph: r() }); p.sp = 1.2 + r() * 0.3; p.kind2 = i % 3 === 2 ? 'walk' : 'cross'; p.walkSp = 0; if (p.kind2 === 'walk') { p.x = -110 + r() * 74; p.z = 25.6 + r() * 1.6; p.dir = r() < 0.5 ? 1 : -1; } else { p.leg = i % 2 ? 'WE' : 'S'; p.side = r() < 0.5 ? 1 : -1; p.lane = (r() - 0.5) * 3.4; atCorner(p); } folk.push(p); }
   }
-  function atCorner(p) { if (p.leg === 'WE') { p.x = -24.2 + p.lane * 0.7; p.z = p.side * (22.2 + Math.abs(p.lane) * 0.5); p.h = p.side > 0 ? Math.PI : 0; } else { p.x = p.side * 21.0; p.z = 23.9 + p.lane * 0.6; p.h = p.side > 0 ? -HP : HP; if (p.side < 0) p.x = -21.6; } p.on = false; p.y = 0.15; }
+  function atCorner(p) { var z = p.leg === 'WE', at = z ? -24.2 + p.lane * 0.7 : 23.9 + p.lane * 0.6, v = stage.stand(z ? 'z' : 'x', at, p.side); p.x = z ? at : v; p.z = z ? v : at; p.h = z ? (p.side > 0 ? Math.PI : 0) : p.side > 0 ? -HP : HP; p.len = Math.abs(v - stage.stand(z ? 'z' : 'x', at, -p.side)); p.on = false; p.y = stage.floorAt(p.x, p.z); }   // 둥근 모퉁이에서도 연석 안쪽 보도에 선다(v0.10.212)
   function folks(dt) {
     var W = flow.walkers; W.length = 0; folk.forEach(function (p) {
       if (p.kind2 === 'walk') { p.v = p.sp; p.x += p.dir * p.v * dt; p.h = p.dir * HP; p.y = 0.15; if (p.x > -34) p.dir = -1; if (p.x < -118) p.dir = 1; return; }
-      var len = p.leg === 'WE' ? 40.6 : 37.4, go = flow.sig.walk === p.leg && flow.sig.walkLeft > len / 1.72 + 0.5;
+      var len = p.len, go = flow.sig.walk === p.leg && flow.sig.walkLeft > len / 1.72 + 0.5;
       if (!p.on) { p.v = 0; if (go) { if (!p.wait) p.wait = 0.4 + (p.id = (p.id || 0) * 0 + Math.abs(p.lane)) * 0.5; p.wait -= dt; if (p.wait <= 0) { p.on = true; p.wait = 0; p.cv = cl(len / Math.max(8, flow.sig.walkLeft - 1.6), 1.2, 1.78); p.run = 0; } } else p.wait = 0; return; }
-      p.v += (p.cv - p.v) * Math.min(1, dt * 3); p.run += p.v * dt; var d = -p.side; if (p.leg === 'WE') p.z += d * p.v * dt; else p.x += d * p.v * dt; var q = p.leg === 'WE' ? Math.abs(p.z) : Math.abs(p.x + (p.leg === 'S' ? 0.4 : 0)), edge = p.leg === 'WE' ? 20.4 : 18.6; p.y = q > edge ? 0.15 : 0.0; W.push({ x: p.x, z: p.z, vx: p.leg === 'WE' ? 0 : d * p.v, vz: p.leg === 'WE' ? d * p.v : 0, r: 0.35, person: true });
-      if (p.run >= len + 3) { p.side = -p.side; p.on = false; p.v = 0; var kx = p.x, kz = p.z; atCorner(p); p.x = kx; p.z = kz; }
+      p.v += (p.cv - p.v) * Math.min(1, dt * 3); p.run += p.v * dt; var d = -p.side; if (p.leg === 'WE') p.z += d * p.v * dt; else p.x += d * p.v * dt; p.y += (stage.floorAt(p.x, p.z) - p.y) * (1 - Math.exp(-dt * 14)); W.push({ x: p.x, z: p.z, vx: p.leg === 'WE' ? 0 : d * p.v, vz: p.leg === 'WE' ? d * p.v : 0, r: 0.35, person: true });
+      if (p.run >= len) { p.side = -p.side; p.v = 0; atCorner(p); }
     });
   }
 
@@ -78,7 +78,7 @@ TG.RealDuty = function (L, ui) {
 
   // ───── 걷는 사람 ─────
   function walkTo(p, x, z, sp, dt) { var dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz); if (d < 0.12) { p.v += (0 - p.v) * Math.min(1, dt * 10); if (p.v < 0.05) p.v = 0; return true; } var h = Math.atan2(dx, dz); p.h += cl(wrap(h - p.h), -5 * dt, 5 * dt); var tv = Math.min(sp, d * 2.4 + 0.15) * Math.max(0.15, Math.cos(wrap(h - p.h))); p.v += (tv - p.v) * Math.min(1, dt * 5); var m = Math.min(p.v * dt, d); p.x += Math.sin(p.h) * m; p.z += Math.cos(p.h) * m; ground(p); return false; }
-  function ground(p) { p.y = p.z > 20.5 && !(p.x > -105.5 && p.x < -82 && p.z < 23.3) && !(p.x > -111 && p.x < -76 && p.z < 20.3 + 3 * Math.min(1, Math.min((p.x + 111) / 5.5, (-76 - p.x) / 6))) ? 0.15 : 0; }
+  function ground(p) { p.y = stage.floorAt(p.x, p.z); }
   function turn(p, h, dt) { p.h += cl(wrap(h - p.h), -4 * dt, 4 * dt); }
   function lay(p, i) { done[i] = true; placed++; PP.cones.push({ x: C[i].x, y: 0, z: C[i].z, h: (i * 1.7) % 1.5 }); flow.obstacles.push({ x: C[i].x, z: C[i].z, r: 0.2 }); flow.closed = C.reduce(function (n, c, k) { return n + (done[k] && c.g === 'diag' ? 1 : 0); }, 0); p.n = Math.max(0, p.n - 1); ui.sound('cone'); }
   function helpers(dt) {
