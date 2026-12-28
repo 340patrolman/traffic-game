@@ -281,7 +281,7 @@ TG.Character = (function () {
       else if (a.faceTo !== undefined) { var dh2 = TG.wrapAngle(a.faceTo - a.heading); a.heading += dh2 * Math.min(1, dt * 5); }
       a.v += (want - a.v) * Math.min(1, dt * 7); var f = a.forward(); a.pos.x += f[0] * a.v * dt; a.pos.z += f[1] * a.v * dt; a.vF = a.v; a.telemetry.speed = a.v;
       if (a.hand > 0) a.hand -= dt;
-      rig.baseY = terrain ? terrain.heightAt(a.pos.x, a.pos.z) : 0; rig.group.position.x = a.pos.x; rig.group.position.z = a.pos.z; rig.group.rotation.y = a.heading;
+      rig.baseY = !terrain ? 0 : terrain.footAt ? terrain.footAt(a.pos.x, a.pos.z, rig.baseY, dt) : terrain.heightAt(a.pos.x, a.pos.z); rig.group.position.x = a.pos.x; rig.group.position.z = a.pos.z; rig.group.rotation.y = a.heading;
       animate(rig, { speed: a.v, moving: a.v > 0.12, hand: a.hand, gesture: a.gesture, look: a.look, lookScan: a.lookScan, talking: talking, smile: a.smile }, dt);
     };
     a.dispose = function () { scene.remove(rig.group); };
