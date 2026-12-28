@@ -152,7 +152,7 @@ TG.IncidentScene = function (game) {
       })(off, 8 + (100 - 8) * (k / (m - 1 || 1)));
     }
     if (!S.group) { S.group = new THREE.Group(); scene.add(S.group); }
-    var got = reuse(list); S.cones = list.map(function (o, k) { var m = got[k]; if (m) { m.position.x = o.p.x; m.position.z = o.p.z; } else { m = coneMesh(o.p.x, o.p.z, k % 2 === 0); S.group.add(m); } return m; });
+    var got = reuse(list); S.cones = list.map(function (o, k) { var m = got[k]; if (m) { m.position.set(o.p.x, padY(o.p.x, o.p.z), o.p.z); } else { m = coneMesh(o.p.x, o.p.z, k % 2 === 0); S.group.add(m); } return m; });
     return { cones: list.length - old, total: list.length };
   }
   // 순찰차가 더 와서 보유량이 늘면 라바콘도 더 놓는다
@@ -176,13 +176,14 @@ TG.IncidentScene = function (game) {
   self.forCar = function (car) { return (S && S.car === car) ? S : null; };
 
   // 라바콘 하나 — 야광 띠(흰 테)를 두른 원뿔. T-Book 「야광 라바콘 50% 이상 비율 유지(야간 대비)」
+  function padY(x, z) { var T = city.terrain, s = T && T.slabAt ? T.slabAt(x, z) : null; return s === null ? 0 : s; }   // (v0.10.209) 놓는 자리의 그려진 바닥 — 받침이 아스팔트에 잠겼다
   function coneMesh(x, z, glow) {
     var gb = new TG.GeoBuilder();
     gb.cylinder(0, 0, 0, 0.26, 0.06, 0.72, 8, 0xff7a00, true);
     gb.box(0, 0.02, 0, 0.5, 0.04, 0.5, 0x2a2e33, {});
     gb.cylinder(0, 0.32, 0, 0.183, 0.151, 0.13, 8, glow ? 0xfdfdf5 : 0xf2f2f2, false);
     var m = new THREE.Mesh(gb.build(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: glow ? 0x554400 : 0x000000 }));
-    m.position.set(x, 0, z);
+    m.position.set(x, padY(x, z), z);
     return m;
   }
   // 불꽃신호기 — 붉은 통 + 타오르는 빛. 점화 후 200m 가시거리(laws 문구)
@@ -191,7 +192,7 @@ TG.IncidentScene = function (game) {
     gb.cylinder(0, 0, 0, 0.05, 0.05, 0.42, 6, 0xb2231f, true);
     gb.cylinder(0, 0.42, 0, 0.09, 0.02, 0.16, 6, 0xffd23f, true);
     var m = new THREE.Mesh(gb.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
-    m.position.set(x, 0, z);
+    m.position.set(x, padY(x, z), z);
     var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: TG.tex.flare ? TG.tex.flare() : null, color: 0xffa33a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
     s.scale.set(2.6, 2.6, 1); s.position.set(0, 0.75, 0); m.add(s); m.userData.glow = s;
     return m;
@@ -533,7 +534,7 @@ TG.IncidentScene = function (game) {
       gb.box(Math.cos(th) * R, R + Math.sin(th) * R, -0.08, 0.030, 0.030, 0.030, 0x2a2e33, {});
     }
     var m = new THREE.Mesh(gb.build(), new THREE.MeshLambertMaterial({ vertexColors: true }));
-    m.position.set(x, 0.42, z); m.rotation.y = hd;
+    m.position.set(x, 0.42 + padY(x, z), z); m.rotation.y = hd;
     return m;
   }
   // 고장차 **앞 범퍼 홀** 자리(견인고리가 끼워지는 곳)
@@ -590,14 +591,14 @@ TG.IncidentScene = function (game) {
       car.pos.x -= dx / d * pull; car.pos.z -= dz / d * pull;
       var want = Math.atan2(-dx / d, -dz / d);
       car.heading += TG.wrapAngle(want - car.heading) * Math.min(1, dt * 2.4);
-      if (car.mesh) { car.mesh.position.set(car.pos.x, car.y || 0, car.pos.z); car.mesh.rotation.y = car.heading; }
+      if (car.mesh) { car.mesh.position.set(car.pos.x, (car.y || 0) + (car.lift || 0), car.pos.z); car.mesh.rotation.y = car.heading; }
     }
     // 줄 그리기
     // 줄은 **견인고리(범퍼 홀)** 에서 나온다 — 차 중심이 아니다
     var hk = hookSpot(car);
-    if (TOW.hook) { TOW.hook.position.set(hk.x, 0.42, hk.z); TOW.hook.rotation.y = car.heading; }
+    if (TOW.hook) { TOW.hook.position.set(hk.x, 0.42 + (car.lift || 0), hk.z); TOW.hook.rotation.y = car.heading; }
     var mx = (hx + hk.x) / 2, mz = (hz + hk.z) / 2, len = Math.max(0.2, Math.hypot(hk.x - hx, hk.z - hz));
-    TOW.rope.position.set(mx, 0.40, mz); TOW.rope.scale.set(1, 1, len); TOW.rope.rotation.y = Math.atan2(hk.x - hx, hk.z - hz);
+    TOW.rope.position.set(mx, 0.40 + (car.lift || 0), mz); TOW.rope.scale.set(1, 1, len); TOW.rope.rotation.y = Math.atan2(hk.x - hx, hk.z - hz);
     // 끌고 갈 수 있는 속도(넘기면 줄이 끊긴다) — laws 의 tow.speedKmh(시행규칙 §20 2호 매시 25km 이내). 자료를 못 읽었으면 종전 게임 설계값 20. 여유 2km/h 는 게임 설계값.
     if (pl.speedKmh() > (towLimit() || 20) + 2) { self.towCut(); return { cut: true }; }
     // 갓길·안전지대에 닿았는가

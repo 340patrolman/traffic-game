@@ -399,7 +399,7 @@ TG.BikeClass = function (game) {
     if (on && !passenger && TG.Character && TG.Character.build) {
       passenger = TG.Character.build('kid', { shirt: 0xf2b134 });
       if (TG.Character.pose) TG.Character.pose(passenger, 'ride');
-      passenger.group.position.set(0, 0.46, -0.72);         // 자전거 메시는 사람보다 0.3m 앞에(v0.10.56) 붙어 있다(walker.setBike) — 탄 사람 0.45m 뒤
+      passenger.group.position.set(0, -0.40, -0.86);        // 자전거 좌표(배율 0.75) 기준 — 탄 사람과 같은 높이보다 조금 낮게, 0.4m 뒤 짐받이에(v0.10.209 · 전에는 등 위에 떠 있었다)
       passenger.group.scale.setScalar(1.3);                     // 어린이 리그(0.62배)를 청소년 키로 — 앞사람보다 조금 낮게 앉는다
       W.bike.add(passenger.group); if (TG.Humans && TG.Humans.fit) TG.Humans.fit(passenger, 1.55);
     }

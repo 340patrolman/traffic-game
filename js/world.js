@@ -244,7 +244,10 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
     }
     city.blocks.forEach(function (b) { slab(b.x0, b.z0, b.x1, b.z1); });
     var o0 = xs[0] - hV[0], o1 = xs[xs.length - 1] + hV[xs.length - 1], p0 = zs[0] - hH[0], p1 = zs[zs.length - 1] + hH[zs.length - 1];
-    slab(o0 - SW, p0 - SW, o1 + SW, p0); slab(o0 - SW, p1, o1 + SW, p1 + SW); slab(o0 - SW, p0, o0, p1); slab(o1, p0, o1 + SW, p1);
+    // (v0.10.209) 둘레 보도는 시내 밖으로 나가는 길에서 끊는다 — 전에는 폭 3m · 높이 20cm 보도판이 그 길을 가로질러 차가 뚫고 지나갔다
+    function rim(ax, a0, a1, put) { var arr = ax === 'v' ? xs : zs, hf = ax === 'v' ? hV : hH, at = a0; for (var q = 0; q < arr.length; q++) { if (!city.hasStub(ax, q, 0)) continue; if (arr[q] - hf[q] > at + 0.4) put(at, arr[q] - hf[q]); at = arr[q] + hf[q]; } if (a1 > at + 0.4) put(at, a1); }
+    rim('v', o0 - SW, o1 + SW, function (a, b) { slab(a, p0 - SW, b, p0); slab(a, p1, b, p1 + SW); });
+    rim('h', p0, p1, function (a, b) { slab(o0 - SW, a, o0, b); slab(o1, a, o1 + SW, b); });
     var walkMat = new THREE.MeshLambertMaterial({ map: TG.tex.paving(), vertexColors: true }); TG.mats.road.push(walkMat);
     addMesh(walk.build(), SK ? SK.walk() : walkMat, false, true);
     if (SK && !lot.empty()) addMesh(lot.build(), SK.lot(), false, true);
