@@ -103,15 +103,15 @@ TG.Inflow = function (G, scene, ox, oz) {
   }
   // 신호등: 건너편 기둥에서 차로 위로 뻗은 팔. 신호판은 들어오는 차를 본다
   function signalsOf(g, defs) {
-    var steel = [], heads = {};
+    var steel = [], heads = {}, sb = new TG.GeoBuilder();
     ['N', 'W', 'S', 'E'].forEach(function (a, k) {
       var d = defs[a], h = [0, Math.PI / 2, Math.PI, -Math.PI / 2][k], f = [Math.sin(h), Math.cos(h)], r = [-f[1], f[0]], F = d.far || 25;
       var W = function (fw, lat) { return [f[0] * fw + r[0] * lat, f[1] * fw + r[1] * lat]; }, a0 = W(F, d.pole), a1 = W(F, d.lat[0] - 1.2);
       steel.push([a0[0] - 0.13, a0[0] + 0.13, 0, 6.9, a0[1] - 0.13, a0[1] + 0.13]);
       steel.push([Math.min(a0[0], a1[0]) - 0.07, Math.max(a0[0], a1[0]) + 0.07, 6.6, 6.78, Math.min(a0[1], a1[1]) - 0.07, Math.max(a0[1], a1[1]) + 0.07]);
-      heads[a] = d.lat.map(function (lt) { var m = new T3.Mesh(new T3.PlaneGeometry(2.9, 0.82), new T3.MeshBasicMaterial({ map: TG.tex.signalHead('red'), side: T3.DoubleSide })), w = W(F - 0.16, lt); m.position.set(w[0], 6.1, w[1]); m.rotation.y = h + Math.PI; g.add(m); return m; });
+      heads[a] = d.lat.map(function (lt) { var m = new T3.Mesh(new T3.PlaneGeometry(2.4, 0.6), new T3.MeshBasicMaterial({ map: TG.tex.signalHead('red'), toneMapped: false })), w = W(F - 0.16, lt); m.position.set(w[0], 6.1, w[1]); m.rotation.y = h + Math.PI; g.add(m); TG.sigBody(sb, w[0], 6.1, w[1], h + Math.PI, 4, 1, 0.6, 0.24, 0x050607); return m; });
     });
-    g.add(boxes(steel, lam({ color: 0x59616b }), 99)); return heads;
+    g.add(boxes(steel, lam({ color: 0x59616b }), 99)); g.add(new T3.Mesh(sb.build(), lam({ vertexColors: true }))); return heads;
   }
   function boxGrid(p, e0, s0, e1, s1) {   // 교차로 안 흰 격자(정차금지지대 그림)
     var g = 4.2, n = Math.ceil((e1 - e0 + s1 - s0) / g);
