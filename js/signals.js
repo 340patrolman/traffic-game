@@ -279,19 +279,19 @@ TG.Signals = function (city, world, cfg) {
   }
 
   var mats = {
-    green: new THREE.MeshBasicMaterial({ map: TG.tex.signalHead('greenLeft') }),
-    yellow: new THREE.MeshBasicMaterial({ map: TG.tex.signalHead('yellow') }),
-    red: new THREE.MeshBasicMaterial({ map: TG.tex.signalHead('red') }),
-    straight: new THREE.MeshBasicMaterial({ map: TG.tex.signalHead('green') }),     // 보호 좌회전 교차로의 직진 현시: 녹색만
-    left: new THREE.MeshBasicMaterial({ map: TG.tex.signalHead('redLeft') }),       // 좌회전 현시: 적색 + 좌회전 화살표
+    green: new THREE.MeshBasicMaterial({ map: TG.tex.signalHead('greenLeft'), toneMapped: false }),
+    yellow: new THREE.MeshBasicMaterial({ map: TG.tex.signalHead('yellow'), toneMapped: false }),
+    red: new THREE.MeshBasicMaterial({ map: TG.tex.signalHead('red'), toneMapped: false }),
+    straight: new THREE.MeshBasicMaterial({ map: TG.tex.signalHead('green'), toneMapped: false }),     // 보호 좌회전 교차로의 직진 현시: 녹색만
+    left: new THREE.MeshBasicMaterial({ map: TG.tex.signalHead('redLeft'), toneMapped: false }),       // 좌회전 현시: 적색 + 좌회전 화살표
   };
   // 보행 신호등: 적색 서 있는 사람 / 녹색 걷는 사람 + 잔여 시간 숫자(한국식 잔여시간 표시기). 보행 녹색의 점멸 토막(횡단 거리에 비례 — v0.9.48) 동안 녹색이 깜빡인다.
-  var pedMats = { stop: new THREE.MeshBasicMaterial({ map: TG.tex.pedHead(false) }), off: new THREE.MeshBasicMaterial({ map: TG.tex.pedHead(true, -1) }) };
-  function pedMat(remain) { var n = Math.max(1, Math.ceil(remain)), k = 'w' + n; if (!pedMats[k]) pedMats[k] = new THREE.MeshBasicMaterial({ map: TG.tex.pedHead(true, n) }); return pedMats[k]; }
+  var pedMats = { stop: new THREE.MeshBasicMaterial({ map: TG.tex.pedHead(false), toneMapped: false }), off: new THREE.MeshBasicMaterial({ map: TG.tex.pedHead(true, -1), toneMapped: false }) };
+  function pedMat(remain) { var n = Math.max(1, Math.ceil(remain)), k = 'w' + n; if (!pedMats[k]) pedMats[k] = new THREE.MeshBasicMaterial({ map: TG.tex.pedHead(true, n), toneMapped: false }); return pedMats[k]; }
   // 점멸의 꺼진 순간: 사람만 꺼지고 숫자는 남는다(실물 잔여시간 표시기와 같다)
-  function pedMatOff(remain) { var n = Math.max(1, Math.ceil(remain)), k = 'o' + n; if (!pedMats[k]) pedMats[k] = new THREE.MeshBasicMaterial({ map: TG.tex.pedHead(true, n, true) }); return pedMats[k]; }
+  function pedMatOff(remain) { var n = Math.max(1, Math.ceil(remain)), k = 'o' + n; if (!pedMats[k]) pedMats[k] = new THREE.MeshBasicMaterial({ map: TG.tex.pedHead(true, n, true), toneMapped: false }); return pedMats[k]; }
   // 적색 대기: 다음 녹색까지 남은 초를 적색 숫자로(두 자리까지). 100 이상은 빈 판
-  function pedMatWait(wait) { var n = Math.ceil(wait); if (n < 1 || n > 99) return pedMats.stop; var k = 'r' + n; if (!pedMats[k]) pedMats[k] = new THREE.MeshBasicMaterial({ map: TG.tex.pedHead(false, n) }); return pedMats[k]; }
+  function pedMatWait(wait) { var n = Math.ceil(wait); if (n < 1 || n > 99) return pedMats.stop; var k = 'r' + n; if (!pedMats[k]) pedMats[k] = new THREE.MeshBasicMaterial({ map: TG.tex.pedHead(false, n), toneMapped: false }); return pedMats[k]; }
 
   // 축별 상태. axis 'v' = 남북 도로(x 고정) 위를 달리는 차량, 'h' = 동서.
   // 교차로마다 남북 녹색 gv · 동서 녹색 gh 가 다르다. 한 주기 = gv + Y + R + gh + Y + R.

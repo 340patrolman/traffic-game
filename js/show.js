@@ -856,7 +856,7 @@ TG.Show = function (G) {
     G.player.mesh.visible = false; officer(false);
     S.inflow.enter(st.id);
     S.il = (ILAB[st.id] || []).map(function (a, k) { if (!T[k]) return null; return { m: label(T[k], a[0], a[1], a[2], a[3]), ph: a[4] }; }).filter(Boolean);
-    S.isig = null; if (st.id === 'signal') { S.isig = new THREE_.Sprite(new THREE_.SpriteMaterial({ map: TG.tex.signalHead('red'), depthTest: false, sizeAttenuation: false })); S.isig.scale.set(0.42, 0.118, 1); S.isig.renderOrder = 21; var sp = P(4, -22); S.isig.position.set(sp.x, 11, sp.z); S.labels.add(S.isig); }   // 신호 장면은 신호등을 크게 띄운다
+    S.isig = null; if (st.id === 'signal') { S.isig = new THREE_.Sprite(new THREE_.SpriteMaterial({ map: TG.tex.signalHead('red'), toneMapped: false, depthTest: false, sizeAttenuation: false })); S.isig.scale.set(0.42, 0.105, 1); S.isig.renderOrder = 21; var sp = P(4, -22); S.isig.position.set(sp.x, 11, sp.z); S.labels.add(S.isig); }   // 신호 장면은 신호등을 크게 띄운다
     S.icop = false; inflowLabels({ ph: 0, t: 0, done: false, sg: { W: 'red' } });
   }
   function inflowLabels(R) {

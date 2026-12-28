@@ -157,31 +157,50 @@ TG.tex = (function () {
     return (cache[key] = toTexture(c, 1, 1));
   }
 
-  // 4구 신호등 머리: [적, 황, 좌회전 화살표, 녹]. 가로 배치.
+  // ───── 신호등(v0.10.210) — 도로교통법 시행규칙 별표 3 「만드는 방식」 그림·치수대로(원문 대조 2026-12-28 · 2024. 9. 20. 개정본) ─────
+  //  한 칸 355×355mm · 렌즈 지름 300mm · 가로형 사색등 1420×355(적·황·화살표·녹) · 화살표 = 꺾쇠 + 떨어진 막대 ·
+  //  보행등 사람 키 240mm(서 있는 사람 폭 106 · 걷는 사람 폭 160, 왼쪽을 보고 걷는다). 등 색·LED 알 무늬는 눈으로 맞춘 설계값.
+  var SIG_ON = { r: ['#ff8a72', '#ff2417', '#e01008'], y: ['#ffe9a0', '#ffb20a', '#ee8c00'], g: ['#b8ffe0', '#14e58e', '#00bf74'] }, SIG_OFF = { r: '#1f0908', y: '#201806', g: '#061a13' };
+  function sigTex(c) { var t = toTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t; }   // 화면 출력이 sRGB 라 이것이 없으면 검은 몸통이 회색으로 뜬다
+  function sigDots(g, x0, y0, w, h, p, col) { g.fillStyle = col; for (var y = y0 + p / 2, k = 0; y < y0 + h; y += p * 0.87, k++) for (var x = x0 + (k % 2 ? p : p / 2); x < x0 + w; x += p) { g.beginPath(); g.arc(x, y, p * 0.27, 0, 7); g.fill(); } }
+  function sigArrow(g, cx, cy, R) {   // 별표 3 의 왼쪽 화살표: 꺾쇠 하나 + 떨어진 막대 하나
+    g.beginPath(); g.moveTo(cx - 0.70 * R, cy); g.lineTo(cx - 0.20 * R, cy - 0.58 * R); g.lineTo(cx - 0.02 * R, cy - 0.44 * R); g.lineTo(cx - 0.38 * R, cy); g.lineTo(cx - 0.02 * R, cy + 0.44 * R); g.lineTo(cx - 0.20 * R, cy + 0.58 * R); g.closePath(); g.rect(cx - 0.10 * R, cy - 0.12 * R, 0.80 * R, 0.24 * R);
+  }
+  // 등 한 칸: (cx,cy) 가운데 · m 한 칸 크기 · k 색(r·y·g) · on · arrow
+  function sigLens(g, cx, cy, m, k, on, arrow) {
+    var R = m * 150 / 355, gr;
+    g.strokeStyle = '#24272b'; g.lineWidth = Math.max(1, m * 0.012); g.strokeRect(cx - m / 2 + m * 0.02, cy - m / 2 + m * 0.02, m * 0.96, m * 0.96);
+    g.fillStyle = '#030304'; g.beginPath(); g.arc(cx, cy, R * 1.09, 0, 7); g.fill();
+    g.save(); g.beginPath(); g.arc(cx, cy, R, 0, 7); g.clip();
+    if (on && !arrow) { gr = g.createRadialGradient(cx, cy, R * 0.05, cx, cy, R); gr.addColorStop(0, SIG_ON[k][0]); gr.addColorStop(0.55, SIG_ON[k][1]); gr.addColorStop(1, SIG_ON[k][2]); g.fillStyle = gr; g.fillRect(cx - R, cy - R, R * 2, R * 2); sigDots(g, cx - R, cy - R, R * 2, R * 2, R * 0.17, 'rgba(255,255,255,.20)'); }
+    else {
+      g.fillStyle = arrow ? '#07100d' : SIG_OFF[k]; g.fillRect(cx - R, cy - R, R * 2, R * 2); if (!arrow) sigDots(g, cx - R, cy - R, R * 2, R * 2, R * 0.17, 'rgba(255,255,255,.05)');
+      if (arrow) { if (on) { g.shadowColor = SIG_ON[k][1]; g.shadowBlur = R * 0.22; } g.fillStyle = on ? SIG_ON[k][1] : '#0d2a20'; sigArrow(g, cx, cy, R); g.fill(); g.shadowBlur = 0; if (on) { g.save(); sigArrow(g, cx, cy, R); g.clip(); sigDots(g, cx - R, cy - R, R * 2, R * 2, R * 0.13, 'rgba(225,255,242,.55)'); g.restore(); } }
+      gr = g.createLinearGradient(cx - R, cy - R, cx + R * 0.4, cy + R); gr.addColorStop(0, 'rgba(255,255,255,.10)'); gr.addColorStop(0.5, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(cx - R, cy - R, R * 2, R * 2);   // 꺼진 렌즈에 비친 하늘빛
+    }
+    g.restore();
+  }
+  // 가로형 사색등 앞면: [적, 황, 좌회전 화살표, 녹].
   function signalHead(state) {
     var key = 'sh:' + state;
     if (cache[key]) return cache[key];
-    var c = canvas(256, 72), g = c.getContext('2d');
-    g.fillStyle = '#1d2126'; g.fillRect(0, 0, 256, 72);
-    g.fillStyle = '#0d0f12'; g.fillRect(4, 4, 248, 64);
+    var c = canvas(1024, 256), g = c.getContext('2d'), k;
+    g.fillStyle = '#0c0d0f'; g.fillRect(0, 0, 1024, 256);
     var on = { red: state === 'red' || state === 'redLeft', yellow: state === 'yellow' || state === 'yellowLeft',   // yellowLeft = 직진만 먼저 끝나는 때(유입 조절 편)
                left: state === 'greenLeft' || state === 'redLeft' || state === 'yellowLeft', green: state === 'green' || state === 'greenLeft' };
-    function lamp(i, colorOn, isOn, arrow) {
-      var cx = 32 + i * 64, cy = 36;
-      if (isOn) { g.shadowColor = colorOn; g.shadowBlur = 18; } else g.shadowBlur = 0;
-      g.fillStyle = isOn ? colorOn : '#2a2f36';
-      if (arrow) {
-        g.beginPath();
-        g.moveTo(cx - 22, cy); g.lineTo(cx - 4, cy - 18); g.lineTo(cx - 4, cy - 7); g.lineTo(cx + 22, cy - 7);
-        g.lineTo(cx + 22, cy + 7); g.lineTo(cx - 4, cy + 7); g.lineTo(cx - 4, cy + 18); g.closePath(); g.fill();
-      } else { g.beginPath(); g.arc(cx, cy, 24, 0, Math.PI * 2); g.fill(); }
-      g.shadowBlur = 0;
-    }
-    lamp(0, '#ff3b30', on.red);
-    lamp(1, '#ffcc00', on.yellow);
-    lamp(2, '#34c759', on.left, true);
-    lamp(3, '#34c759', on.green);
-    return (cache[key] = toTexture(c));
+    sigLens(g, 128, 128, 256, 'r', on.red); sigLens(g, 384, 128, 256, 'y', on.yellow); sigLens(g, 640, 128, 256, 'g', on.left, true); sigLens(g, 896, 128, 256, 'g', on.green);
+    k = sigTex(c);
+    return (cache[key] = k);
+  }
+  // 등 하나짜리 그림(칸마다 따로 켜는 무대용 — 삼색등): k 색 · on · arrow
+  function signalLens(k, on, arrow) { var key = 'sl:' + k + (on ? 1 : 0) + (arrow ? 'a' : ''); if (cache[key]) return cache[key]; var c = canvas(128, 128), g = c.getContext('2d'); g.fillStyle = '#0c0d0f'; g.fillRect(0, 0, 128, 128); sigLens(g, 64, 64, 128, k, on, arrow); return (cache[key] = sigTex(c)); }
+  // 보행등의 사람(별표 3 그림의 윤곽): cx 가운데 · top 머리끝 · H 키 · 색은 fillStyle
+  var MAN_S = [[4, 21], [6, 28], [19, 32], [25, 42], [31, 92], [27, 97], [22, 93], [17, 52], [17, 100], [14, 156], [26, 160], [27, 166], [6, 166], [1, 104]],
+      MAN_W = [[-5, 21], [-7, 30], [-15, 47], [-45, 72], [-40, 81], [-11, 65], [-13, 92], [-34, 126], [-33, 160], [-45, 161], [-45, 168], [-25, 168], [-23, 130], [1, 105], [21, 136], [33, 161], [25, 166], [30, 172], [46, 161], [40, 150], [32, 131], [13, 92], [12, 56], [23, 93], [33, 90], [30, 64], [19, 33], [6, 28], [5, 21]];
+  function sigMan(g, walk, cx, top, H) {
+    var k = H / (walk ? 172 : 166), P = walk ? MAN_W : MAN_S.concat(MAN_S.slice().reverse().map(function (p) { return [-p[0], p[1]]; })), i;
+    g.beginPath(); for (i = 0; i < P.length; i++) g[i ? 'lineTo' : 'moveTo'](cx + P[i][0] * k, top + P[i][1] * k); g.closePath(); g.fill();
+    g.beginPath(); g.ellipse(cx, top + 11.5 * k, 10.5 * k, 11.5 * k, 0, 0, 7); g.fill();
   }
 
   // 보행 신호등(세로 2구): 위 = 적색 서 있는 사람, 아래 = 녹색 걷는 사람 + 잔여시간 숫자. n = -1 이면 둘 다 꺼짐(깜빡임 프레임)
@@ -202,30 +221,6 @@ TG.tex = (function () {
     '8': ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
     '9': ['01110', '10001', '10001', '01111', '00001', '00010', '01100']
   };
-  // 사람 그림을 LED 점으로 바꾼다 — 켜지면 밝은 점, 꺼지면 어두운 점 흔적(실물도 꺼진 LED 가 희미하게 보인다)
-  function ledMan(walking, on, colorOn) {
-    var key = 'ledman:' + walking + ':' + on + ':' + colorOn;
-    if (cache[key]) return cache[key];
-    var S = 48, src = canvas(S, S), g = src.getContext('2d');
-    g.fillStyle = '#fff'; g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 5.5;
-    var cx = 24, cy = 26;
-    g.beginPath(); g.arc(cx, cy - 15, 4.4, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.moveTo(cx, cy - 9); g.lineTo(cx, cy + 4); g.stroke();
-    if (walking) {
-      g.beginPath(); g.moveTo(cx, cy + 4); g.lineTo(cx - 8, cy + 18); g.moveTo(cx, cy + 4); g.lineTo(cx + 7, cy + 17); g.stroke();
-      g.beginPath(); g.moveTo(cx, cy - 6); g.lineTo(cx - 8, cy + 2); g.moveTo(cx, cy - 6); g.lineTo(cx + 8, cy - 1); g.stroke();
-    } else {
-      g.beginPath(); g.moveTo(cx - 3, cy + 4); g.lineTo(cx - 3, cy + 19); g.moveTo(cx + 3, cy + 4); g.lineTo(cx + 3, cy + 19); g.stroke();
-      g.beginPath(); g.moveTo(cx - 3, cy - 7); g.lineTo(cx - 7, cy + 5); g.moveTo(cx + 3, cy - 7); g.lineTo(cx + 7, cy + 5); g.stroke();
-    }
-    var px = g.getImageData(0, 0, S, S).data, out = canvas(S, S), o = out.getContext('2d'), P = 2.4;
-    o.fillStyle = on ? colorOn : '#262b31';
-    for (var y = P / 2; y < S; y += P) for (var x = P / 2; x < S; x += P) {
-      if (px[((y | 0) * S + (x | 0)) * 4 + 3] < 90) continue;
-      o.beginPath(); o.arc(x, y, P * 0.36, 0, Math.PI * 2); o.fill();
-    }
-    return (cache[key] = out);
-  }
   function ledDigits(g, text, x0, y0, w, h, color) {
     var cols = text.length * 5 + (text.length - 1), pitch = Math.min(w / cols, h / 7);
     var ox = x0 + (w - pitch * cols) / 2, oy = y0 + (h - pitch * 7) / 2;
@@ -234,22 +229,24 @@ TG.tex = (function () {
       var gl = DIG5x7[text.charAt(ci)]; if (!gl) continue;
       for (var r = 0; r < 7; r++) for (var cc = 0; cc < 5; cc++) {
         if (gl[r].charAt(cc) !== '1') continue;
-        g.beginPath(); g.arc(ox + (ci * 6 + cc + 0.5) * pitch, oy + (r + 0.5) * pitch, pitch * 0.38, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(ox + (ci * 6 + cc + 0.5) * pitch, oy + (r + 0.5) * pitch, pitch * 0.46, 0, Math.PI * 2); g.fill();
       }
     }
   }
   function pedHead(walk, n, manOff) {
     var key = 'ph3:' + walk + ':' + (n === undefined ? '' : n) + ':' + (manOff ? 1 : 0);
     if (cache[key]) return cache[key];
-    var W = 48, H = 144, c = canvas(W, H), g = c.getContext('2d');
-    g.fillStyle = '#15181c'; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#0b0d10';
-    for (var s = 0; s < 3; s++) g.fillRect(3, s * 48 + 3, W - 6, 42);   // 렌즈 칸
-    var redOn = !walk, greenOn = walk && !manOff && n !== -1;
-    g.drawImage(ledMan(false, redOn, '#ff3b30'), 0, 0);
-    g.drawImage(ledMan(true, greenOn, '#39d353'), 0, 48);
-    if (n > 0 && n < 100) ledDigits(g, String(n), 5, 96 + 7, W - 10, 34, walk ? '#39d353' : '#ff3b30');
-    return (cache[key] = toTexture(c));
+    var W = 112, c = canvas(W, W * 3), g = c.getContext('2d'), s, on = [!walk, walk && !manOff && n !== -1], H = W * 240 / 355;
+    g.fillStyle = '#0c0d0f'; g.fillRect(0, 0, W, W * 3);
+    for (s = 0; s < 3; s++) { g.strokeStyle = '#24272b'; g.lineWidth = 1.5; g.strokeRect(2, s * W + 2, W - 4, W - 4); g.fillStyle = '#050607'; g.fillRect(8, s * W + 8, W - 16, W - 16); }   // 네모난 등면
+    for (s = 0; s < 2; s++) {
+      var col = s ? 'g' : 'r', y = s * W + (W - H) / 2;
+      if (on[s]) { g.shadowColor = SIG_ON[col][1]; g.shadowBlur = 7; }
+      g.fillStyle = on[s] ? SIG_ON[col][1] : s ? '#0b1d17' : '#210e0d'; sigMan(g, !!s, W / 2, y, H); g.shadowBlur = 0;
+      if (on[s]) { g.save(); g.globalCompositeOperation = 'source-atop'; g.beginPath(); g.rect(8, s * W + 8, W - 16, W - 16); g.clip(); sigDots(g, W / 2 - H * 0.36, y, H * 0.72, H, 5.2, 'rgba(0,0,0,.16)'); g.restore(); }   // LED 알
+    }
+    if (n > 0 && n < 100) ledDigits(g, String(n).length < 2 ? '0' + n : String(n), 14, W * 2 + 24, W - 28, W - 48, walk ? SIG_ON.g[1] : SIG_ON.r[1]);
+    return (cache[key] = sigTex(c));
   }
 
   // 짧은 라벨(차량 문 「경찰」 등). 청색 글자, 투명 배경.
@@ -801,6 +798,6 @@ TG.tex = (function () {
     }
     return (cache[key] = toTexture(c));
   }
-  return { onEmblem: onEmblem, smoke: smoke, blob: blob, contactShadow: contactShadow, flare: flare, phoneScreen: phoneScreen, roadText: roadText, sign: sign, facade: facade, shopStrip: shopStrip, signalHead: signalHead, pedHead: pedHead, marker: marker, label: label, subwaySign: subwaySign, stoneLabel: stoneLabel, camSign: camSign, emblem: emblem, emblemEagle: emblemEagle, emblemPNG: emblemPNG, vestLabel: vestLabel, ctrlPlate: ctrlPlate, liverySide: liverySide, liveryRear: liveryRear, ledBoard: ledBoard, liveryHood: liveryHood,
+  return { onEmblem: onEmblem, smoke: smoke, blob: blob, contactShadow: contactShadow, flare: flare, phoneScreen: phoneScreen, roadText: roadText, sign: sign, facade: facade, shopStrip: shopStrip, signalHead: signalHead, signalLens: signalLens, sigMan: sigMan, sigArrow: sigArrow, pedHead: pedHead, marker: marker, label: label, subwaySign: subwaySign, stoneLabel: stoneLabel, camSign: camSign, emblem: emblem, emblemEagle: emblemEagle, emblemPNG: emblemPNG, vestLabel: vestLabel, ctrlPlate: ctrlPlate, liverySide: liverySide, liveryRear: liveryRear, ledBoard: ledBoard, liveryHood: liveryHood,
            asphalt: asphalt, paving: paving, cloud: cloud, water: water, busStop: busStop, hwSign: hwSign };
 })();

@@ -473,7 +473,7 @@
   // ---- 신호기: 접근로 건너편 오른쪽 가장자리의 기둥 + 도로 위로 뻗은 팔 + 등(신호 상태 색)
   var LAMP = { r: H0(0xff2a1a), y: H0(0xffc21a), g: H0(0x22e070), off: H0(0x23262a) };
   function H0(h) { return [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255]; }
-  var lampGeo, lampItems = [];
+  var lampGeo, lampItems = [], SEG = 16;
   function obox(g, cx, cy, cz, tx, tz, ha, hy, hd, col) {   // 오른쪽·앞·위 반치수의 기울어진 상자(앞 = 접근 방향)
     var rx = -tz, rz = tx;
     function P(a, d, yy) { return [cx + tx * a + rx * d, yy, cz + tz * a + rz * d]; }
@@ -481,7 +481,7 @@
     [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [0, 3, 7, 4], [1, 2, 6, 5]].forEach(function (f) { H.tri(g, c[f[0]], c[f[1]], c[f[2]]); H.tri(g, c[f[0]], c[f[2]], c[f[3]]); });
   }
   M.signals = function (scene) {
-    var st = H.CLUSTERS, nodeC = {}, g = H.GB(), lg = H.GB(), n = 0, DARK = H.hex(0x30343a), HEAD = H.hex(0x1d2024);
+    var st = H.CLUSTERS, nodeC = {}, g = H.GB(), lg = H.GB(), n = 0, DARK = H.hex(0x30343a), HEAD = H.hex(0x0b0c0e);
     st.forEach(function (C) { C.nodes.forEach(function (nd) { nodeC[nd.id] = C; }); });
     H.LINKS.forEach(function (L) {
       if (!L.endInter || L.internal || L.alley) return;
@@ -503,13 +503,17 @@
       var item = { L: L, base: [], st: '' };
       for (var h = 0; h < n2; h++) {
         var hx = ends[h][0], hz = ends[h][1];
-        obox(g, hx, 5.15, hz, t.x, t.z, 0.2, 0.62, 0.22, HEAD);                    // 등 상자(앞 = 접근 방향 → 뒤쪽에서 오는 운전자가 보는 면은 −t)
-        var f = { x: -t.x, z: -t.z }, fx = hx + f.x * 0.23, fz = hz + f.z * 0.23, base = lg.n;
+        // 가로형 삼색등(v0.10.210 · 시행규칙 별표 3: 1065×355mm · 렌즈 300mm)의 1.2배 — 운전자 왼쪽부터 적·황·녹. 전에는 세로 네모등이었다
+        obox(g, hx, 5.40, hz, t.x, t.z, 0.09, 0.213, 0.64, HEAD); obox(g, hx, 5.70, hz, t.x, t.z, 0.03, 0.12, 0.03, DARK);
+        var f = { x: -t.x, z: -t.z }, base = lg.n;
         for (var k = 0; k < 3; k++) {
-          var yy = 5.15 + 0.38 - k * 0.38, sx = r.x * 0.13, sz = r.z * 0.13;
-          var q = [[fx + sx, yy + 0.13, fz + sz], [fx - sx, yy + 0.13, fz - sz], [fx - sx, yy - 0.13, fz - sz], [fx + sx, yy - 0.13, fz + sz]];
-          q.forEach(function (p) { H.vtx(lg, p[0], p[1], p[2], LAMP.off); });
-          H.tri(lg, base + k * 4, base + k * 4 + 1, base + k * 4 + 2); H.tri(lg, base + k * 4, base + k * 4 + 2, base + k * 4 + 3);
+          var ox = (k - 1) * 0.426, a, vt = function (gg, an, rad, d, col) { var u = ox + Math.cos(an) * rad; return H.vtx(gg, hx + r.x * u + f.x * d, 5.40 + Math.sin(an) * rad, hz + r.z * u + f.z * d, col); };
+          for (a = 0; a < SEG; a++) vt(lg, a / SEG * 6.2832, 0.18, 0.105, LAMP.off);
+          for (a = 1; a < SEG - 1; a++) H.tri(lg, base + k * SEG, base + k * SEG + a, base + k * SEG + a + 1);
+          for (a = 0; a < 8; a++) {   // 챙
+            var a0 = -0.42 + a / 8 * 3.98, a1 = -0.42 + (a + 1) / 8 * 3.98, q = [vt(g, a0, 0.2, 0.09, HEAD), vt(g, a0, 0.2, 0.22 + 0.15 * Math.max(0, Math.sin(a0)), HEAD), vt(g, a1, 0.2, 0.22 + 0.15 * Math.max(0, Math.sin(a1)), HEAD), vt(g, a1, 0.2, 0.09, HEAD)];
+            H.tri(g, q[0], q[1], q[2]); H.tri(g, q[0], q[2], q[3]); H.tri(g, q[2], q[1], q[0]); H.tri(g, q[3], q[2], q[0]);
+          }
         }
         item.base.push(base);
       }
@@ -528,7 +532,7 @@
       it.base.forEach(function (b) {
         for (var k = 0; k < 3; k++) {
           var on = (k === 0 && s === 'r') || (k === 1 && s === 'y') || (k === 2 && s === 'g'), c = on ? LAMP[k === 0 ? 'r' : k === 1 ? 'y' : 'g'] : LAMP.off;
-          for (var v = 0; v < 4; v++) col.setXYZ(b + k * 4 + v, c[0], c[1], c[2]);
+          for (var v = 0; v < SEG; v++) col.setXYZ(b + k * SEG + v, c[0], c[1], c[2]);
         }
       });
     });

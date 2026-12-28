@@ -81,6 +81,25 @@
   };
   GeoBuilder.prototype.empty = function () { return this.n === 0; };
   TG.GeoBuilder = GeoBuilder;
+  // 🚦 신호등 몸통(v0.10.210) — 도로교통법 시행규칙 별표 3: 한 칸 355×355mm. (x,y,z) = 앞면 한가운데, yaw = 바라보는 쪽, m = 한 칸 크기.
+  //  앞면 그림판이 앞에 붙으므로 몸통 앞은 조금 뒤로 물린다. 챙: 차량등 = 렌즈를 두르는 둥근 챙(아래가 트임) · 보행등(box) = 위와 옆을 막는 네모 챙.
+  TG.sigBody = function (gb, x, y, z, yaw, cols, rows, m, depth, color, box) {
+    var s = Math.sin(yaw), c = Math.cos(yaw), k = m / 0.355, i, j, q;
+    function P(a, b, d) { return [x + a * c + d * s, y + b, z - a * s + d * c]; }
+    function two(p0, p1, p2, p3) { var a = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], b = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]], n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], l = Math.hypot(n[0], n[1], n[2]) || 1; n = [n[0] / l, n[1] / l, n[2] / l]; gb.quad(p0, p1, p2, p3, n, color); gb.quad(p3, p2, p1, p0, [-n[0], -n[1], -n[2]], color); }   // 안팎 두 면 — 법선은 감는 방향에서 낸다
+    var o = P(0, 0, -depth / 2 - 0.02); gb.box(o[0], o[1], o[2], cols * m, rows * m, depth - 0.04, color, { rotY: yaw });
+    for (i = 0; i < cols; i++) for (j = 0; j < rows; j++) {
+      var cx = (i - (cols - 1) / 2) * m, cy = ((rows - 1) / 2 - j) * m; o = P(cx, cy, -depth - 0.012 * k); gb.box(o[0], o[1], o[2], m * 0.86, m * 0.86, 0.03 * k, color, { rotY: yaw });   // 뒤뚜껑
+      if (box) {
+        var h = m * 0.47, L = 0.17 * k, l = 0.05 * k;
+        two(P(cx - h, cy + h, -0.02), P(cx + h, cy + h, -0.02), P(cx + h, cy + h * 0.94, L), P(cx - h, cy + h * 0.94, L));
+        [-1, 1].forEach(function (g) { two(P(cx + g * h, cy + h, -0.02), P(cx + g * h, cy - h * 0.8, -0.02), P(cx + g * h, cy - h * 0.8, l), P(cx + g * h, cy + h * 0.94, L)); });
+      } else {
+        var R = 0.166 * k, N = 10, a0 = -0.42, a1 = Math.PI + 0.42, V = function (t) { var a = a0 + (a1 - a0) * t, e = 0.10 + 0.13 * Math.max(0, Math.sin(a)); return [Math.cos(a), Math.sin(a), e * k]; };
+        for (q = 0; q < N; q++) { var u = V(q / N), v = V((q + 1) / N); two(P(cx + u[0] * R, cy + u[1] * R, -0.02), P(cx + u[0] * R, cy + u[1] * R, u[2]), P(cx + v[0] * R, cy + v[1] * R, v[2]), P(cx + v[0] * R, cy + v[1] * R, -0.02)); }
+      }
+    }
+  };
 // (v0.10.185) 곡면 부품 — 오토바이·자전거·킥보드가 상자로만 만들어져 깍두기로 보이던 것(소유자 「너무 네모로만 표현」).
 // 타원체: 중심 (cx,cy,cz) · 반지름 (rx,ry,rz) · pitch(+ 면 앞(+z)이 올라간다). 법선을 타원체 식으로 줘서 매끈하게 음영이 진다.
 TG.GeoBuilder.prototype.ellip = function (cx, cy, cz, rx, ry, rz, seg, rings, color, pitch) {
@@ -108,7 +127,7 @@ TG.GeoBuilder.prototype.tube = function (a, b, r0, r1, seg, color) {
     this.pos.push(a[0] + nx * r0, a[1] + ny * r0, a[2] + nz * r0); this.nor.push(nx, ny, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
     this.pos.push(b[0] + nx * r1, b[1] + ny * r1, b[2] + nz * r1); this.nor.push(nx, ny, nz); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]);
   }
-  for (i = 0; i < seg; i++) { var k = base + i * 2; this.idx.push(k, k + 1, k + 3, k, k + 3, k + 2); }
+  for (i = 0; i < seg; i++) { var k = base + i * 2; this.idx.push(k, k + 3, k + 1, k, k + 2, k + 3); }   // (v0.10.210) 감는 방향이 안쪽이라 관의 속면이 보였다(아래가 햇빛 받은 색)
   this.n += (seg + 1) * 2;
   for (var e = 0; e < 2; e++) {   // 마개
     var P = e ? b : a, R = e ? r1 : r0, sg = e ? 1 : -1, cb = this.n;
@@ -640,7 +659,7 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
 
     // 신호등: 접근로마다 교차로 건너편 우측 모서리 기둥 + 암 + 머리(차로 위). 4차로면 암을 길게 뽑아 두 차로를 덮는다.
     // 보행등은 **더 크게** 그린다 — 길 건너에서 읽어야 하는데 작아서 잘 안 보였다(소유자: 「보행자신호등도 잘 보이게」).
-    var sigPoles = {}, heads = [], headGeo = new THREE.PlaneGeometry(2.0, 0.56), pedGeo = new THREE.PlaneGeometry(0.66, 1.98);   // 3구(적색 사람 · 녹색 사람 · 초 표시판)
+    var sigPoles = {}, heads = [], SM = 0.426, PM = 0.462, SBK = 0x050607, SPO = 0x5d636a, headGeo = new THREE.PlaneGeometry(SM * 4, SM), pedGeo = new THREE.PlaneGeometry(PM, PM * 3);   // 한 칸 크기: 실물 355mm 비율 그대로 차량등 1.2배 · 보행등 1.3배(폰 화면에서 읽히게 — 설계값). 보행등 3구 = 적색 사람 · 녹색 사람 · 초 표시판
     // 신호등 머리 재질은 signals.update 가 매 프레임 갈아 끼운다. 그 전에 렌더하면 material 이 null 이라 three 가 죽는다 — 보이지 않는 임시 재질을 물려 둔다.
     var headHold = new THREE.MeshBasicMaterial({ visible: false });
     for (var hi = 0; hi < xs.length; hi++) for (var hj = 0; hj < zs.length; hj++) {
@@ -660,19 +679,22 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
         var stopA = city.stopDist(nd, hd) + 0.9, sideA = city.sideOff(rd2.axis, rd2.idx) + 1.0;
         var px2 = nd.x - f2[0] * stopA + r2[0] * sideA, pz2 = nd.z - f2[1] * stopA + r2[1] * sideA;
         TG.facReg('signal', px2, pz2, 0.16, 0.2, 6.6, { node: nd.i + ',' + nd.j, d: hd });
-        sp.cylinder(px2, 0.2, pz2, 0.16, 0.13, 6.4, 6, 0x4a4f55);   // 가로등은 달지 않는다(소유자 지시) - 가로등은 별도 기둥
-        var headOff = cfg.LANE_OFF + cfg.LANE_W * (lanes - 1) / 2, armLen = sideA - headOff + 0.6;
-        sp.box(px2 - r2[0] * armLen / 2, 6.1, pz2 - r2[1] * armLen / 2, 0.14, 0.14, armLen, 0x4a4f55, { rotY: TG.DIR_HEADING[hd] + Math.PI / 2 });
-        var hx = nd.x - f2[0] * stopA + r2[0] * headOff, hz = nd.z - f2[1] * stopA + r2[1] * headOff;
-        sp.box(hx - f2[0] * 0.18, 5.6, hz - f2[1] * 0.18, 2.1, 0.66, 0.3, 0x1d2126, { rotY: TG.DIR_HEADING[hd] });
-        var head = new THREE.Mesh(headGeo, headHold); head.position.set(hx, 5.6, hz); head.rotation.y = TG.DIR_HEADING[hd]; head.matrixAutoUpdate = false; head.updateMatrix(); scene.add(head);
+        // 기둥: 받침판 + 위로 갈수록 가는 둥근 관(가로등은 달지 않는다 — 소유자 지시), 팔: 끝으로 가늘어지고 살짝 들린 관
+        sp.box(px2, 0.215, pz2, 0.46, 0.03, 0.46, SPO, { rotY: TG.DIR_HEADING[hd] }); sp.cylinder(px2, 0.2, pz2, 0.17, 0.16, 0.45, 12, SPO); sp.cylinder(px2, 0.2, pz2, 0.135, 0.095, 6.6, 12, SPO, true);
+        var headOff = cfg.LANE_OFF + cfg.LANE_W * (lanes - 1) / 2, armLen = sideA - headOff + 1.2, armY = function (t) { return 6.02 + 0.22 * t / armLen; };
+        sp.tube([px2, armY(0), pz2], [px2 - r2[0] * armLen, armY(armLen), pz2 - r2[1] * armLen], 0.085, 0.045, 10, SPO); sp.cylinder(px2, 5.88, pz2, 0.135, 0.135, 0.28, 12, SPO, true);
+        var hx = nd.x - f2[0] * stopA + r2[0] * headOff, hz = nd.z - f2[1] * stopA + r2[1] * headOff, HF = 0.24, HY = 5.6, hA = sideA - headOff;
+        // 팔에서 내린 쇠붙이 두 개에 앞뒤 등을 등지게 단다
+        [-0.5, 0.5].forEach(function (o) { var t = hA + o; sp.box(px2 - r2[0] * t, (armY(t) + HY + 0.1) / 2, pz2 - r2[1] * t, 0.05, armY(t) - HY - 0.1, 0.03, SPO, { rotY: TG.DIR_HEADING[hd] }); sp.box(px2 - r2[0] * t, HY + 0.1, pz2 - r2[1] * t, 0.05, 0.05, 0.16, SPO, { rotY: TG.DIR_HEADING[hd] }); });
+        TG.sigBody(sp, hx + f2[0] * HF, HY, hz + f2[1] * HF, TG.DIR_HEADING[hd], 4, 1, SM, 0.18, SBK); TG.sigBody(sp, hx - f2[0] * HF, HY, hz - f2[1] * HF, TG.DIR_HEADING[hd] + Math.PI, 4, 1, SM, 0.18, SBK);
+        var head = new THREE.Mesh(headGeo, headHold); head.position.set(hx + f2[0] * HF, HY, hz + f2[1] * HF); head.rotation.y = TG.DIR_HEADING[hd]; head.matrixAutoUpdate = false; head.updateMatrix(); scene.add(head);
         heads.push({ node: nd, d: hd, mesh: head, kind: 'veh', axis: (hd === 0 || hd === 2) ? 'v' : 'h' });
         // **건너기 전(정지선 앞) 4색 신호등.** 한국 교차로는 정지선 앞에도 있고 그 너머에도 있다
         // (소유자: 「신호등이 교차로 건너기전에 4색신호등이 있고 그 넘어에도 있어」).
         // 위 머리는 **건너편** 운전자가 읽는 것이라, 정작 이 접근로에서 정지선에 선 운전자에게는 뒷면만 보였다.
         // 같은 팔에 뒤를 보는 머리를 하나 더 달아, 정지선에 선 사람이 바로 위에서 읽게 한다.
         var nearH = new THREE.Mesh(headGeo, headHold);
-        nearH.position.set(hx - f2[0] * 0.40, 5.6, hz - f2[1] * 0.40);
+        nearH.position.set(hx - f2[0] * HF, HY, hz - f2[1] * HF);
         nearH.rotation.y = TG.DIR_HEADING[hd] + Math.PI;
         nearH.matrixAutoUpdate = false; nearH.updateMatrix(); scene.add(nearH);
         heads.push({ node: nd, d: hd, mesh: nearH, kind: 'veh', near: true, axis: (hd === 0 || hd === 2) ? 'v' : 'h' });
@@ -689,36 +711,37 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
         // 기둥이 보행등 가운데를 위아래로 가로질렀다 — 사람 그림도, 남은 초 숫자도 반이 가려졌다
         // (소유자: 「모든 교통표지판과 보행자 신호등이 기둥에 가려져 있어, 표지판과 신호등만 잘 보이게」).
         // 실제 설치도 기둥에 브래킷으로 내어 단다. 0.42m 내면 함체(깊이 0.14)가 기둥 표면에서 0.19m 떨어진다.
-        var OUTP = 0.42;
-        sp.box(px2 - r2[0] * (OUTP - 0.21), 3.55, pz2 - r2[1] * (OUTP - 0.21), 0.07, 0.07, 0.42, 0x4a4f55, { rotY: yawP });   // 브래킷 팔
-        sp.box(px2 - r2[0] * OUTP, 3.20, pz2 - r2[1] * OUTP, 0.74, 2.06, 0.14, 0x1d2126, { rotY: yawP });   // 보행등 함체(얕게, 3구)
-        for (var vkP = 0; vkP < 3; vkP++) sp.box(px2 - r2[0] * (OUTP + 0.08), 4.19 - vkP * 0.66, pz2 - r2[1] * (OUTP + 0.08), 0.70, 0.05, 0.22, 0x1d2126, { rotY: yawP });   // 칸마다 차양
-        sp.box(px2 - r2[0] * 0.20, 1.15, pz2 - r2[1] * 0.20, 0.12, 0.16, 0.08, 0xf3c418, { rotY: yawP });   // 보행자 작동 버튼함(기둥에 붙인다)
+        // (v0.10.210) 몸통은 앞뒤로 등면이 있는 한 덩어리, 한 칸 네모 비율은 별표 3 그대로. 위아래 두 팔로 기둥에 문다.
+        var OUTP = 0.44, PY = 3.22, PD = 0.09;
+        function pedBox(dx, dz, yaw) {
+          [PY + PM * 1.1, PY - PM * 1.1].forEach(function (yy) { sp.tube([px2, yy, pz2], [px2 - dx * (OUTP - PD * 0.5), yy, pz2 - dz * (OUTP - PD * 0.5)], 0.022, 0.022, 6, SPO); sp.cylinder(px2, yy - 0.04, pz2, 0.135, 0.135, 0.08, 10, SPO, true); });
+          TG.sigBody(sp, px2 - dx * (OUTP + PD), PY, pz2 - dz * (OUTP + PD), yaw, 1, 3, PM, PD, SBK, true); TG.sigBody(sp, px2 - dx * (OUTP - PD), PY, pz2 - dz * (OUTP - PD), yaw + Math.PI, 1, 3, PM, PD, SBK, true);
+        }
+        pedBox(r2[0], r2[1], yawP);
+        sp.box(px2 - r2[0] * 0.17, 1.15, pz2 - r2[1] * 0.17, 0.15, 0.24, 0.10, 0xf0b90b, { rotY: yawP }); sp.box(px2 - r2[0] * 0.225, 1.12, pz2 - r2[1] * 0.225, 0.07, 0.07, 0.02, 0x20242a, { rotY: yawP });   // 보행자 작동 버튼함(기둥에 붙인다)
         var ph = new THREE.Mesh(pedGeo, headHold);
         // 판을 함체보다 **0.07m** 앞으로 뺀다 — 전에는 0.01m 차이라 거리가 멀어지면 함체에 묻혀 녹색이 안 보였다
-        ph.position.set(px2 - r2[0] * (OUTP + 0.14), 3.20, pz2 - r2[1] * (OUTP + 0.14)); ph.rotation.y = yawP;
+        ph.position.set(px2 - r2[0] * (OUTP + PD), PY, pz2 - r2[1] * (OUTP + 0.14)); ph.rotation.y = yawP;
         ph.matrixAutoUpdate = false; ph.updateMatrix(); scene.add(ph);
         heads.push({ node: nd, d: (hd + 2) % 4, mesh: ph, kind: 'ped', axis: (hd === 0 || hd === 2) ? 'v' : 'h' });
         // **뒤쪽에서도 보이게** 같은 함체 뒤에 뒤를 보는 판을 하나 더 둔다.
         // 횡단보도 위에서는 앞(건너편 기둥)과 뒤(출발한 기둥) 둘 다 보행등이 보여야 한다
         // (소유자: 「횡단보도를 건널때 앞과 뒤에 보행자 신호등이 보여야 하는데 안보인다」).
         var phB = new THREE.Mesh(pedGeo, headHold);
-        phB.position.set(px2 - r2[0] * (OUTP - 0.14), 3.20, pz2 - r2[1] * (OUTP - 0.14)); phB.rotation.y = yawP + Math.PI;
+        phB.position.set(px2 - r2[0] * (OUTP - PD), PY, pz2 - r2[1] * (OUTP - 0.14)); phB.rotation.y = yawP + Math.PI;
         phB.matrixAutoUpdate = false; phB.updateMatrix(); scene.add(phB);
         heads.push({ node: nd, d: (hd + 2) % 4, mesh: phB, kind: 'ped', back: true, axis: (hd === 0 || hd === 2) ? 'v' : 'h' });
         // 같은 기둥에 90° 돌려 하나 더 — 이 모퉁이에서 만나는 **직각 방향 횡단보도**의 보행등이다.
         // 기둥을 늘리지 않고 보행등 수를 늘린다(소유자: 「기둥 하나에 90도로 2곳에 신호를 보여줄 수 있고」).
         // 이쪽도 브래킷으로 내어 단다 — 전에는 둘이 기둥 자리에서 서로를 뚫고 지나갔다.
         var yawQ = Math.atan2(-f2[0], -f2[1]);
-        sp.box(px2 - f2[0] * (OUTP - 0.21), 3.55, pz2 - f2[1] * (OUTP - 0.21), 0.07, 0.07, 0.42, 0x4a4f55, { rotY: yawQ });
-        sp.box(px2 - f2[0] * OUTP, 3.20, pz2 - f2[1] * OUTP, 0.74, 2.06, 0.14, 0x1d2126, { rotY: yawQ });
-        for (var vkQ = 0; vkQ < 3; vkQ++) sp.box(px2 - f2[0] * (OUTP + 0.08), 4.19 - vkQ * 0.66, pz2 - f2[1] * (OUTP + 0.08), 0.70, 0.05, 0.22, 0x1d2126, { rotY: yawQ });
+        pedBox(f2[0], f2[1], yawQ);
         var ph2 = new THREE.Mesh(pedGeo, headHold);
-        ph2.position.set(px2 - f2[0] * (OUTP + 0.14), 3.20, pz2 - f2[1] * (OUTP + 0.14)); ph2.rotation.y = yawQ;
+        ph2.position.set(px2 - f2[0] * (OUTP + PD), PY, pz2 - f2[1] * (OUTP + 0.14)); ph2.rotation.y = yawQ;
         ph2.matrixAutoUpdate = false; ph2.updateMatrix(); scene.add(ph2);
         heads.push({ node: nd, d: (hd + 1) % 4, mesh: ph2, kind: 'ped', axis: (hd === 0 || hd === 2) ? 'h' : 'v' });
         var ph2B = new THREE.Mesh(pedGeo, headHold);
-        ph2B.position.set(px2 - f2[0] * (OUTP - 0.14), 3.20, pz2 - f2[1] * (OUTP - 0.14)); ph2B.rotation.y = yawQ + Math.PI;
+        ph2B.position.set(px2 - f2[0] * (OUTP - PD), PY, pz2 - f2[1] * (OUTP - 0.14)); ph2B.rotation.y = yawQ + Math.PI;
         ph2B.matrixAutoUpdate = false; ph2B.updateMatrix(); scene.add(ph2B);
         heads.push({ node: nd, d: (hd + 1) % 4, mesh: ph2B, kind: 'ped', back: true, axis: (hd === 0 || hd === 2) ? 'h' : 'v' });
       }
