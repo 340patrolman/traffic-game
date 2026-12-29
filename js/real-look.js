@@ -176,6 +176,9 @@ TG.RealLook = (function () {
   // 움직이는 그림자는 보는 자리 둘레만: 그림자 눈금에 맞춰 옮겨 가장자리가 떨리지 않게
   var V = new T3.Vector3();
   L.focus = function (x, z) { L.focusAt = { x: x, z: z }; var s = L.sun, D = L.sunDir, st = L.shadowHalf * 2 / s.shadow.mapSize.x * 8; x = Math.round(x / st) * st; z = Math.round(z / st) * st; s.target.position.set(x, 0, z); s.position.set(x + D.x * 110, D.y * 110, z + D.z * 110); };
-  L.render = function (dt) { U.rTime.value += dt || 0; L.dome.position.copy(L.camera.getWorldPosition(V)); L.renderer.info.reset(); L.renderer.render(L.scene, L.camera); };
+  /* 움직이는 그림자(차·사람·라바콘) 단계(v0.10.213): 0 = 매 장면 · 1 = 두 장면에 한 번 · 2 = 끔. 건물·나무 그림자는 구워 둔 바닥 그림이라 그대로 남는다 */
+  var dynN = 0;
+  L.dyn = function (n) { var R = L.renderer; n = n < 0 ? 0 : n > 2 ? 2 : n | 0; L.dynLv = n; L.sun.castShadow = n < 2; R.shadowMap.autoUpdate = n !== 1; if (n !== 1) R.shadowMap.needsUpdate = true; return n; };
+  L.render = function (dt) { U.rTime.value += dt || 0; L.dome.position.copy(L.camera.getWorldPosition(V)); var R = L.renderer; R.info.reset(); if (L.dynLv === 1) R.shadowMap.needsUpdate = (dynN++ & 1) === 0; R.render(L.scene, L.camera); };
   return L;
 })();
