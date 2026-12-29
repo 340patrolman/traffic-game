@@ -1326,6 +1326,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   // 위반은 목격 여부와 상관없이 차량에 기록한다(터치 단속 퀴즈의 정답 근거). 화살표·HUD 알림은 플레이어가 목격했을 때만.
   function flag(car, type, node, seen) {
     if (car.pilot) return;   // 🤖 오토 모드 길잡이(보이지 않는다)는 위반 기록 대상이 아니다
+    if (car._cited) return;   // 방금 통고서를 받은 차(js/stopwork.js)
     if (car.violation && car.violation.seen && !seen) return;
     car.violation = { type: type, t: self.time, node: node, seen: !!seen }; car.marker.visible = !!seen;
     if (car.pendingAlso) { car.violation.also = car.pendingAlso; car.pendingAlso = null; }   // 함께 위반 — 알림이 나가기 전에 붙인다

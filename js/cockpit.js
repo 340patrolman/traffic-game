@@ -325,7 +325,7 @@ TG.Cockpit = (function () {
     var g = geo.clone(), P = geo.attributes.position, ix = geo.index ? geo.index.array : null, n = ix ? ix.length : P.count, out = [], hw = T.w / 2;
     for (var i = 0; i < n; i += 3) {
       var a = ix ? ix[i] : i, b = ix ? ix[i + 1] : i + 1, c = ix ? ix[i + 2] : i + 2, x = Math.abs(P.getX(a) + P.getX(b) + P.getX(c)) / 3, y = (P.getY(a) + P.getY(b) + P.getY(c)) / 3, z = (P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3;
-      if (y > T.belt - 0.02 && (z < L.wsBase - 0.02 || (x > hw - 0.05 && z < L.wsBase + 0.45))) continue; out.push(a, b, c);
+      if (y > T.belt - 0.02 && (z < L.wsBase - 0.02 || (x > hw - 0.05 && z < L.wsBase + 0.45) || (y > T.belt + 0.05 && x > hw * 0.5 && z < L.wsBase + 0.9))) continue; out.push(a, b, c);
     }
     g.setIndex(out); trimmed.set(geo, g); return g;
   }

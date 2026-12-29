@@ -1828,6 +1828,7 @@
       for (var b = 0; b < cc.length; b++) {
         var ddx = walker.pos.x - cc[b].x, ddz = walker.pos.z - cc[b].z, d2 = ddx * ddx + ddz * ddz;
         if (d2 >= cr * cr) continue;
+        if (G.stopwork && G.stopwork.active) { c.v = 0; break; }   // 단속 순서를 밟는 동안에는 게임이 사람을 세운 자리다 — 옆을 지나던 이륜차가 닿으면 그 차가 선다(그 때문에 근무가 끝나 버렸다)
         if (c.v > 0.8) { addScore(C.SCORE.pedestrian, 'pedestrian'); hud.notice('차량에 치임 — 근무 종료. 하차 근무는 내 안전이 먼저다', 'bad', 5000); TG.audio.thump(1); buzz([220, 80, 220]); endShift('하차 중 차량 접촉'); return; }
         var dd2 = Math.sqrt(d2) || 0.01; walker.pos.x += ddx / dd2 * (cr - dd2); walker.pos.z += ddz / dd2 * (cr - dd2); walker.sync();
       }
@@ -2977,6 +2978,7 @@
     }
     if (kind === 'witness') {
       if (G.mode === 'kid') return;
+      if (G.stopwork && (G.stopwork.active || G.stopwork.cited(car))) return;   // 운전자와 말하는 동안 · 방금 통고서를 받은 차에는 알림을 띄우지 않는다
       // 위험도(T5): 이 자리에서 **무엇이 실제로 일어났는지**를 교차로에 쌓는다 — 신호위반은 red, 횡단보도 보행자 보호 위반은 near.
       if (layers && car.violation && car.violation.node) layers.mark(car.violation.node, car.violation.type === 'pedestrian' ? 'near' : car.violation.type === 'signal' ? 'red' : 'brake');
       var name = { buslane: '버스전용차로 위반', pedestrian: '보행자 보호의무 위반(횡단보도)', signal: '신호위반' }[car.violation.type] || (enforcement && enforcement.nameOf ? enforcement.nameOf(car.violation.type) : car.violation.type);

@@ -90,6 +90,7 @@ TG.StopWork = function (game) {
   this.next = next;
   function settle(p) { var w = game.walker; if (w) { w.teleport(p.x, p.z, w.heading); w.jumped = false; } }
   function finishStop() {   // 고지 · 통고가 끝났다 — 점수와 기록은 종전 그대로 enforcement 가 맡는다
+    if (S.car) S.car._cited = true;   // 통고서를 받은 차를 같은 자리에서 다시 위반으로 잡지 않는다
     if (S.fin) return; S.fin = true; var c = S.car; if (S.glass && c.glassMesh && S.glassG) c.glassMesh.geometry = S.glassG;
     game.enforcement.finish(c, S.stay); if (S.stay) held.push({ car: c, t: 0 });   // 무면허·음주 의심이면 그 차를 다시 몰고 가게 두지 않는다 — 순찰차가 떠난 뒤에야 치운다
   }
@@ -156,6 +157,7 @@ TG.StopWork = function (game) {
     w.look = walk ? 0 : clamp(TG.wrapAngle(Math.atan2(L.x - w.pos.x, L.z - w.pos.z) - w.heading), -0.9, 0.9);
   };
   this.tap = function () { if (S && S.t > 0.25) { if (TG.audio.ui) TG.audio.ui(); next(); } };
+  this.cited = function (c) { return !!c && !!c._cited; };
   this.holds = function (c) { return !!S && S.car === c; };   // 지금 말을 나누는 차 — 옆에 바짝 서 있어도 「치임」으로 세지 않는다
 
   // ---------- 손에 든 것 ----------
