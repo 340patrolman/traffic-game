@@ -1152,6 +1152,11 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     if (car.mode === 'yield' || car.mode === 'stopped') {
       var frame = city.frameAt(car.pos.x, car.pos.z, car.heading);
       var shoulder = onLink ? self.terrain.shoulderOf(cur.lp) : frame.shoulder;
+      // 난간·방호벽 옆에서는 벽에 붙이지 않고 1.25m 를 띄워 선다 — 전에는 차 옆구리가 난간에 닿아 경찰관이 창 옆에 설 자리가 없었다(v0.10.215)
+      if (onLink && frame.kind === 'link') {
+        car.wlT = (car.wlT || 0) - dt; if (car.wlT <= 0) { car.wlT = 0.3; var wg = self.wallRight(car.pos, car.heading, car.y || 0, 4, car.len / 2 + 6); car.wlE = wg < 6 ? frame.lateral + wg - car.wid / 2 - 1.25 : 99; }
+        shoulder = Math.max(shoulder - 1.6, Math.min(shoulder, car.wlE));
+      }
       var laneOffNow = onLink ? cur.off : (frame.kind === 'grid' ? frame.lateral - car.extra : LANE);   // 경로점 기준 차로(현재 위치가 아니라) — 진동 방지
       // ↑ 경로점의 차로 = 지금 가로 위치 − 지금 옆 이동량. laneIdx 로 계산하면 차로를 바꾼 차(경로점은 옛 차로에 남는다)가 갓길 3.5m 앞에서 멈춰 「정차」가 끝내 안 됐다(2026-09-17 첫 출근 검사에서 찾음)
       // (v0.10.176) 긴 블록(다음 경로점이 수백 m 앞): 몸이 「경로점 + 옆 이동」을 못 따라가 위 식이 0 아래로 나오고, 경로점을 곧장 겨눠
@@ -1431,6 +1436,18 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     else if (car.mode !== 'drive') { car.mode = 'release'; car.yieldT = 3; car.violation = null; car.marker.visible = false; car.busLaneT = 0; if (car.route) car.route.lane = Math.max(car.route.lane, car.isBus ? 0 : 1); }
   };
   this.approachPoint = approachPoint;
+  // 오른쪽으로 가장 가까운 난간·방호벽까지의 가로 거리(뒤 back m ~ 앞 ahead m 사이 · 없으면 99)
+  this.wallRight = function (pos, heading, y, back, ahead) {
+    var T = self.terrain, W = T && T.walls, m = 99; if (!W) return m;
+    var fx = Math.sin(heading), fz = Math.cos(heading), rx = -fz, rz = fx;
+    for (var i = 0; i < W.length; i++) {
+      var w = W[i]; if (Math.abs(w.x1 - pos.x) > 40 || Math.abs(w.z1 - pos.z) > 40 || (w.y !== undefined && Math.abs(w.y - y) > 3)) continue;
+      var a1 = (w.x1 - pos.x) * fx + (w.z1 - pos.z) * fz, a2 = (w.x2 - pos.x) * fx + (w.z2 - pos.z) * fz, r1 = (w.x1 - pos.x) * rx + (w.z1 - pos.z) * rz, r2 = (w.x2 - pos.x) * rx + (w.z2 - pos.z) * rz;
+      if (Math.max(a1, a2) < -back || Math.min(a1, a2) > ahead) continue;
+      var r = Math.min(r1, r2); if (r > 0 && r < m) m = r;
+    }
+    return m;
+  };
 
   // 🤖 오토 모드(v0.10.176) — 순찰차가 따라갈 **보이지 않는 준법 AI**. cars[] 에 넣지 않아 다른 차·충돌·위반 판정에 끼지 않는다.
   //  신호·정지선·보행자·앞차·차로 규칙은 다른 차와 같은 drive() 가 정한다. 길 밖(주차장 등)에서는 못 만든다(null).

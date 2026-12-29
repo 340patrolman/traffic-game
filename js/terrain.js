@@ -993,7 +993,7 @@ TG.buildTerrain = function (scene, city, cfg) {
           if (railOk) walls.push({ x1: bp[0], z1: bp[2], x2: bq[0], z2: bq[2], lk: L.id, y: p.y, kind: 'bridge' });   // 램프 난간·램프 합류부 난간은 충돌 없음(시각만)
         }
         ribbon(props, p, q, -half - 0.3, half + 0.3, -0.9, 0xa9a59c);
-        if (i % 5 === 0) { var pc = Pt(p, 0, 0); props.box(pc[0], pc[1] - 4, pc[2], half * 1.2, 8, 1.6, 0x9d9a91, { rotY: Math.atan2(p.tx, p.tz) }); }
+        if (i % 5 === 0) { var pc = Pt(p, 0, 0); props.box(pc[0], pc[1] - 5, pc[2], half * 1.2, 8, 1.6, 0x9d9a91, { rotY: Math.atan2(p.tx, p.tz) }); }
       }
       // (v0.10.153) 물가 가드레일 — 포장 바로 밖이 물(한강·하천)인데 방호벽·난간이 없던 가장자리. 전에는 고속도로 본선(램프 옆은 비움)과 양방향 다리에만 벽이 있어,
       //  강가를 도는 램프·연결로에서 포장을 1.7m 만 벗어나도 4.6m 아래 강바닥으로 뚝 떨어진 뒤 「물 복귀」로 되돌려졌다(트윈 onNW 자동 주행 실측 · 서초구 1:1 도 본선 22점·램프 13점이 열려 있었다 — scratch shore.py).
@@ -1225,7 +1225,7 @@ TG.buildTerrain = function (scene, city, cfg) {
       if (!L) return;
       for (var i = 0; i < L.N; i++) {
         var p = L.P(i); if (!p.bridge || i % 5 !== 0) continue;
-        var deck = Math.max(0.4, p.y);
+        var deck = p.y - 0.12;   // 상판보다 낮게 — 낮은 다리에서 교각 머리와 가로보가 차로 위로 솟아 보였다(v0.10.215)
         for (var sg = -1; sg <= 1; sg += 2) {
           var qx = p.x + p.rx * sg * (p.half * 0.55), qz = p.z + p.rz * sg * (p.half * 0.55);
           props.cylinder(qx, -6.4, qz, 1.35, 1.6, deck + 6.4, 10, 0x9aa0a8, false); TG.facReg('pier', qx, qz, 1.6, -6.4, deck - 0.8, { link: L.id, i: i });
