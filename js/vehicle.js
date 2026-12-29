@@ -309,7 +309,7 @@
         this.sirenLight.color.setHex(redOn ? 0xff2a1a : 0x3a78ff); this.sirenLight.intensity = (redOn || blueOn) ? (this.view === 'cockpit' ? dim * 0.09 : dim) : 0;   // 차 안에서는 지붕이 가려 준다
       }
     } else if (this.sirenPhase !== 0) { this.sirenPhase = 0; if (this.pc) TG.PatrolCar.flash(this, 0, false); else { this.barR.material.color.setHex(0x7a1010); this.barB.material.color.setHex(0x102270); } if (this.sirenLight) this.sirenLight.intensity = 0; }
-    this.steer3d.rotation.z = this.steer * 1.4; if (this.view === 'cockpit') TG.Cockpit.pose(this);   // 핸들 회전(좌회전 +steer → 반시계)
+    if (!this.following) this.turnWheel(this.steer * 1.4, dt);   // 핸들 회전(좌회전 +steer → 반시계)
     this.signUpdate(dt);                           // 승강식 전광판
     this.syncMesh(dt);
   };
@@ -317,15 +317,20 @@
   P.follow = function (x, z, h, v, dt) {
     var c = this.controls, d = Math.max(dt, 1e-3), a = (v - this.vF) / d, yaw = TG.wrapAngle(h - this.heading) / d, keep = this.assist;
     c.throttle = a > 0.3 ? 0.45 : (Math.abs(v) > 0.5 && a > -0.3 ? 0.18 : 0); c.brake = (a < -0.8 || Math.abs(v) < 0.3) ? 0.6 : 0; c.steer = 0; c.reverse = 0; c.brakeRev = false;
-    this.assist = false; this.update(d); this.assist = keep;
+    this.assist = false; this.following = true; this.update(d); this.following = false; this.assist = keep;
     var s = this.spec, kap = Math.abs(v) > 0.6 ? yaw / v : 0, delta = Math.atan(kap * s.wheelbase);
     this.steer = TG.clamp(delta * (1 + Math.abs(v) / 17) / s.steerMax, -1, 1);
     this.pos.x = x; this.pos.z = z; this.heading = h; this.vF = v; this.vL = 0; this.vx = Math.sin(h) * v; this.vz = Math.cos(h) * v; this.yawPrev = yaw; this.lastImpact = 0; this.stopT = 0;
     this.gear = v < -0.05 ? 'R' : 'D'; this.revLamp.visible = v < -0.05; this.brakeLamp.visible = a < -0.8 || Math.abs(v) < 0.3;
     this.y = this.city.heightAt(x, z, this.y);
     var T = this.telemetry; T.speed = Math.abs(v); T.aLong = TG.clamp(a, -8, 4); T.aLat = v * yaw; T.kappa = kap; T.skid = 0; T.understeer = false; T.oversteer = false; T.offroad = false; T.stopDist = v > 0 ? v * v / (2 * s.brake) : 0;
-    this.wheels[0].rotation.y = this.wheels[1].rotation.y = delta; this.steer3d.rotation.z = this.steer * 1.4; if (this.view === 'cockpit') TG.Cockpit.pose(this);
+    this.wheels[0].rotation.y = this.wheels[1].rotation.y = delta; this.turnWheel(this.steer * 1.4, d, 0.55);
     this.syncMesh();
+  };
+  // 핸들은 손으로 돌리는 빠르기로만 돈다 — 오토에서는 길의 꺾임이 한 칸씩 바뀌어 핸들과 손이 번쩍 튀었다(v0.10.214)
+  P.turnWheel = function (z, dt, soft) {
+    var w = this.steer3d.rotation, d = Math.max(0, dt || 0), k = soft ? 1 - Math.exp(-d / soft) : 1, m = 5.5 * d; w.z += TG.clamp((z - w.z) * k, -m, m);
+    if (this.view === 'cockpit') TG.Cockpit.pose(this);
   };
   P.syncMesh = function (dt) { var T = this.city.terrain; this.lift = T && T.liftAt ? T.liftAt(this.pos.x, this.pos.z, this.y, this.lift, dt) : 0;   // 그림만 노면 위로(v0.10.209)
     this.mesh.position.set(this.pos.x, this.y + this.lift, this.pos.z); this.mesh.rotation.set(this.pitch, this.heading, this.roll); };
