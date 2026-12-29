@@ -9,7 +9,6 @@ TG.Daily = function (game) {
   function by(t) { return function (s) { return (s.byType && s.byType[t]) || 0; }; }
   var CAT = [
     { id: 'correct3', text: '정확한 단속 3건', goal: 3, get: function (s) { return s.correct || 0; } },
-    { id: 'speed1', text: '과속 차 단속 1건(📡 속도측정 순찰차)', goal: 1, get: by('speeding'), law: 1 },
     { id: 'belt1', text: '안전띠 안 맨 운전자 단속 1건', goal: 1, get: by('seatbelt'), law: 1 },
     { id: 'tint1', text: '짙은 선팅 적발 1건', goal: 1, get: by('tint'), law: 1 },
     { id: 'dist1', text: '바짝 붙는 차(안전거리) 단속 1건', goal: 1, get: by('distance'), law: 1 },
@@ -37,7 +36,7 @@ TG.Daily = function (game) {
   var D = TG.save.get('daily', null);
   function fresh() {
     var t = today();
-    if (!D || D.date !== t) {
+    if (!D || D.date !== t || !D.picks || D.picks.some(function (id) { return !BYID[id]; })) {
       var y = new Date(); y.setDate(y.getDate() - 1);
       var ystr = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate();
       var streak = D && D.allDone && D.date === ystr ? (D.streak || 0) : 0;   // 어제 셋을 다 했으면 연속이 이어진다

@@ -37,7 +37,7 @@ TG.Inspect = function (game) {
   function typeOf(e) { return G.enforcement && G.enforcement.suspectOf ? G.enforcement.suspectOf(e) : (e.violation && e.violation.type); }
   function lineOf(e, ty) {
     var sh = SHOTS[ty]; if (!sh) return null;
-    if (ty === 'speeding') { var v = e.violation && e.violation.kmh ? e.violation : e._evSpd; return v ? '측정 ' + v.kmh + 'km/h · 제한 ' + v.limit + ' — ' + (v.kmh - v.limit) + 'km/h 넘게 달린다' : '제한속도보다 훨씬 빠르게 달린다'; }
+    if (ty === 'speeding') return '제한속도보다 훨씬 빠르게 달린다';
     if (ty === 'parking') return '운전자 없이 서 있다 — 횡단보도까지 ' + (e.parkCw > 0 ? e.parkCw.toFixed(1) + 'm' : '걸쳐') + ' (10m 안 정차·주차 금지)';
     if (ty === 'distance') return (e.tgGap ? '앞차와 ' + e.tgGap.toFixed(1) + 'm · ' + Math.round(e.v * 3.6) + 'km/h — ' : '') + '멈출 거리 없이 바짝 붙어 달린다';
     return sh[1];

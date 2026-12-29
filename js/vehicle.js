@@ -30,56 +30,9 @@
     this.body.castShadow = true;
     var g = new THREE.Group(); g.rotation.order = 'YXZ'; g.add(this.body);
     this.sideMir = null; if (pc) { this.sideMir = new THREE.Mesh(PC.mirrorGeometry(pc), PC.material(pc)); this.sideMir.castShadow = true; g.add(this.sideMir); }
-    var LAY = TG.vehmesh.layout(T); this.layout = LAY;
-    // 차내 시점 실내(추적 시점에서는 숨김)
-    this.interior = new THREE.Mesh(TG.vehmesh.interior(T), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.02, color: 0x6a6f76 }));   // color 는 정점색에 곱해진다(실내는 햇빛 노출을 낮춰 어둡게)
-    this.interior.visible = false; g.add(this.interior);
-    // 디지털 계기판(캔버스 텍스처): 큰 속도 숫자·제한속도·기어·경광등·정지거리. 차내 시점에서만 갱신
-    this.clCanvas = document.createElement('canvas'); this.clCanvas.width = 512; this.clCanvas.height = 192;
-    this.clTex = new THREE.CanvasTexture(this.clCanvas);
-    this.cluster = new THREE.Mesh(new THREE.PlaneGeometry(LAY.clusterW, LAY.clusterW * 192 / 512), new THREE.MeshBasicMaterial({ map: this.clTex }));
-    this.cluster.position.set(LAY.wheel.x, LAY.clusterY, LAY.clusterZ - 0.002); this.cluster.rotation.y = Math.PI; this.cluster.visible = false;
-    g.add(this.cluster); this.clT = 0;
-    // 중앙 내비 태블릿: 미니맵 캔버스를 그대로 화면으로 쓴다(실시간 지도)
-    var mm = document.getElementById('minimap');
-    this.navTex = mm ? new THREE.CanvasTexture(mm) : null;
-    this.nav = new THREE.Mesh(new THREE.PlaneGeometry(LAY.nav.w, LAY.nav.h), this.navTex ? new THREE.MeshBasicMaterial({ map: this.navTex }) : new THREE.MeshBasicMaterial({ color: 0x14324f }));
-    this.nav.position.set(LAY.nav.x, LAY.nav.y, LAY.nav.z); this.nav.rotation.y = Math.PI; this.nav.visible = false; g.add(this.nav);
-    // 조수석 쪽 단속 단말(MDT) 화면: 점수·단속·대상 상태
-    this.mdtCanvas = document.createElement('canvas'); this.mdtCanvas.width = 320; this.mdtCanvas.height = 192;
-    this.mdtTex = new THREE.CanvasTexture(this.mdtCanvas);
-    this.mdt = new THREE.Mesh(new THREE.PlaneGeometry(LAY.mdt.w, LAY.mdt.h), new THREE.MeshBasicMaterial({ map: this.mdtTex }));
-    this.mdt.position.set(LAY.mdt.x, LAY.mdt.y, LAY.mdt.z); this.mdt.rotation.y = Math.PI - 0.25; this.mdt.visible = false; g.add(this.mdt);
-    this.mdtInfo = {}; this.drawCluster(); this.drawMDT();
-    // 거울 3개(룸미러·좌우 사이드미러): 뒤를 보는 카메라를 작은 렌더타깃에 그려 거울 면에 붙인다. 차내 시점에서만 갱신.
-    this.mirrorCams = []; this.mirrorMeshes = []; this.mirrorRTs = []; this.mirrorTick = 0;
-    var mirrorDefs = [
-      { w: 0.30, h: 0.075, pos: [LAY.roomMirror.x, LAY.roomMirror.y, LAY.roomMirror.z], look: [0, 0.10, -1], fov: 30, aspect: 4 },
-      { w: 0.22, h: 0.13, pos: [LAY.sideMirror.x, LAY.sideMirror.y, LAY.sideMirror.z], look: [0.55, -0.05, -1], fov: 34, aspect: 1.7 },
-      { w: 0.22, h: 0.13, pos: [-LAY.sideMirror.x, LAY.sideMirror.y, LAY.sideMirror.z], look: [-0.55, -0.05, -1], fov: 34, aspect: 1.7 },
-    ];
-    var frameMat = new THREE.MeshLambertMaterial({ color: 0x15171a }), houseMat = new THREE.MeshLambertMaterial({ color: 0xf1f3f5 });
-    for (var mi = 0; mi < mirrorDefs.length; mi++) {
-      var md = mirrorDefs[mi], rt = new THREE.WebGLRenderTarget(mi === 0 ? 320 : 192, mi === 0 ? 80 : 112);
-      rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.repeat.x = -1;   // 거울상: 좌우 반전
-      var cam = new THREE.PerspectiveCamera(md.fov, md.aspect, 0.6, 450); cam.position.set(md.pos[0], md.pos[1], md.pos[2]);
-      cam.lookAt(md.pos[0] + md.look[0], md.pos[1] + md.look[1], md.pos[2] + md.look[2]); g.add(cam);
-      var mm2 = new THREE.Mesh(new THREE.PlaneGeometry(md.w, md.h), new THREE.MeshBasicMaterial({ map: rt.texture }));
-      mm2.position.set(md.pos[0], md.pos[1], md.pos[2] - 0.02); mm2.rotation.y = Math.PI; mm2.visible = false;
-      var frame = new THREE.Mesh(new THREE.BoxGeometry(md.w + 0.03, md.h + 0.03, 0.03), frameMat);
-      frame.position.set(md.pos[0], md.pos[1], md.pos[2]); frame.visible = false;
-      g.add(mm2); g.add(frame);
-      if (mi > 0) { var house = new THREE.Mesh(new THREE.BoxGeometry(md.w + 0.05, md.h + 0.05, 0.12), houseMat); house.position.set(md.pos[0], md.pos[1], md.pos[2] + 0.07); house.visible = false; g.add(house); this.mirrorMeshes.push(house); }
-      this.mirrorCams.push(cam); this.mirrorMeshes.push(mm2, frame); this.mirrorRTs.push(rt);
-    }
-    // 디지털 사이드미러 화면(A필러 안쪽): 세로 화면처럼 시야가 좁아도 양옆이 보인다. 같은 렌더타깃을 쓴다.
-    for (var di = 1; di <= 2; di++) {
-      var sgn = di === 1 ? 1 : -1, dm = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.12), new THREE.MeshBasicMaterial({ map: this.mirrorRTs[di].texture }));
-      dm.position.set(sgn * LAY.screen.x, LAY.screen.y, LAY.screen.z); dm.rotation.y = Math.PI + sgn * 0.30; dm.visible = false;
-      var df = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.15, 0.02), frameMat);
-      df.position.set(sgn * LAY.screen.x, LAY.screen.y, LAY.screen.z + 0.015); df.rotation.y = sgn * 0.30; df.visible = false;
-      g.add(dm); g.add(df); this.mirrorMeshes.push(dm, df);
-    }
+    var LAY = TG.Cockpit.layout(T); this.layout = LAY;
+    // 차 안(대시보드 · 화면 · 거울 · 핸들 · 손 · 앞유리)은 js/cockpit.js — 차 안 시점에서만 보인다(v0.10.214)
+    TG.Cockpit.fit(this, g, T, LAY); this.mdtInfo = {}; this.drawCluster(); this.drawMDT();
     var roofY = TG.vehmesh.roofY(T), barY = roofY + 0.15, l = T.l, w = T.w, bz = -l * 0.04, BL = pc ? PC.barLamps(pc) : null;
     if (BL) { roofY = BL.y; barY = BL.y + 0.127; bz = BL.z; }
     // 경광등 바(참고 사진): 낮은 받침 + 적(우)·청(좌) LED 바 + 흰 중앙 모듈 + 앞쪽 카메라 돔. 사이렌 시 좌우 번갈아 스트로브.
@@ -102,40 +55,6 @@
     var lens = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.02, 10), new THREE.MeshBasicMaterial({ color: 0x0a0c10 }));
     lens.rotation.x = Math.PI / 2; lens.position.set(0, barY + 0.03, bz + 0.29);
     g.add(this.barR); g.add(this.barB); if (!pc) { g.add(barBase); g.add(barW); g.add(barTop); g.add(dome); g.add(lens); }   // 새 순찰차는 받침·탐조등이 차체에 붙어 있다
-    // 핸들(순찰차 사진 참고): 가죽 림(아래가 살짝 평평), 3스포크(크롬 인서트), 둥근 에어백 패드 + 엠블럼, 컬럼 슈라우드. 로컬 z 축이 운전자 쪽, 조향 시 z 축으로 돈다
-    this.steer3d = new THREE.Group();
-    var rimMat = new THREE.MeshStandardMaterial({ color: 0x111417, roughness: 0.55, metalness: 0.05 }), spokeMat = new THREE.MeshStandardMaterial({ color: 0x1c2027, roughness: 0.5, metalness: 0.1 });
-    var chromeMat = new THREE.MeshStandardMaterial({ color: 0xaeb4bb, roughness: 0.25, metalness: 0.6 });
-    var rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.0215, 14, 48), rimMat); rim.scale.y = 0.96; this.steer3d.add(rim);
-    var flat = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.036, 0.04), rimMat); flat.position.set(0, -0.176, 0); this.steer3d.add(flat);   // 아래 평평한 부분
-    [[Math.PI, 0.17], [0, 0.17], [-Math.PI / 2, 0.16]].forEach(function (sp) {
-      var a = sp[0], len = sp[1], s = new THREE.Mesh(new THREE.BoxGeometry(len, 0.048, 0.024), spokeMat);
-      s.position.set(Math.cos(a) * (0.06 + len / 2), Math.sin(a) * (0.06 + len / 2), 0.004); s.rotation.z = a; this.steer3d.add(s);
-      var ins = new THREE.Mesh(new THREE.BoxGeometry(len * 0.8, 0.012, 0.004), chromeMat); ins.position.set(Math.cos(a) * (0.06 + len / 2), Math.sin(a) * (0.06 + len / 2), 0.017); ins.rotation.z = a; this.steer3d.add(ins);
-    }, this);
-    var pad = new THREE.Mesh(new THREE.SphereGeometry(0.075, 20, 14), spokeMat); pad.scale.set(1.25, 0.95, 0.5); pad.position.z = 0.01; this.steer3d.add(pad);
-    var hubEm = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.06), new THREE.MeshBasicMaterial({ map: TG.tex.emblem(), transparent: true })); hubEm.position.z = 0.049; this.steer3d.add(hubEm);
-    var shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.065, 0.12, 16), new THREE.MeshStandardMaterial({ color: 0x0f1216, roughness: 0.8 })); shroud.rotation.x = Math.PI / 2; shroud.position.z = -0.08; this.steer3d.add(shroud);
-    // 운전자의 두 손(9시·3시): 림을 감싼 손가락(토러스 조각) + 손등(둥근 공) + 엄지, 남색 소매 + 형광 커프. 핸들과 함께 돈다
-    var sleeveMat = new THREE.MeshStandardMaterial({ color: 0x2b3a55, roughness: 0.9 }), skinMat = new THREE.MeshStandardMaterial({ color: 0xe0b596, roughness: 0.75 }), cuffMat = new THREE.MeshStandardMaterial({ color: 0xd4ff3c, roughness: 0.9 });
-    [-1, 1].forEach(function (hs) {
-      var grip = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.016, 10, 16, Math.PI * 1.35), skinMat);
-      grip.position.set(hs * 0.185, 0.012, 0.0); grip.rotation.y = Math.PI / 2; grip.rotation.z = hs > 0 ? -0.2 : Math.PI + 0.2; this.steer3d.add(grip);
-      var palm = new THREE.Mesh(new THREE.SphereGeometry(0.046, 14, 10), skinMat); palm.scale.set(0.8, 0.85, 1.1); palm.position.set(hs * 0.205, -0.01, 0.045); this.steer3d.add(palm);
-      var thumb = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 0.05, 8), skinMat); thumb.position.set(hs * 0.16, 0.03, 0.03); thumb.rotation.z = hs * 0.9; this.steer3d.add(thumb);
-      var sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.052, 0.30, 12), sleeveMat); sleeve.position.set(hs * 0.215, -0.07, 0.20); sleeve.rotation.x = Math.PI / 2 - 0.45; this.steer3d.add(sleeve);
-      var cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.049, 0.049, 0.035, 12), cuffMat); cuff.position.set(hs * 0.212, -0.015, 0.075); cuff.rotation.x = Math.PI / 2 - 0.45; this.steer3d.add(cuff);
-    }, this);
-    this.steer3d.position.set(LAY.wheel.x, LAY.wheel.y, LAY.wheel.z); this.steer3d.rotation.order = 'YXZ';
-    this.steer3d.rotation.x = LAY.wheel.tilt; this.steer3d.visible = false; g.add(this.steer3d);
-    // 앞유리: 옅은 청색 유리 + 위쪽 선팅 띠(차내 시점에서만)
-    var wsDz = LAY.wsTop - LAY.wsBase, wsDy = LAY.wsTopY - LAY.wsBaseY, wsLen = Math.hypot(wsDz, wsDy), wsAng = Math.atan2(wsDy, -wsDz);
-    var glassMat = new THREE.MeshBasicMaterial({ color: 0x9ec3e6, transparent: true, opacity: 0.09, depthWrite: false, side: THREE.DoubleSide });
-    this.windshield = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.92, wsLen), glassMat);
-    this.windshield.position.set(0, (LAY.wsBaseY + LAY.wsTopY) / 2, (LAY.wsBase + LAY.wsTop) / 2 - 0.02); this.windshield.rotation.x = -(Math.PI / 2 - wsAng); this.windshield.visible = false; g.add(this.windshield);
-    var tint = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.92, wsLen * 0.16), new THREE.MeshBasicMaterial({ color: 0x1a2a44, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
-    tint.position.set(0, wsLen * 0.42, 0.001); this.windshield.add(tint);
-    this.mirrorMeshes.push(this.windshield);
     var pr = TG.vehmesh.profile(T), topR = pr.top(pr.zr), hy = Math.min(topR - 0.12, T.belt - 0.15);
     //  ⚠ v0.9.97 부터 「this.brakeLamp … g.add」 가 줄 끝 주석에 먹혀 **내 순찰차의 제동등이 한 번도 켜지지 않았다** — v0.10.194 에서 고침
     this.brakeLamp = pc ? PC.lampMesh(pc, 'brk', 0xff1206) : new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.06, 0.05), new THREE.MeshBasicMaterial({ color: 0xff2a1a }));
@@ -387,10 +306,10 @@
       if (this.pc) TG.PatrolCar.flash(this, this.sirenPhase / 12, true); else { this.barR.material.color.setHex(redOn ? 0xff2a1a : 0x7a1010); this.barB.material.color.setHex(blueOn ? 0x3a78ff : 0x102270); }
       if (this.sirenLight) {   // 밤·비·눈에 또렷하게, 낮에는 살짝(게임 설계값)
         var dim = TG.nightNow ? 3.2 : (TG.wetNow ? 1.6 : 0.5);
-        this.sirenLight.color.setHex(redOn ? 0xff2a1a : 0x3a78ff); this.sirenLight.intensity = (redOn || blueOn) ? dim : 0;
+        this.sirenLight.color.setHex(redOn ? 0xff2a1a : 0x3a78ff); this.sirenLight.intensity = (redOn || blueOn) ? (this.view === 'cockpit' ? dim * 0.09 : dim) : 0;   // 차 안에서는 지붕이 가려 준다
       }
     } else if (this.sirenPhase !== 0) { this.sirenPhase = 0; if (this.pc) TG.PatrolCar.flash(this, 0, false); else { this.barR.material.color.setHex(0x7a1010); this.barB.material.color.setHex(0x102270); } if (this.sirenLight) this.sirenLight.intensity = 0; }
-    this.steer3d.rotation.z = -this.steer * 1.4;   // 핸들 회전(좌회전 +steer → 반시계)
+    this.steer3d.rotation.z = this.steer * 1.4; if (this.view === 'cockpit') TG.Cockpit.pose(this);   // 핸들 회전(좌회전 +steer → 반시계)
     this.signUpdate(dt);                           // 승강식 전광판
     this.syncMesh(dt);
   };
@@ -405,7 +324,7 @@
     this.gear = v < -0.05 ? 'R' : 'D'; this.revLamp.visible = v < -0.05; this.brakeLamp.visible = a < -0.8 || Math.abs(v) < 0.3;
     this.y = this.city.heightAt(x, z, this.y);
     var T = this.telemetry; T.speed = Math.abs(v); T.aLong = TG.clamp(a, -8, 4); T.aLat = v * yaw; T.kappa = kap; T.skid = 0; T.understeer = false; T.oversteer = false; T.offroad = false; T.stopDist = v > 0 ? v * v / (2 * s.brake) : 0;
-    this.wheels[0].rotation.y = this.wheels[1].rotation.y = delta; this.steer3d.rotation.z = -this.steer * 1.4;
+    this.wheels[0].rotation.y = this.wheels[1].rotation.y = delta; this.steer3d.rotation.z = this.steer * 1.4; if (this.view === 'cockpit') TG.Cockpit.pose(this);
     this.syncMesh();
   };
   P.syncMesh = function (dt) { var T = this.city.terrain; this.lift = T && T.liftAt ? T.liftAt(this.pos.x, this.pos.z, this.y, this.lift, dt) : 0;   // 그림만 노면 위로(v0.10.209)
@@ -425,7 +344,8 @@
   };
   P.setView = function (mode) {
     this.view = mode; var c = mode === 'cockpit';
-    this.interior.visible = c; this.cluster.visible = c; this.nav.visible = c; this.mdt.visible = c; this.steer3d.visible = c;
+if (!this.bodyG) this.bodyG = this.body.geometry; this.body.geometry = c ? TG.Cockpit.inside(this.bodyG, this.T, this.layout) : this.bodyG;
+    this.interior.visible = c; this.steer3d.visible = c; if (c) TG.Cockpit.pose(this);
     for (var i = 0; i < this.mirrorMeshes.length; i++) this.mirrorMeshes[i].visible = c;
     this.brakeLamp.visible = false; this.revLamp.visible = false;
     if (this.sideMir) this.sideMir.visible = !c;   // 차내에서는 거울 화면이 달린 게임의 거울이 대신한다
@@ -459,7 +379,7 @@
     g.fillStyle = '#7e8896'; g.font = '13px sans-serif'; g.fillText('SEOUL POLICE 112', 336, 178);
     g.fillStyle = T.understeer ? '#ff5a3c' : '#2a3340'; g.font = 'bold 14px sans-serif'; g.textAlign = 'right'; g.fillText(T.understeer ? '! 한계' : '', 196, 168);
     this.clTex.needsUpdate = true;
-    if (this.navTex) this.navTex.needsUpdate = true;
+    TG.Cockpit.night(!!TG.nightNow); TG.Cockpit.drawNav(this);
   };
   // 단속 단말(MDT): 점수·단속 건수·근무 시간·대상 상태·위반 의심
   P.drawMDT = function () {

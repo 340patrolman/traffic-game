@@ -115,7 +115,7 @@ TG.Walker = function (scene, city, terrain, cfg, opts) {
       return;
     }
     var sp = TG.audio.speaking, talking = sp === (this.kid ? 'kid' : 'officer');
-    TG.Character.animate(rig, { speed: this.v, moving: this.moving, hand: this.hand, gesture: this.gesture, look: this.look, lookScan: this.lookScan, talking: talking, smile: !!this.smile }, dt || 0.016);
+    TG.Character.animate(rig, { speed: this.v, moving: this.moving, hand: this.hand, gesture: this.gesture, look: this.look, lookScan: this.lookScan, talking: talking, smile: !!this.smile, nobaton: !!this.nobaton }, dt || 0.016);
     if (this.bike && this.bike.visible) this.bike.position.y = (this.y - g.position.y) / (g.scale.y || 1);   // 끌 때 바퀴는 땅에 — 걷는 몸의 위아래 움직임을 따라가지 않는다
   };
   this.raiseHand = function (sec) { this.hand = sec || 3; };

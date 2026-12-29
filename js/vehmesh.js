@@ -301,6 +301,7 @@ TG.vehmesh = (function () {
       }
       for (var sb2 = -1; sb2 <= 1; sb2 += 2) {
         var fz = cab.eye.z - 0.36, ftp = seatTopAt(fz, belt + 0.66);
+        if (TG.CarBody && TG.CarBody.seat) { TG.CarBody.seat(gb, sb2 * 0.38, fz, belt + 0.05, ftp + 0.02); continue; }
         gb.ellip(sb2 * 0.38, belt + 0.14, cab.eye.z - 0.18, 0.24, 0.12, 0.30, 12, 8, 0x2a2d33, 0.08);     // 앉는 면
         gb.ellip(sb2 * 0.38, (belt + 0.10 + ftp - 0.10) / 2, fz, 0.24, Math.max(0.12, (ftp - 0.10 - belt - 0.10) / 2), 0.075, 12, 8, 0x2c3038, 0);       // 등받이
         gb.ellip(sb2 * 0.38, ftp - 0.05, fz, 0.085, 0.07, 0.06, 10, 6, 0x34383f, 0);                       // 머리받침
@@ -622,96 +623,6 @@ TG.vehmesh = (function () {
     gb.quad(A0, A1, D1, D0, [-1, 0, 0], color, null); gb.quad(B0, C0, C1, B1, [1, 0, 0], color, null);
     gb.quad(A0, B0, B1, A1, [0, -nz, ny], color, null); gb.quad(D0, D1, C1, C0, [0, nz, -ny], color, null);
   }
-  function interior(T) {
-    var key = 'int:' + T.w + ':' + T.l;
-    if (cache[key]) return cache[key];
-    var gb = new TG.GeoBuilder(), w = T.w, l = T.l, belt = T.belt, L = layout(T);
-    var DASH = 0x1b1e23, DASH2 = 0x262a30, PAD = 0x2e3239, TRIM = 0x8b9096, HEAD = 0xb4b8bd, SEAT = 0x2a2d33, SEAT2 = 0x35393f, VEST = 0xd4ff3c, SKIN = 0xe6b89c, CAP = 0x1d2a4d, SCREEN = 0x0b0e12;
-    var top = L.dashTop, zf = L.dashFront, zb = L.wsBase + 0.02, depth = zb - zf, hw = w * 0.47, pr = profile(T);
-    gb.box(0, L.wsBaseY - 0.02, zb + 0.02, w * 0.96, 0.05, 0.10, 0x1a1c20, {});                      // 카울(와이퍼 홈)
-    for (var wi = -1; wi <= 1; wi += 2) gb.box(wi * 0.35, L.wsBaseY + 0.005, zb + 0.10, 0.02, 0.015, 0.55, 0x111316, { rotY: wi * 0.35 });   // 와이퍼
-    // 대시보드: 상판(부드러운 어두운 패드) + 앞면 두 단 + 은색 가로 몰딩
-    gb.box(0, top - 0.05, (zf + zb) / 2, hw * 2, 0.10, depth, DASH, {});
-    gb.box(0, top - 0.02, zb - 0.03, hw * 2 * 0.98, 0.04, 0.08, DASH2, {});
-    gb.box(0, top - 0.20, zf + 0.10, hw * 2, 0.22, 0.20, DASH, {});
-    gb.box(0, top - 0.42, zf + 0.16, hw * 2, 0.24, 0.10, DASH2, {});                                   // 무릎 쪽 하단
-    gb.box(0, top - 0.10, zf - 0.005, hw * 2 * 0.98, 0.012, 0.02, TRIM, {});                          // 가로 몰딩(은색)
-    gb.box(0, top - 0.31, zf - 0.002, hw * 2 * 0.98, 0.006, 0.02, TRIM, {});
-    // 송풍구(좌·우·중앙 2)
-    [0.72, 0.16, -0.16, -0.72].forEach(function (vx) { gb.box(vx, top - 0.16, zf - 0.006, 0.16, 0.05, 0.012, 0x0f1114, {}); for (var f = -1; f <= 1; f++) gb.box(vx, top - 0.16 + f * 0.015, zf - 0.012, 0.15, 0.004, 0.006, TRIM, {}); });
-    // 계기판 후드(바이내클): 운전석 앞, 위 챙
-    gb.box(L.wheel.x, L.clusterY + 0.02, L.clusterZ + 0.06, L.clusterW + 0.12, L.clusterH + 0.10, 0.14, DASH, {});
-    gb.box(L.wheel.x, L.clusterY + L.clusterH / 2 + 0.06, L.clusterZ - 0.02, L.clusterW + 0.16, 0.03, 0.26, DASH, {});
-    gb.box(L.wheel.x, L.clusterY, L.clusterZ + 0.005, L.clusterW + 0.02, L.clusterH + 0.02, 0.01, SCREEN, {});
-    // 중앙 내비 태블릿 받침 + 조수석 쪽 MDT(단속 단말) 받침·거치대
-    gb.box(L.nav.x, L.nav.y, L.nav.z + 0.012, L.nav.w + 0.03, L.nav.h + 0.03, 0.02, 0x0f1114, {});
-    gb.box(L.nav.x, L.nav.y - L.nav.h / 2 - 0.03, L.nav.z + 0.02, 0.06, 0.06, 0.05, TRIM, {});
-    gb.box(L.mdt.x, L.mdt.y, L.mdt.z + 0.012, L.mdt.w + 0.03, L.mdt.h + 0.03, 0.02, 0x0f1114, { rotY: -0.25 });
-    gb.box(L.mdt.x, L.mdt.y - L.mdt.h / 2 - 0.04, L.mdt.z + 0.03, 0.05, 0.08, 0.05, TRIM, {});
-    // 센터 스택: 공조 노브·비상등·버튼 열
-    gb.box(0, top - 0.24, zf - 0.004, 0.30, 0.09, 0.01, 0x0f1114, {});
-    for (var kb = -2; kb <= 2; kb++) gb.box(kb * 0.055, top - 0.22, zf - 0.012, 0.04, 0.02, 0.01, kb === 0 ? 0xd12b2b : TRIM, {});
-    gb.cylinder(-0.09, top - 0.30, zf - 0.02, 0.02, 0.02, 0.02, 10, TRIM, true); gb.cylinder(0.09, top - 0.30, zf - 0.02, 0.02, 0.02, 0.02, 10, TRIM, true);
-    // 핸들 컬럼 + 레버 두 개
-    gb.box(L.wheel.x, L.wheel.y - 0.03, (L.wheel.z + zf) / 2, 0.09, 0.09, zf - L.wheel.z + 0.02, 0x111418, {});
-    gb.box(L.wheel.x + 0.14, L.wheel.y + 0.02, L.wheel.z + 0.10, 0.12, 0.02, 0.02, 0x111418, {}); gb.box(L.wheel.x - 0.14, L.wheel.y + 0.02, L.wheel.z + 0.10, 0.12, 0.02, 0.02, 0x111418, {});
-    // 센터 콘솔: 기어 노브·컵홀더·무전기(적색 LED)
-    gb.box(0, belt - 0.56, zf - 0.40, 0.36, 0.44, 0.95, SEAT, {});
-    gb.box(0, belt - 0.32, zf - 0.20, 0.30, 0.03, 0.22, 0x0f1114, {});
-    gb.box(0, belt - 0.24, zf - 0.22, 0.05, 0.14, 0.05, TRIM, {}); gb.box(0, belt - 0.14, zf - 0.22, 0.09, 0.06, 0.09, 0x111418, {});
-    gb.cylinder(-0.08, belt - 0.33, zf - 0.55, 0.035, 0.035, 0.02, 10, 0x0f1114, true); gb.cylinder(0.08, belt - 0.33, zf - 0.55, 0.035, 0.035, 0.02, 10, 0x0f1114, true);
-    gb.box(0, belt - 0.30, zf - 0.02, 0.18, 0.06, 0.12, 0x101215, {}); gb.box(0.05, belt - 0.265, zf - 0.02, 0.012, 0.006, 0.012, 0xff3b30, {});
-    // 시트(운전석·조수석): 방석·등받이·헤드레스트
-    for (var s = -1; s <= 1; s += 2) {
-      var sx = s * 0.40;
-      gb.box(sx, belt - 0.45, L.eye.z - 0.10, 0.52, 0.16, 0.52, SEAT, {});
-      gb.box(sx, belt - 0.02, L.eye.z - 0.34, 0.54, 0.70, 0.16, SEAT, {});
-      gb.box(sx, belt - 0.02, L.eye.z - 0.335, 0.34, 0.50, 0.02, SEAT2, {});
-      gb.box(sx, belt + 0.40, L.eye.z - 0.33, 0.26, 0.20, 0.12, SEAT, {});
-    }
-    // 동승 경찰관(조수석): 형광 조끼·팔·머리·경찰 모자. 오른쪽 옆 패널에서 보인다
-    var ox = -0.40, oz = L.eye.z - 0.12;
-    gb.box(ox, belt - 0.02, oz, 0.42, 0.56, 0.26, 0xf2f4f7, {});                                     // 상의(교통경찰 근무복 — 흰색)
-    gb.box(ox, belt + 0.02, oz + 0.005, 0.40, 0.42, 0.27, VEST, {});                                   // 형광 조끼
-    gb.box(ox, belt + 0.10, oz + 0.01, 0.41, 0.03, 0.275, 0xc8ccd2, {}); gb.box(ox, belt - 0.06, oz + 0.01, 0.41, 0.03, 0.275, 0xc8ccd2, {});   // 반사띠
-    gb.box(ox + 0.26, belt - 0.10, oz + 0.10, 0.10, 0.44, 0.12, 0xf2f4f7, {}); gb.box(ox - 0.26, belt - 0.10, oz + 0.10, 0.10, 0.44, 0.12, 0xf2f4f7, {});   // 팔(흰 소매)
-    gb.box(ox + 0.26, belt - 0.32, oz + 0.22, 0.09, 0.08, 0.10, SKIN, {}); gb.box(ox - 0.26, belt - 0.32, oz + 0.22, 0.09, 0.08, 0.10, SKIN, {});           // 손
-    gb.box(ox, belt + 0.42, oz, 0.20, 0.24, 0.22, SKIN, {});                                           // 머리
-    gb.box(ox, belt + 0.58, oz, 0.24, 0.09, 0.25, CAP, {}); gb.box(ox, belt + 0.60, oz + 0.005, 0.245, 0.03, 0.255, 0xe8ecf0, {}); gb.box(ox, belt + 0.545, oz + 0.16, 0.22, 0.02, 0.10, 0x101215, {});   // 모자(남색·흰 띠·챙)
-    gb.box(ox + 0.10, belt + 0.02, oz + 0.145, 0.05, 0.52, 0.015, 0x3a3d44, {});                        // 안전벨트(어깨띠)
-    // 도어 트림(양쪽): 창턱·상단 패드·팔걸이·하단 패널·손잡이
-    for (var d = -1; d <= 1; d += 2) {
-      var dx = d * (w / 2 - 0.05), zc = L.eye.z - 0.05;
-      gb.box(dx, belt + 0.01, zc, 0.06, 0.05, 1.45, DASH2, {});
-      gb.box(dx, belt - 0.16, zc, 0.05, 0.30, 1.45, DASH, {});
-      gb.box(dx - d * 0.06, belt - 0.24, zc + 0.10, 0.14, 0.05, 0.55, PAD, {});
-      gb.box(dx, belt - 0.55, zc, 0.04, 0.48, 1.45, 0x3c4048, {});
-      gb.cylinder(dx - d * 0.03, belt - 0.62, zc - 0.25, 0.09, 0.09, 0.012, 12, 0x2a2d33, true);              // 스피커 그릴
-      gb.box(dx - d * 0.03, belt - 0.72, zc + 0.30, 0.03, 0.12, 0.42, 0x2f3238, {});                          // 도어 포켓
-      gb.box(dx - d * 0.05, belt - 0.12, zc + 0.30, 0.06, 0.03, 0.14, TRIM, {});
-      gb.box(dx - d * 0.04, belt - 0.05, zc + 0.35, 0.05, 0.02, 0.12, 0x0f1114, {});                   // 창문 스위치
-    }
-    // A필러(앞유리 옆 비스듬히 5토막)·헤더·선바이저·천장(밝은 헤드라이너)·B필러
-    for (var s2 = -1; s2 <= 1; s2 += 2) {
-      // A필러: 앞유리 밑단 → 윗단을 잇는 하나의 기울어진 빔(계단 없음)
-      var pa = section(T, zb, pr.top(zb), true, 0xffffff).P, pb = section(T, L.wsTop, pr.top(L.wsTop), true, 0xffffff).P;
-      slantBeam(gb, s2 * (Math.max(pa[8][0], pa[10][0]) - 0.02), L.wsBaseY + 0.02, zb, s2 * (Math.max(pb[8][0], pb[10][0]) - 0.02), L.wsTopY - 0.02, L.wsTop, 0.06, 0.09, DASH2);
-      for (var i2 = 0; i2 < 0; i2++) {
-        var t = (i2 + 0.5) / 8, pz = zb + (L.wsTop - zb) * t, py = L.wsBaseY + (L.wsTopY - L.wsBaseY) * t;
-        var secP = section(T, pz, pr.top(pz), true, 0xffffff).P, px = s2 * (Math.max(secP[8][0], secP[10][0]) - 0.012);
-        gb.box(px, py, pz, 0.05, Math.abs(L.wsTopY - L.wsBaseY) / 8 + 0.04, Math.abs(L.wsTop - zb) / 8 + 0.02, DASH2, {});
-      }
-      var bz = -l * 0.03, bt = pr.top(bz), bsec = section(T, bz, bt, false, 0xffffff).P;
-      gb.box(s2 * (bsec[8][0] - 0.03), (belt + bt) / 2, bz, 0.07, bt - belt - 0.08, 0.10, DASH2, {});
-    }
-    gb.box(0, L.roof - 0.04, L.wsTop - 0.03, w * 0.92, 0.06, 0.10, DASH2, {});                        // 헤더
-    for (var v = -1; v <= 1; v += 2) gb.box(v * 0.40, L.roof - 0.09, L.wsTop - 0.02 - 0.12, 0.44, 0.012, 0.22, 0x9ea3a9, {});   // 선바이저
-    gb.box(0, L.roof - 0.02, L.wsTop - 0.02 - l * 0.20, w * 0.90, 0.03, l * 0.40, HEAD, { noTop: true });   // 헤드라이너
-    gb.box(0, L.roof - 0.05, L.wsTop - 0.02 - 0.55, 0.16, 0.05, 0.14, 0x1a1c20, {});                    // 실내등·마이크
-    // 룸미러 위 블랙박스(대시캠)
-    gb.box(L.roomMirror.x, L.roomMirror.y + 0.075, L.roomMirror.z + 0.03, 0.10, 0.06, 0.07, 0x111316, {});
-    gb.cylinder(L.roomMirror.x, L.roomMirror.y + 0.05, L.roomMirror.z + 0.075, 0.012, 0.014, 0.02, 8, 0x0a0c0f, true);
-    return (cache[key] = gb.build());
-  }
-  return { TYPES: TYPES, roofY: roofY, build: build, glass: glass, driver: driver, wheelGeo: wheelGeo, interior: interior, roofY: roofY, layout: layout, hoodAt: hoodAt, profile: profile, hoodDecal: hoodDecal, sideDecal: sideDecal };
+  // 차 안(대시보드 · 문 · 천장)은 js/cockpit.js 로 옮겼다(v0.10.214)
+  return { TYPES: TYPES, roofY: roofY, build: build, glass: glass, driver: driver, wheelGeo: wheelGeo, roofY: roofY, layout: layout, hoodAt: hoodAt, profile: profile, hoodDecal: hoodDecal, sideDecal: sideDecal };
 })();

@@ -8,6 +8,7 @@
   // v2: 소유자 「운전이 너무 예민·어렵다」 → 차선 유지 보조·초보 운전 보조(자동 감속)를 모두에게 켠다(옛 저장값 무시)
   if ((settings.v || 0) < 2) { settings.assist = true; settings.easy = true; settings.v = 2; TG.save.set('settings', settings); }
   if (settings.cam !== 'cockpit') settings.cam = 'chase';
+  if (settings.car === 'radar') settings.car = 'sedan';   // v0.10.214 에서 뺀 「속도측정 순찰차」를 골라 두었던 기기 — 같은 쏘나타로
   if (!C.CARS[settings.car] && settings.car !== 'random') settings.car = 'random';
   if ((settings.v || 0) < 3) { settings.car = 'random'; settings.weather = 'auto'; settings.v = 3; TG.save.set('settings', settings); }   // v3: 소유자 「모두 랜덤, 날씨는 현재와」 → 차량 랜덤·날씨 자동(시계·계절, 티북 연동이면 실제 날씨)
   function el(id) { return document.getElementById(id); }
@@ -112,6 +113,7 @@
     // 👁 두 시점 되돌려 보기 — 「하지 말라는 걸 하면 무슨 일이 벌어지는가」(아이 눈 · 운전자 눈)
     if (TG.Replay) G.replay = new TG.Replay(G);
     if (TG.StopCam) G.stopcam = new TG.StopCam(G);
+    if (TG.StopWork) G.stopwork = new TG.StopWork(G);   // 👮 하차 단속(v0.10.214)
     if (TG.Cinema) G.cinema = new TG.Cinema(G);
     if (TG.Inspect) G.inspect = new TG.Inspect(G);
     if (TG.SchoolTime) { G.school = new TG.SchoolTime(G); G.school.load('data/schooltime.json'); }
@@ -278,7 +280,7 @@
   function chaseFov() {
     var w = window.innerWidth, h = window.innerHeight;
     // 세로 화면은 가로 시야가 좁아지므로 수직 시야각을 더 키운다
-    if (settings.cam === 'cockpit') return h > w ? 112 : (w / h >= 1.6 ? 92 : 98);
+    if (settings.cam === 'cockpit') return h > w ? 98 : TG.clamp(84 - (w / h - 1) * 20, 60, 84);   // v0.10.214 — 98도로 벌려 천장이 화면 셋 중 하나를 덮고 핸들이 멀어 보였다. 사람 눈에 가까운 화각으로
     return h > w ? 88 : (w / h >= 1.6 ? 74 : 70);
   }
   // ---------- 차내 광각(3면 파노라마) ----------
@@ -1281,8 +1283,8 @@
       if (G.state === 'play') setPaused(!G.pauseReasons.menu, 'menu'); else if (G.state === 'intro') endIntro();
     });
     input.onKey('KeyP', function () { if (G.state === 'play') setPaused(!G.pauseReasons.menu, 'menu'); });
-    input.onKey('Enter', function () { if (G.state === 'title') start(settings.car); else if (G.state === 'intro') endIntro(); else if (G.state === 'end') { hud.hideEnd(); showTitle(); } else if (totKeysOn()) G.tot.key('act'); });
-    input.onKey('Space', function () { if (G.state === 'intro') endIntro(); else if (totKeysOn()) G.tot.key('act'); else if (bikeKeysOn()) G.bike.look(); else if (G.mode === 'kid' && G.state === 'play') G.kidLook(); });
+    input.onKey('Enter', function () { if (G.stopwork && G.stopwork.active && G.state === 'play' && !G.paused) G.stopwork.tap(); else if (G.state === 'title') start(settings.car); else if (G.state === 'intro') endIntro(); else if (G.state === 'end') { hud.hideEnd(); showTitle(); } else if (totKeysOn()) G.tot.key('act'); });
+    input.onKey('Space', function () { if (G.stopwork && G.stopwork.active && G.state === 'play' && !G.paused) G.stopwork.tap(); else if (G.state === 'intro') endIntro(); else if (totKeysOn()) G.tot.key('act'); else if (bikeKeysOn()) G.bike.look(); else if (G.mode === 'kid' && G.state === 'play') G.kidLook(); });
     function bikeKeysOn() { return G.state === 'play' && !G.paused && G.mode === 'bike' && !!G.bike && G.bike.on(); }
     input.onKey('KeyZ', function () { if (bikeKeysOn()) G.bike.bell(); else if (G.auto && G.state === 'play' && !G.paused) G.auto.toggle(); });
     input.bindTap($('btnBikeLook'), function () { if (bikeKeysOn()) G.bike.look(); });
@@ -1357,6 +1359,7 @@
     var alive = s.kind === 'car' ? traffic.cars.indexOf(e) >= 0 : peds.peds.indexOf(e) >= 0, me = actor();
     if (!alive || Math.hypot(e.pos.x - me.pos.x, e.pos.z - me.pos.z) > 90) { selectTarget(null); return; }
     var y = s.kind === 'car' ? e.y : 0.2;
+    selRing.visible = !(G.stopwork && G.stopwork.active);   // 말을 나누는 동안에는 바닥의 빨간 고리를 걷는다
     selRing.position.set(e.pos.x, y + 0.08, e.pos.z);
     var sc = s.kind === 'car' ? (e.isBus ? 2.6 : 1.3) : 0.5; selRing.scale.set(sc, sc, 1);
   }
@@ -1415,7 +1418,7 @@
     // 앞 모드의 안내 문구가 그대로 남아 있었다 — 추격전 힌트가 순찰 근무 화면 위에 떠 있었다(화면 점검에서 발견).
     document.body.classList.remove('hudmore'); document.body.classList.remove('mmopen'); document.body.classList.remove('timewarn'); G.topKmh = 0; G.lapOffT = 9;   // 세로 계기 칸은 접은 채로 시작한다
     document.body.classList.remove('fastlines'); document.body.classList.remove('sirenlit'); document.body.classList.remove('startlit'); document.body.classList.remove('beast');   // 속도선·경광등 테두리·비스트는 내리고 시작한다
-    if (G.stopcam) G.stopcam.stop(); G.hitstop = 0;
+    if (G.stopwork) G.stopwork.stop(); if (G.stopcam) G.stopcam.stop(); G.hitstop = 0;
     if (G.share) G.share.close();
     if (G.first) G.first.stop();
     if (G.crew) G.crew.reset();
@@ -1795,6 +1798,7 @@
     if (exitScn) return false;   // 내리는 중에는 다시 못 탄다
     var d = Math.hypot(walker.pos.x - player.pos.x, walker.pos.z - player.pos.z);
     if (d > 3.2) { hud.notice('순찰차 운전석 옆(3m 안)으로 가서 탑니다 — ' + Math.round(d) + 'm', 'warn', 2200); return false; }
+    if (G.stopwork && G.stopwork.active) G.stopwork.stop();   // 말을 나누다 다시 타면 처음부터 다시 한다
     walker.dispose(); walker = null; G.walker = null; walk = null;
     traffic.player = player; peds.player = player; peds.walker = null; traffic.parkedCar = null;
     G.afoot = false; camInit = false;
@@ -1819,7 +1823,7 @@
     hud.setTarget(d < 3.2 ? '🚓 「승차」 버튼으로 다시 탑니다' : '🚓 순찰차 ' + Math.round(d) + 'm');
     walk.hitCd -= dt;
     for (var k = 0; k < traffic.cars.length; k++) {
-      var c = traffic.cars[k]; if (Math.abs(c.pos.x - walker.pos.x) > 8 || Math.abs(c.pos.z - walker.pos.z) > 8) continue;
+      var c = traffic.cars[k]; if ((G.stopwork && G.stopwork.holds(c)) || Math.abs(c.pos.x - walker.pos.x) > 8 || Math.abs(c.pos.z - walker.pos.z) > 8) continue;
       var cc = circlesOf(c, c.len, c.wid), cr = c.wid * 0.55 + walker.radius;
       for (var b = 0; b < cc.length; b++) {
         var ddx = walker.pos.x - cc[b].x, ddz = walker.pos.z - cc[b].z, d2 = ddx * ddx + ddz * ddz;
@@ -2438,6 +2442,7 @@
     }
     if (G.mode === 'bike' && G.bike) mv = G.bike.update(dt, mv);   // 🚲 페달·브레이크·핸들은 walker 가, 장면 규칙은 bike.js 가 맡는다
     if (exitScn) mv = exitSceneMove(dt);   // 하차 연출 중에는 조작을 받지 않는다
+    else if (G.stopwork && G.stopwork.active) mv = G.stopwork.move(dt, mv, walk.camYaw !== undefined ? walk.camYaw : walker.heading);
     var lk = (input.held.KeyQ ? 1 : 0) - (input.held.KeyE ? 1 : 0) - (mv.look || 0);
     if (lk !== 0) G.lookYaw = TG.clamp(G.lookYaw + lk * 2.4 * dt, -2.6, 2.6); else if (!G.lookHold) G.lookYaw += (0 - G.lookYaw) * Math.min(1, dt * 3);
     if (walker.jumped) { walker.jumped = false; camInit = false; walk.camYaw = walker.heading; walk.cyaw = walker.heading; G.lookYaw = 0; }   // 순간이동 뒤에는 카메라·이동 기준을 바로 맞춘다
@@ -2457,6 +2462,7 @@
       G.lookYaw = Math.sin(lph * Math.PI * 2) * 1.15; G.lookHold = true; walker.look = G.lookYaw * 0.8; walker.lookScan = true;
       if (walk.lookSweep <= 0) { walk.lookSweep = 0; G.lookHold = false; walker.look = 0; walker.lookScan = false; }
     }
+    if (G.stopwork && G.stopwork.active) G.stopwork.pose(walker);
     walker.smile = walk.smileT > 0; walk.smileT = Math.max(0, (walk.smileT || 0) - dt);
     walker.update(dt, mv, camYaw);
     // 발소리(걸음 위상 반 바퀴마다) · 횡단보도 음향신호기(앞 횡단보도가 보행 녹색이면 뻐꾸기/귀뚜라미)
@@ -2480,6 +2486,7 @@
     if (G.state !== 'play') return;
     walk.camYaw = walkCamera(dt);
     enforcement.update(dt);   // 도보 수신호 정차 유도(운전석 옆에 서면 고지 완료)
+    if (G.stopwork) G.stopwork.update(dt);
     hud.tick(dt); updateSelection();
     hud.setSpeed(walker.speedKmh(), 0, 999); hud.setGear('D');
     minimap.draw(walker, traffic.cars, null, walk.dests[walk.idx] || null);
@@ -2930,7 +2937,7 @@
   }
   G.clockWatch = clockWatch;
   function addScore(delta, reason) {
-    if (G.auto && G.auto.on()) return;   // 🤖 오토 중에는 점수에 넣지 않는다(가점·감점 모두)
+    if (G.auto && G.auto.on()) { if (G.stats) hud.setStops(G.stats.stops); return; }   // 단속 건수는 단말과 같게(v0.10.214) · 🤖 오토 중에는 점수에 넣지 않는다(가점·감점 모두)
     if (!G.clockOn) return;   // 시계가 서 있으면 점수는 그대로다(가점·감점 모두)
     // 점수가 오르내릴 때 손끝에도 알린다 — 화면을 안 보고 있어도 「됐다 / 아니다」가 전해진다(소유자: 햅틱 반응).
     if (isFinite(delta) && delta !== 0) buzz(delta > 0 ? (delta >= 25 ? TG.HAPTIC.ok : TG.HAPTIC.star) : (delta <= -20 ? TG.HAPTIC.bad : TG.HAPTIC.warn));
@@ -2986,6 +2993,7 @@
   }
   function endShift(reason) {
     if (G.state !== 'play') return;
+    if (G.stopwork) G.stopwork.stop();
     if (G.auto) G.auto.off(null, true);
     if (G.first) G.first.stop();
     if (G.metrics && G.state === 'play') G.stats.metrics = G.metrics.end(reason);
@@ -3392,8 +3400,9 @@
       // 운전석 눈 위치에서 전방. 차체 피치·롤을 살짝만 따라가고(멀미 방지) 요는 즉시 따른다.
       var E = player.layout.eye, yaw = G.lookYaw || 0;
       // 둘러보기: 눈을 중심으로 머리를 yaw 만큼 돌린 방향(차체 로컬)으로 14m 앞을 본다
-      var ld = C.CAM_COCKPIT.lookDown + (portrait ? C.CAM_PORTRAIT_TILT : 0);   // 세로 화면은 조금 더 숙여 소실점을 위로(v0.9.98)
-      var eye = player.eyeWorld(E), ahead = player.eyeWorld({ x: E.x + Math.sin(yaw) * 14 * 1.0 + (yaw === 0 ? -E.x * 0.5 : 0), y: E.y - 14 * Math.tan(ld), z: E.z + Math.cos(yaw) * 14 });
+      var ld = C.CAM_COCKPIT.lookDown + (portrait ? C.CAM_PORTRAIT_TILT * 0.55 : 0);   // 세로 화면은 조금 더 숙여 소실점을 위로(v0.9.98)
+      var aim = yaw - (portrait ? 0.02 : 0.055) * Math.max(0, 1 - Math.abs(yaw) * 2);   // 앞을 볼 때는 가운데 화면 쪽으로 아주 조금 돌아본다
+      var eye = player.eyeWorld({ x: E.x + Math.sin(yaw) * 0.05, y: E.y + 0.012, z: E.z - 0.055 }), ahead = player.eyeWorld({ x: E.x + Math.sin(aim) * 14, y: E.y + 0.012 - 14 * Math.tan(ld), z: E.z + Math.cos(aim) * 14 });
       if (!camInit) { camPos.copy(eye); camLook.copy(ahead); camInit = true; }
       var kc = 1 - Math.exp(-30 * dt);
       camPos.lerp(eye, kc); camLook.lerp(ahead, kc);
@@ -3423,6 +3432,7 @@
   function camFx(dt) {
     if (G.replay && G.replay.apply(camera)) return;   // 되돌려 보기가 카메라를 잡는다(흔들림·화각 펀치 없이 그대로 보여 준다)
     if (G.stopcam && G.stopcam.apply(camera)) return;   // 🎬 정차 캠 컷
+    if (G.stopwork && G.stopwork.apply(camera)) return;   // 👮 하차 단속 — 세운 차와 운전자를 보여 준다
     if (G.iscene && G.iscene.apply(camera)) return;   // 📷 사고 처리 순서를 밟는 동안 현장 화면(v0.10.198)
     if (G.inspect && G.inspect.apply(camera)) return;   // 🔍 확대 보기 — 대상으로 당긴 화면
     // 🚨 속도선·경광등 테두리 — 도보·교실에서는 안 쓴다(아이들 앞은 무대다)

@@ -142,7 +142,7 @@ TG.GeoBuilder.prototype.tube = function (a, b, r0, r1, seg, color) {
 TG.GeoBuilder.prototype.rbox = function (cx, y0, y1, cz, w, d, rad, color) {
   var col = [((color >> 16) & 255) / 255, ((color >> 8) & 255) / 255, (color & 255) / 255], hw = w / 2, base = this.n, ring = [], i, k, CS = 4;
   var cxs = [[hw - rad, y1 - rad, 0], [-hw + rad, y1 - rad, 1], [-hw + rad, y0 + rad, 2], [hw - rad, y0 + rad, 3]];   // 모서리 중심(오른쪽 위부터 반시계)
-  for (var c = 0; c < 4; c++) for (k = 0; k <= CS; k++) { var a = (c * CS + k) / (4 * CS) * Math.PI * 2, nx = Math.cos(a), ny = Math.sin(a); ring.push([cxs[c][0] + nx * rad, cxs[c][1] + ny * rad, nx, ny]); }
+  for (var c = 0; c < 4; c++) for (k = 0; k <= CS; k++) { var a = (c * CS + k) / (4 * CS) * Math.PI * 2, nx = Math.cos(a), ny = Math.sin(a); ring.push([cx + cxs[c][0] + nx * rad, cxs[c][1] + ny * rad, nx, ny]); }
   var z0 = cz - d / 2, z1 = cz + d / 2;
   for (i = 0; i < ring.length; i++) { var r0 = ring[i]; this.pos.push(r0[0], r0[1], z0); this.nor.push(r0[2], r0[3], 0); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); this.pos.push(r0[0], r0[1], z1); this.nor.push(r0[2], r0[3], 0); this.uv.push(0, 0); this.col.push(col[0], col[1], col[2]); }
   for (i = 0; i < ring.length; i++) { var b = base + i * 2, b2 = base + ((i + 1) % ring.length) * 2; this.idx.push(b, b2 + 1, b + 1, b, b2, b2 + 1); }   // (v0.10.191) 감는 방향이 안쪽이라 화물 상자가 속이 뚫려 보였다
