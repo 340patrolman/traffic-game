@@ -35,7 +35,7 @@ TG.RealDuty = function (L, ui) {
       if (p.kind2 === 'walk') { p.v = p.sp; p.x += p.dir * p.v * dt; p.h = p.dir * HP; p.y = 0.15; if (p.x > -34) p.dir = -1; if (p.x < -118) p.dir = 1; return; }
       var len = p.len, go = flow.sig.walk === p.leg && flow.sig.walkLeft > len / 1.72 + 0.5;
       if (!p.on) { p.v = 0; if (go) { if (!p.wait) p.wait = 0.4 + (p.id = (p.id || 0) * 0 + Math.abs(p.lane)) * 0.5; p.wait -= dt; if (p.wait <= 0) { p.on = true; p.wait = 0; p.cv = cl(len / Math.max(8, flow.sig.walkLeft - 1.6), 1.2, 1.78); p.run = 0; } } else p.wait = 0; return; }
-      p.v += (p.cv - p.v) * Math.min(1, dt * 3); p.run += p.v * dt; var d = -p.side; if (p.leg === 'WE') p.z += d * p.v * dt; else p.x += d * p.v * dt; p.y += (stage.floorAt(p.x, p.z) - p.y) * (1 - Math.exp(-dt * 14)); W.push({ x: p.x, z: p.z, vx: p.leg === 'WE' ? 0 : d * p.v, vz: p.leg === 'WE' ? d * p.v : 0, r: 0.35, person: true });
+      p.v += (p.cv - p.v) * Math.min(1, dt * 3); p.run += p.v * dt; var d = -p.side; if (p.leg === 'WE') p.z += d * p.v * dt; else p.x += d * p.v * dt; var zz = p.leg === 'WE'; p.y += (Math.max(stage.floorAt(p.x, p.z), stage.floorAt(p.x + (zz ? 0 : d * 0.28), p.z + (zz ? d * 0.28 : 0))) - p.y) * (1 - Math.exp(-dt * 14));   /* 연석은 한 걸음 앞에서 미리 오른다 */ W.push({ x: p.x, z: p.z, vx: p.leg === 'WE' ? 0 : d * p.v, vz: p.leg === 'WE' ? d * p.v : 0, r: 0.35, person: true });
       if (p.run >= len) { p.side = -p.side; p.v = 0; atCorner(p); }
     });
   }
