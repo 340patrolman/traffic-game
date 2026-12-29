@@ -155,7 +155,7 @@ TG.Cockpit = (function () {
       var a = i / NA * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), grip = Math.exp(-Math.pow((Math.abs(TG.wrapAngle(a - Math.PI / 2)) - 1.10) / 0.30, 2)), rt = 0.0148 + 0.0032 * grip, rr = R, yy = s * R, flat = smooth((-s - 0.80) / 0.20); yy += flat * 0.016;   // 아래는 살짝 평평하다
       var row = []; for (j = 0; j <= 14; j++) { var b = j / 14 * Math.PI * 2, o = Math.cos(b) * rt, q = Math.sin(b) * rt * 1.12; row.push([c * (rr + o), yy + s * o, q]); } rows.push(row);
     }
-    grid(gb, rows, function (r) { var t = Math.abs(TG.wrapAngle(r / NA * Math.PI * 2 - Math.PI / 2)); return t > 0.62 && t < 1.62 ? 0x1b1e22 : 0x202329; }, function (p) { var l = Math.hypot(p[0], p[1]) || 1; return [p[0] - p[0] / l * R, p[1] - p[1] / l * R, p[2]]; });
+    grid(gb, rows, function (r) { var t = Math.abs(TG.wrapAngle(r / NA * Math.PI * 2 - Math.PI / 2)); return t > 0.62 && t < 1.62 ? 0x23272c : 0x2a2e34; }, function (p) { var l = Math.hypot(p[0], p[1]) || 1; return [p[0] - p[0] / l * R, p[1] - p[1] / l * R, p[2]]; });
     // 안쪽 바느질
     for (i = 0; i < 120; i++) { var a2 = i / 120 * Math.PI * 2, a3 = a2 + 0.026, y2 = smooth((-Math.sin(a2) - 0.80) / 0.20) * 0.016; gb.tube([Math.cos(a2) * (R - 0.0135), Math.sin(a2) * (R - 0.0135) + y2, 0.0095], [Math.cos(a3) * (R - 0.0135), Math.sin(a3) * (R - 0.0135) + y2, 0.0095], 0.0007, 0.0007, 4, 0x59606a); }
     // 살: 좌우 둘은 단추가 달린 넓은 살, 아래는 두 갈래
@@ -178,30 +178,51 @@ TG.Cockpit = (function () {
     gb.tube([-0.045, -0.105, -0.018], [-0.112, -0.112, -0.030], 0.008, 0.009, 8, 0x1a1d21); gb.ellip(-0.128, -0.114, -0.033, 0.022, 0.013, 0.013, 10, 7, 0x2c3036, 0);
     var m = new THREE.Mesh(gb.build(), mats().soft); m.rotation.x = -Math.PI / 2; g.add(m); return g;
   }
-  // 흰 장갑을 낀 손 — 손가락 넷이 테를 감고 엄지는 안쪽에 얹는다. 게임 속 경찰관(흰 장갑 · 흰 근무복 셔츠)과 같게
+  // 흰 장갑을 낀 손 — 손바닥이 테를 바깥에서 받치고, 손가락 넷은 앞쪽으로 넘어가 안쪽까지 감아 쥐고, 엄지는 운전자 쪽 테 위로 눕는다(2026-12-29 손가락이 펴져 떠 보이던 것). 게임 속 경찰관(흰 장갑 · 흰 근무복 셔츠)과 같게
   var gloveMat = null, sleeveMat = null, armGeo = null;
-  function hand(L, s) {
-    var g = new THREE.Group(), R = L.wheel.r, gb = new TG.GeoBuilder(), W = 0xd6d6d2, W2 = 0xb4b4b0, k, i, F = 0.0098;
-    function at(y, th, r) { return [s * (R + Math.cos(th) * r), y, Math.sin(th) * r]; }   // th: 0 = 바깥 · 90° = 운전자 쪽 · −90° = 앞쪽
-    for (k = 0; k < 4; k++) {   // 검지(위) → 새끼(아래)
-      var y0 = 0.030 - k * 0.0205, ln = [1, 1.06, 1, 0.84][k], pts = [], n = 9; for (i = 0; i <= n; i++) { var t = i / n, th = 0.75 - t * 3.55 * ln, rr = 0.0180 + F * 0.92 + (i === 0 ? 0.004 : 0); pts.push(at(y0 - t * 0.004, th, rr)); }
-      for (i = 0; i < n; i++) { var f0 = F * (1.06 - 0.20 * i / n), f1 = F * (1.06 - 0.20 * (i + 1) / n); gb.tube(pts[i], pts[i + 1], f0, f1, 9, W); gb.ellip(pts[i + 1][0], pts[i + 1][1], pts[i + 1][2], f1 * (i === 2 || i === 5 ? 1.08 : 1), f1, f1 * (i === 2 || i === 5 ? 1.08 : 1), 9, 6, W, 0); }
-      gb.ellip(pts[0][0], pts[0][1], pts[0][2], F * 1.2, F * 1.12, F * 1.2, 9, 6, W, 0);
+  // 굵기가 바뀌는 둥근 가지: C = [[x, y, z, 굵기], …] 를 이어 부드럽게 감싼다(양 끝은 둥글게 닫힌다)
+  function limb(gb, C, n, col, flat) {
+    var P = [], rows = [], ctr = [], i, j, k, N = (C.length - 1) * n; flat = flat || 1;
+    function cr(a, b, c, d, t) { return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t); }
+    for (i = 0; i <= N; i++) { var u = Math.min(C.length - 1.0001, i / n), s = Math.floor(u), t = u - s, a = C[Math.max(0, s - 1)], b = C[s], c = C[s + 1], d = C[Math.min(C.length - 1, s + 2)], q = []; for (k = 0; k < 4; k++) q.push(cr(a[k], b[k], c[k], d[k], t)); P.push(q); }
+    var up = [0, 1, 0];
+    function ring(o, T, r, dT) { var sx = up[1] * T[2] - up[2] * T[1], sy = up[2] * T[0] - up[0] * T[2], sz = up[0] * T[1] - up[1] * T[0], l = Math.hypot(sx, sy, sz) || 1; sx /= l; sy /= l; sz /= l; var ux = T[1] * sz - T[2] * sy, uy = T[2] * sx - T[0] * sz, uz = T[0] * sy - T[1] * sx, w = []; for (j = 0; j <= 12; j++) { var g = j / 12 * Math.PI * 2, c1 = Math.cos(g) * r, s1 = Math.sin(g) * r * flat; w.push([o[0] + T[0] * dT + sx * c1 + ux * s1, o[1] + T[1] * dT + sy * c1 + uy * s1, o[2] + T[2] * dT + sz * c1 + uz * s1]); } rows.push(w); ctr.push([o[0] + T[0] * dT * 0.4, o[1] + T[1] * dT * 0.4, o[2] + T[2] * dT * 0.4]); }
+    for (i = 0; i <= N; i++) {
+      var p0 = P[Math.max(0, i - 1)], p1 = P[Math.min(N, i + 1)], T = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], L = Math.hypot(T[0], T[1], T[2]) || 1; T = [T[0] / L, T[1] / L, T[2] / L];
+      if (i === 0) for (k = 4; k > 0; k--) { var e = k / 4 * Math.PI / 2; ring(P[0], T, P[0][3] * Math.max(0.02, Math.cos(e)), -P[0][3] * Math.sin(e)); }
+      ring(P[i], T, P[i][3], 0);
+      if (i === N) for (k = 1; k <= 4; k++) { var e2 = k / 4 * Math.PI / 2; ring(P[N], T, P[N][3] * Math.max(0.02, Math.cos(e2)), P[N][3] * Math.sin(e2)); }
     }
-    // 손등: 손마디 줄에서 손목까지 이어진 면
-    var rows = [], wr = [s * (R + 0.030), -0.060, 0.080]; for (i = 0; i <= 8; i++) { var u = i / 8, cx = s * (R + 0.0245) * (1 - u) + wr[0] * u, cy = -0.001 * (1 - u) + wr[1] * u, cz = 0.024 * (1 - u) + wr[2] * u + Math.sin(u * Math.PI) * 0.006, hh = 0.0415 - 0.0135 * smooth(u) + 0.003 * Math.sin(u * Math.PI), dd = 0.0125 + 0.0115 * smooth(u), o = []; for (k = 0; k <= 14; k++) { var a = k / 14 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), nx = s * Math.cos(0.75), nz = Math.sin(0.75); o.push([cx + nx * dd * Math.sign(c) * Math.pow(Math.abs(c), 0.8), cy + hh * Math.sign(q) * Math.pow(Math.abs(q), 0.85) * Math.cos(u * 0.7), cz + nz * dd * Math.sign(c) * Math.pow(Math.abs(c), 0.8) + hh * q * Math.sin(u * 0.7) * 0.8]); } rows.push(o); }
-    TG.CarBody.grid(gb, rows, function () { return W; }, function (p) { return [p[0] - s * (R + 0.018), p[1] + 0.02, p[2] - 0.035]; });
-    // 손등 바느질 세 줄(장갑)
-    for (k = 0; k < 3; k++) { var y3 = 0.0195 - k * 0.0205; gb.tube([s * (R + 0.0345), y3, 0.0335], [s * (R + 0.041), y3 - 0.020, 0.054], 0.0011, 0.0011, 4, W2); }
-    // 엄지: 안쪽 위로
-    var T = [[s * (R + 0.016), -0.008, 0.046], [s * (R - 0.004), 0.008, 0.034], [s * (R - 0.016), 0.022, 0.0255], [s * (R - 0.0165), 0.038, 0.0215]]; for (i = 0; i < 3; i++) { gb.tube(T[i], T[i + 1], 0.0118 - i * 0.0012, 0.0106 - i * 0.0011, 9, W); gb.ellip(T[i + 1][0], T[i + 1][1], T[i + 1][2], 0.0106 - i * 0.0011, 0.0106 - i * 0.0011, 0.0106 - i * 0.0011, 9, 6, W, 0); } gb.ellip(T[0][0], T[0][1], T[0][2], 0.015, 0.016, 0.015, 9, 6, W, 0);
+    TG.CarBody.grid(gb, rows, function () { return col; }, function (p) { var m = ctr[0], bd = 9; for (var z = 0; z < ctr.length; z++) { var dd = Math.hypot(ctr[z][0] - p[0], ctr[z][1] - p[1], ctr[z][2] - p[2]); if (dd < bd) { bd = dd; m = ctr[z]; } } return [p[0] - m[0], p[1] - m[1], p[2] - m[2]]; });
+  }
+  function hand(L, s) {
+    var g = new THREE.Group(), R = L.wheel.r, gb = new TG.GeoBuilder(), W = 0xbfbfba, W1 = 0xb6b6b1, k, i;
+    function at(y, th, r) { return [s * (R + Math.cos(th) * r), y, Math.sin(th) * r]; }   // th: 0 = 바깥 · 90° = 운전자 쪽 · −90° = 앞쪽 · −180° = 안쪽
+    function pt(y, th, r, f) { var q = at(y, th, r); q.push(f); return q; }
+    for (k = 0; k < 4; k++) {   // 검지(위) → 새끼(아래): 손마디에서 앞쪽으로 넘어가 안쪽 테를 누른다
+      var y0 = 0.031 - k * 0.0208, F = [0.0104, 0.0108, 0.0104, 0.0094][k], end = [-3.72, -3.95, -3.88, -3.62][k], r0 = 0.0180 + F * 0.90, C = [], th0 = 0.30;
+      for (i = 0; i <= 7; i++) { var t = i / 7, th = th0 + (end - th0) * t, knob = i === 0 ? 1.10 : i === 3 || i === 5 ? 1.03 : i === 7 ? 0.86 : 0.97; C.push(pt(y0 - 0.005 * t + (k - 1.5) * 0.0012 * t, th, r0 + (i === 0 ? 0.0045 : i === 1 ? 0.0025 : 0), F * knob)); }
+      limb(gb, C, 4, k % 2 ? W1 : W);
+    }
+    // 손바닥과 손등: 손마디 줄(바깥)에서 손목(운전자 쪽 아래)까지 — 도톰하다
+    var wr = [s * (R + 0.030), -0.070, 0.074], rows = [];
+    for (i = 0; i <= 12; i++) {
+      var u = i / 12, e = smooth(u), cx = s * (R + 0.0305 + 0.004 * Math.sin(u * Math.PI)) * (1 - e) + wr[0] * e, cy = -0.0005 * (1 - e) + wr[1] * e, cz = 0.010 * (1 - u) + wr[2] * u, cap = i === 0 ? 0.55 : i === 1 ? 0.90 : 1, hh = (0.0425 - 0.0150 * e) * cap, dd = (0.0135 + 0.0095 * e) * cap, tl = 0.72 * e, o = [];
+      for (k = 0; k <= 18; k++) { var a = k / 18 * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), nx = s * Math.cos(0.30), nz = Math.sin(0.30) * -0.4, sc = Math.sign(c) * Math.pow(Math.abs(c), 0.85) * dd, sq = Math.sign(q) * Math.pow(Math.abs(q), 0.88) * hh; o.push([cx + nx * sc, cy + sq * Math.cos(tl), cz + nz * sc + sq * Math.sin(tl)]); }
+      rows.push(o);
+    }
+    TG.CarBody.grid(gb, rows, function () { return W; }, function (p) { var m = null, bd = 9; for (var z = 0; z < rows.length; z++) { var o = rows[z], mx = (o[0][0] + o[9][0]) / 2, my = (o[0][1] + o[9][1]) / 2, mz = (o[0][2] + o[9][2]) / 2, d = Math.abs(mz - p[2]) + 0.4 * Math.abs(my - p[1]); if (d < bd) { bd = d; m = [mx, my, mz]; } } return [p[0] - m[0], (p[1] - m[1]) * 0.3, p[2] - m[2]]; });
+    // 엄지 두덩: 운전자 쪽에서 테를 덮는다 → 엄지는 테를 따라 위 안쪽으로 눕는다
+    limb(gb, [[s * (R + 0.030), -0.050, 0.060, 0.0190], [s * (R + 0.017), -0.031, 0.0465, 0.0200], [s * (R + 0.0065), -0.011, 0.0375, 0.0168], [s * (R - 0.0015), 0.010, 0.0325, 0.0132], [s * (R - 0.0075), 0.029, 0.0300, 0.0126], [s * (R - 0.0115), 0.046, 0.0280, 0.0104]], 5, W, 0.92);
+    limb(gb, [[s * (R + 0.031), 0.020, 0.012, 0.0125], [s * (R + 0.022), 0.012, 0.027, 0.0125], [s * (R + 0.008), 0.004, 0.0335, 0.0125]], 4, W);   // 엄지와 검지 사이
     if (!gloveMat) { gloveMat = mat({ roughness: 0.92 }, 420); sleeveMat = mat({ roughness: 0.95 }, 160); }
     g.add(new THREE.Mesh(gb.build(), gloveMat)); g.wrist = new THREE.Vector3(wr[0], wr[1], wr[2]); return g;
   }
-  function arm() {   // 손목 → 팔꿈치(길이 1 로 만들어 늘인다): 장갑 끝단 · 단추 달린 소맷부리 · 주름 진 소매
+  function arm() {   // 손목 → 팔꿈치(길이 1 로 만들어 늘인다): 장갑 끝단 · 단추 달린 소맷부리 · 주름 진 소매. 곧은 막대가 아니라 바깥 아래로 살짝 굽는다
     if (!armGeo) {
-      var gb = new TG.GeoBuilder(), prof = [[-0.10, 0.0255, 0xcdcdca], [0.03, 0.0285, 0xcdcdca], [0.075, 0.0320, 0xc4c4c0], [0.078, 0.0365, 0xd1d2d3], [0.09, 0.0385, 0xd1d2d3], [0.27, 0.0405, 0xd1d2d3], [0.275, 0.0385, 0xb8bbbe], [0.29, 0.0425, 0xcfd0d2], [0.40, 0.0445, 0xcfd0d2], [0.48, 0.0425, 0xc5c8ca], [0.56, 0.0475, 0xcfd0d2], [0.68, 0.0465, 0xc8cacd], [0.80, 0.0520, 0xcfd0d2], [1.0, 0.0560, 0xcfd0d2]];
-      TG.CarBody.grid(gb, prof.map(function (q, r) { var o = []; for (var j = 0; j <= 16; j++) { var a = j / 16 * Math.PI * 2, wv = r > 7 ? 1 + 0.05 * Math.sin(a * 3 + r * 1.7) : 1; o.push([Math.cos(a) * q[1] * wv, q[0], Math.sin(a) * q[1] * wv * 0.94]); } return o; }), function (r) { return prof[r][2]; }, function (p) { return [p[0], 0, p[2]]; });
+      var gb = new TG.GeoBuilder(), G1 = 0xb9b9b5, S1 = 0xbabbbd, S2 = 0xb2b4b6, prof = [[-0.075, 0.0245, G1], [0.00, 0.0262, G1], [0.045, 0.0285, G1], [0.085, 0.0308, 0xaaaaa6], [0.092, 0.0290, 0x8f9092], [0.096, 0.0335, S1], [0.12, 0.0348, S1], [0.222, 0.0362, S1], [0.228, 0.0345, 0xa2a4a7], [0.236, 0.0362, S1]], i, bend = function (t) { return 0.040 * Math.sin(Math.min(1, Math.max(0, t)) * Math.PI); };
+      for (i = 1; i <= 26; i++) { var t = i / 26; prof.push([0.236 + 0.764 * t, 0.0375 + 0.0185 * t, i % 5 === 3 ? S2 : S1]); }
+      TG.CarBody.grid(gb, prof.map(function (q, r) { var o = [], w = smooth((q[0] - 0.24) / 0.10); for (var j = 0; j <= 24; j++) { var a = j / 24 * Math.PI * 2, wv = 1 + w * (0.030 * Math.sin(q[0] * 34 + a * 1.0) * Math.sin(q[0] * 11 + a * 2 + 1.1) + 0.022 * Math.sin(q[0] * 19 - a * 2)); o.push([bend(q[0]) + Math.cos(a) * q[1] * wv, q[0], Math.sin(a) * q[1] * wv * 0.92]); } return o; }), function (r) { return prof[r][2]; }, function (p) { return [p[0] - bend(p[1]), 0, p[2]]; });
       armGeo = gb.build();
     }
     return new THREE.Mesh(armGeo, sleeveMat);
@@ -264,7 +285,7 @@ TG.Cockpit = (function () {
     car.steer3d = wheel(L); car.steer3d.position.set(L.wheel.x, L.wheel.y, L.wheel.z); car.steer3d.rotation.order = 'YXZ'; car.steer3d.rotation.y = Math.PI; car.steer3d.rotation.x = L.wheel.tilt; g.add(car.steer3d); car.steer3d.visible = false;
     var col = column(L); col.position.set(L.wheel.x, L.wheel.y, L.wheel.z); col.rotation.x = -L.wheel.tilt; In.add(col);
     var hL = hand(L, -1), hR = hand(L, 1); hL.rotation.z = -0.16; hR.rotation.z = 0.16; car.steer3d.add(hL, hR);
-    car.ckArms = [[hL, arm(), new THREE.Vector3(L.wheel.x + 0.265, E.y - 0.545, E.z + 0.085)], [hR, arm(), new THREE.Vector3(L.wheel.x - 0.265, E.y - 0.545, E.z + 0.085)]]; car.ckArms.forEach(function (q) { In.add(q[1]); });
+    car.ckArms = [[hL, arm(), new THREE.Vector3(L.wheel.x + 0.275, E.y - 0.585, E.z + 0.090), 1], [hR, arm(), new THREE.Vector3(L.wheel.x - 0.275, E.y - 0.585, E.z + 0.090), -1]]; car.ckArms.forEach(function (q) { In.add(q[1]); });
     mate(car, In, L);
     // 거울 셋 + 문 쪽 화면 둘
     car.mirrorCams = []; car.mirrorMeshes = []; car.mirrorRTs = []; car.mirrorTick = 0;
@@ -301,10 +322,10 @@ TG.Cockpit = (function () {
     return gb.build();
   }
   // 핸들이 돌면 손이 함께 돌고, 팔은 팔꿈치 자리에서 손목으로 이어진다
-  var v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+  var v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), ax = new THREE.Vector3(), az = new THREE.Vector3(), bm = new THREE.Matrix4();
   function pose(car) {
     if (!car.ckArms) return; car.steer3d.updateMatrix();
-    car.ckArms.forEach(function (q) { q[0].updateMatrix(); v0.copy(q[0].wrist).applyMatrix4(q[0].matrix).applyMatrix4(car.steer3d.matrix); v1.copy(q[2]).sub(v0); var l = v1.length(); q[1].position.copy(v0); q[1].quaternion.setFromUnitVectors(up, v1.multiplyScalar(1 / l)); q[1].scale.set(1, l, 1); });
+    car.ckArms.forEach(function (q) { q[0].updateMatrix(); v0.copy(q[0].wrist).applyMatrix4(q[0].matrix).applyMatrix4(car.steer3d.matrix); v1.copy(q[2]).sub(v0); var l = v1.length(); q[1].position.copy(v0); v1.multiplyScalar(1 / l); ax.set(q[3], -0.35, 0); ax.addScaledVector(v1, -ax.dot(v1)).normalize(); az.crossVectors(ax, v1); q[1].quaternion.setFromRotationMatrix(bm.makeBasis(ax, v1, az)); q[1].scale.set(1, l, 1); });
   }
   function night(on) { glow.value = on ? 0.13 : 0.10; glowF.value = on ? 0.045 : 0.30; }
   // 내비 화면: 왼쪽 지도 · 오른쪽 지금 도로
