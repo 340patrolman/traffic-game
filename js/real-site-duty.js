@@ -5,7 +5,7 @@
    좌표: a = 그 접근로가 나아가는 쪽으로 m · l = 오른쪽으로 m (교차로 중심이 0). */
 TG.SiteDuty = function (L, ui, site) {
   var T3 = THREE, HP = Math.PI / 2, self = this, S = L.scene, cam = L.camera, SITE = TG.RealSites[site], D = SITE.duty, F = D.f, R = [-F[1], F[0]], HF = Math.atan2(F[0], F[1]);
-  var stage = new TG.RealStage(L, SITE.stage), flow = new TG.RealFlow({ seed: ui.seed || 7, max: ui.max || 84, site: site }), RC, PP, me, pal, o3, car1, car2, t = 0, st = 'intro', stT = 0;
+  var stage = new TG.RealStage(L, SITE.stage, SITE.entry), flow = new TG.RealFlow({ seed: ui.seed || 7, max: ui.max || 84, site: site }), RC, PP, me, pal, o3, car1, car2, t = 0, st = 'intro', stT = 0;
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; }
   function wrap(a) { while (a > Math.PI) a -= 6.28319; while (a < -Math.PI) a += 6.28319; return a; }
   function sm(k) { k = cl(k, 0, 1); return k * k * (3 - 2 * k); }
@@ -42,14 +42,14 @@ TG.SiteDuty = function (L, ui, site) {
     for (var i = 0; i < n; i++) { var p = PP.make('civilian', { shirt: SH[i % 8], pants: PT[i % 4], female: i % 2 === 1, ph: r() }); p.sp = 1.2 + r() * 0.3; p.kind2 = i % 3 === 2 ? 'walk' : 'cross';
       if (p.kind2 === 'walk') { p.a = D.path[0] + r() * (D.path[1] - D.path[0]); p.l = D.path[2] + r() * 1.4; p.dir = r() < 0.5 ? 1 : -1; put(p, p.a, p.l); } else { p.leg = K[i % K.length]; p.side = r() < 0.5 ? 1 : -1; p.lane = (r() - 0.5) * 3.2; corner(p); } folk.push(p); }
   }
-  function corner(p) { var g = LEG[p.leg], v = p.side > 0 ? g.hi : g.lo, w = g.at + p.lane * 0.65; if (g.ax === 'z') { p.x = w; p.z = v; p.h = p.side > 0 ? Math.PI : 0; } else { p.x = v; p.z = w; p.h = p.side > 0 ? -HP : HP; } p.on = false; p.y = 0.15; p.v = 0; }
+  function corner(p) { var g = LEG[p.leg], w = g.at + p.lane * 0.65, v = stage.stand(g.ax, w, p.side); p.len = Math.abs(v - stage.stand(g.ax, w, -p.side)); if (g.ax === 'z') { p.x = w; p.z = v; p.h = p.side > 0 ? Math.PI : 0; } else { p.x = v; p.z = w; p.h = p.side > 0 ? -HP : HP; } p.on = false; p.y = stage.floorAt(p.x, p.z); p.v = 0; }   // 둥근 모퉁이에서도 연석 안쪽 보도에 선다(v0.10.212)
   function folks(dt) {
     var Q = flow.walkers; Q.length = 0; folk.forEach(function (p) {
       if (p.kind2 === 'walk') { p.v = p.sp; p.a += p.dir * p.v * dt; p.h = p.dir > 0 ? HF : HF + Math.PI; p.y = 0.15; if (p.a > D.path[1]) p.dir = -1; if (p.a < D.path[0]) p.dir = 1; put(p, p.a, p.l); return; }
-      var g = LEG[p.leg], go = flow.sig.walk === p.leg && flow.sig.walkLeft > g.len / 1.72 + 0.5;
-      if (!p.on) { p.v = 0; if (go) { if (!p.wait) p.wait = 0.4 + Math.abs(p.lane) * 0.5; p.wait -= dt; if (p.wait <= 0) { p.on = true; p.wait = 0; p.cv = cl(g.len / Math.max(8, flow.sig.walkLeft - 1.6), 1.2, 1.78); p.run = 0; } } else p.wait = 0; return; }
-      p.v += (p.cv - p.v) * Math.min(1, dt * 3); p.run += p.v * dt; var d = -p.side; if (g.ax === 'z') p.z += d * p.v * dt; else p.x += d * p.v * dt; var q = Math.abs(g.ax === 'z' ? p.z : p.x); p.y = q > g.curb ? 0.15 : 0; Q.push({ x: p.x, z: p.z, vx: g.ax === 'z' ? 0 : d * p.v, vz: g.ax === 'z' ? d * p.v : 0, r: 0.35, person: true });
-      if (p.run >= Math.abs(g.hi - g.lo)) { p.side = -p.side; corner(p); }
+      var g = LEG[p.leg], go = flow.sig.walk === p.leg && flow.sig.walkLeft > p.len / 1.72 + 0.5;
+      if (!p.on) { p.v = 0; if (go) { if (!p.wait) p.wait = 0.4 + Math.abs(p.lane) * 0.5; p.wait -= dt; if (p.wait <= 0) { p.on = true; p.wait = 0; p.cv = cl(p.len / Math.max(8, flow.sig.walkLeft - 1.6), 1.2, 1.78); p.run = 0; } } else p.wait = 0; return; }
+      p.v += (p.cv - p.v) * Math.min(1, dt * 3); p.run += p.v * dt; var d = -p.side; if (g.ax === 'z') p.z += d * p.v * dt; else p.x += d * p.v * dt; var zz = g.ax === 'z'; p.y += (Math.max(stage.floorAt(p.x, p.z), stage.floorAt(p.x + (zz ? 0 : d * 0.28), p.z + (zz ? d * 0.28 : 0))) - p.y) * (1 - Math.exp(-dt * 14));   /* 연석은 한 걸음 앞에서 미리 오른다 */ Q.push({ x: p.x, z: p.z, vx: g.ax === 'z' ? 0 : d * p.v, vz: g.ax === 'z' ? d * p.v : 0, r: 0.35, person: true });
+      if (p.run >= p.len) { p.side = -p.side; corner(p); }
     });
   }
 
@@ -81,7 +81,7 @@ TG.SiteDuty = function (L, ui, site) {
   // ───── 걷기 ─────
   function turn(p, h, dt) { p.h += cl(wrap(h - p.h), -4 * dt, 4 * dt); }
   function walkTo(p, a, l, sp, dt) { var g = W(a, l), dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz); if (d < 0.12) { p.v = Math.max(0, p.v - 6 * dt); if (p.v < 0.05) p.v = 0; return true; } var h = Math.atan2(dx, dz); p.h += cl(wrap(h - p.h), -5 * dt, 5 * dt); var tv = Math.min(sp, d * 2.4 + 0.15) * Math.max(0.15, Math.cos(wrap(h - p.h))); p.v += (tv - p.v) * Math.min(1, dt * 5); var m = Math.min(p.v * dt, d); p.x += Math.sin(p.h) * m; p.z += Math.cos(p.h) * m; ground(p); return false; }
-  function ground(p) { p.y = D.walkY ? D.walkY(A(p), Lt(p)) : Lt(p) > D.curb ? 0.15 : 0; }
+  function ground(p) { p.y = stage.floorAt(p.x, p.z); }
   var yaw = HF;
   function walk(dt) {
     if (act) return; var m = Math.min(1, Math.hypot(I.x, I.y)), sp = 0, Z = st === 'trunk' ? D.side : D.zone; if (m > 0.08) { var h = yaw + I.yaw + Math.atan2(-I.x, I.y); me.h += cl(wrap(h - me.h), -7 * dt, 7 * dt); sp = (m > 0.92 ? 2.7 : 0.4 + m * 1.5) * Math.max(0.25, Math.cos(wrap(h - me.h))) * (carry > 0 ? 0.86 : 1); }

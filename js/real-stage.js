@@ -1,7 +1,7 @@
 /* 🏙 실제처럼 근무(v0.10.196) — 서울성모병원 사거리 무대.
    사실: 차로 자리·접근로 모양(js/inflow.js 와 같은 값 — 소유자가 본 배치), 큰 건물의 자리와 윤곽(OSM), 사평지하차도가 밑으로 지난다는 것.
    설계값(그림): 층수가 없는 건물의 높이, 외벽 모양, 길가 낮은 상가(간판은 업종 이름만), 나무·가로등 자리, 순찰차 세우는 자리(길가 만), 지하차도 들머리 길이. */
-TG.RealStage = function (L, kind) {
+TG.RealStage = function (L, kind, entry) {
   var GT = kind === 'gt', BLD = GT ? TG.RealSiteGT.b : TG.RealSite.b;   // gt = 고속터미널사거리(v0.10.198): 건물 자리·윤곽은 OSM, 가운데 고가는 실제로 있는 것(기둥 자리·차로 자리는 그림)
   var T3 = THREE, S = L.scene, LW = 3.3, STOP = 28, FAR = 340, low = L.q === 'low', self = this, WH = 0xe9e7df, YL = 0xd9a021;
   self.poles = [];   // 기둥·나무 밑동 자리 — tools/pole-audit.js 가 차도에 서 있지 않은지 잰다(소유자 2026-12-26)
@@ -29,6 +29,14 @@ TG.RealStage = function (L, kind) {
     var best = null; Object.keys(EDGE).forEach(function (k) { var P = EDGE[k]; for (var i = 0; i < P.length - 1; i++) { var a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)), qx = a[0] + dx * t, qz = a[1] + dz * t, d = Math.hypot(x - qx, z - qz), l = Math.sqrt(l2), n = [-dz / l, dx / l]; if (!best || d < best.d) best = { d: d, x: qx, z: qz, n: n, s: (x - qx) * n[0] + (z - qz) * n[1] }; } });
     if (!on && best.s >= c && best.d >= c) return [x, z]; return [best.x + best.n[0] * c, best.z + best.n[1] * c];
   }
+  // 그려진 바닥(v0.10.212): inside = 연석에서 보도 쪽으로 들어온 거리(차도면 음수) · floorAt = 그 자리의 높이 · stand = 횡단보도 앞, 연석에서 0.6m 안쪽 보도에 서는 자리
+  function inside(x, z) {
+    var bd = 1e9, s = -1; for (var k in EDGE) { var P = EDGE[k]; for (var i = 0; i < P.length - 1; i++) { var a = P[i], dx = P[i + 1][0] - a[0], dz = P[i + 1][1] - a[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)), ex = x - a[0] - dx * t, ez = z - a[1] - dz * t, d = Math.hypot(ex, ez); if (d < bd) { bd = d; s = ez * dx - ex * dz; } } }
+    return s >= 0 ? bd : -bd;
+  }
+  self.floorAt = function (x, z) { var d = inside(x, z); return d < 0 ? 0 : d > 5.52 ? 0.13 : 0.15; };
+  self.stand = function (ax, at, side) { for (var v = 12; v < 40; v += 0.1) if (inside(ax === 'z' ? at : side * v, ax === 'z' ? side * v : at) >= 0.6) break; return side * v; };
+  function inEntry(x, z) { return !!entry && x > entry.x0 && x < entry.x2 && z > entry.z0 - 1 && z < entry.z1 + 1; }   // 진출입로에는 가로수·가로등을 세우지 않는다
   function offs(P, d) { return P.map(function (p, i) { var a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], t0 = [p[0] - a[0], p[1] - a[1]], t1 = [b[0] - p[0], b[1] - p[1]], l0 = Math.hypot(t0[0], t0[1]) || 1, l1 = Math.hypot(t1[0], t1[1]) || 1; if (i === 0) { t0 = t1; l0 = l1; } if (i === P.length - 1) { t1 = t0; l1 = l0; } var n0 = [-t0[1] / l0, t0[0] / l0], n1 = [-t1[1] / l1, t1[0] / l1], nx = n0[0] + n1[0], nz = n0[1] + n1[1], q = nx * n0[0] + nz * n0[1]; return [p[0] + nx / q * d, p[1] + nz / q * d]; }); }   // + = 보도 쪽(진행 방향 왼손 쪽)
   function band(G, P, d0, d1, y, us) { var A = offs(P, d0), B = offs(P, d1); for (var i = 0; i < P.length - 1; i++) G.flat([A[i], A[i + 1], B[i + 1], B[i]], y, null, us); }
   function wall(G, P, d, y0, y1) { var A = offs(P, d), s = 0; for (var i = 0; i < A.length - 1; i++) { var l = Math.hypot(A[i + 1][0] - A[i][0], A[i + 1][1] - A[i][1]); G.quad([A[i + 1][0], y0, A[i + 1][1]], [A[i][0], y0, A[i][1]], [A[i][0], y1, A[i][1]], [A[i + 1][0], y1, A[i + 1][1]], [s + l, y0, s, y1]); s += l; } }
@@ -51,6 +59,8 @@ TG.RealStage = function (L, kind) {
     }
     // 보도 · 경계석 · 뒤쪽 땅
     Object.keys(EDGE).forEach(function (k) { var P = EDGE[k]; band(cb, P, 0, 0.18, 0.15, 1); wall(cb, P, 0, -0.02, 0.15); band(wk, P, 0.18, 5.4, 0.15, 2.4); band(cb, P, 5.4, 5.52, 0.155, 0.62); var B = offs(P, 5.52), c = k === 'SW' ? [-FAR - 6, FAR] : k === 'SE' ? [FAR + 6, FAR] : k === 'NE' ? [FAR + 6, -FAR] : [-FAR - 6, -FAR], G = k === 'NW' ? gs : k === 'SW' ? pz : k === 'NE' ? pz : pz; for (var i = 0; i < B.length - 1; i++) G.flat([c, B[i], B[i + 1]], 0.13, null, k === 'NW' ? 5 : 3); });
+    // 백화점 진출입로(v0.10.212): 연석을 낮춘 경사 → 보도 위 포장. 높이는 js/real-flow.js 의 차와 같은 값(js/real-sites.js entry). 자리와 모양은 그림
+    if (entry) { var e = entry, ys = function (u) { return 0.004 + (e.h - 0.004) * u * u * (3 - 2 * u); }; for (var q = 0; q < 6; q++) { var xa = e.x0 + (e.x1 - e.x0) * q / 6, xb = e.x0 + (e.x1 - e.x0) * (q + 1) / 6, ya = ys(q / 6), yb = ys((q + 1) / 6); rd.quad([xa, ya, e.z1], [xb, yb, e.z1], [xb, yb, e.z0], [xa, ya, e.z0], [xa / 4, e.z1 / 4, xb / 4, e.z0 / 4]); } rd.rect(e.x1, e.z0, 28, e.z1, e.h, null, 4); rd.rect(28, e.z0, e.x2, e.z0 + 8, e.h, null, 4); }
     // 병원·백화점 앞 잔디와 화단
     (GT ? [[29.5, 31.2, 28, 44], [-31, -29.3, -110, -30]] : [[30, 60, 24, 29.5], [66, 110, 24, 31], [24, 28, 44, 90], [24, 27.5, 96, 150], [27, 29, -96, -62], [-60, -31, 40, 62], [-31, -26.5, 66, 130]]).forEach(function (b) { gs.rect(b[0], b[2], b[1], b[3], 0.24, null, 5); cb.box(b[0] - 0.12, b[1] + 0.12, 0, 0.27, b[2] - 0.12, b[2], 1); cb.box(b[0] - 0.12, b[1] + 0.12, 0, 0.27, b[3], b[3] + 0.12, 1); cb.box(b[0] - 0.12, b[0], 0, 0.27, b[2], b[3], 1); cb.box(b[1], b[1] + 0.12, 0, 0.27, b[2], b[3], 1); });
     var far = new Geo(); far.rect(-1400, -1400, 1400, -FAR, -0.05, null, 6); far.rect(-1400, FAR, 1400, 1400, -0.05, null, 6); far.rect(-1400, -FAR, -FAR, FAR, -0.05, null, 6); far.rect(FAR, -FAR, 1400, FAR, -0.05, null, 6);
@@ -168,7 +178,7 @@ TG.RealStage = function (L, kind) {
   (function green() {
     var i, lm = KIT.leaf;
     var N = low ? 90 : 170, A = [crown(3, N, 1.95, 4.3, 2.7, 0.62), crown(8, N, 2.15, 4.6, 2.9, 0.62), crown(14, N, 1.7, 4.8, 2.6, 0.58)], B = crown(5, low ? 16 : 30, 0.55, 0.9, 0.12, 0.34), bark = L.concrete(0x5d4f42, 0.95), pit = new Geo(), T = [[], [], []], Bs = [], q = TG.makeRNG(2);
-    function tree(x, z, s, pt) { if (kind === 'chase' && x > 44 && x < 64 && z > 17 && z < 20) return; var qc = curb(x, z, 0.75); x = qc[0]; z = qc[1]; self.poles.push([x, z, 0.16 * s]); T[q() * 3 | 0].push([x, z, s * (0.88 + q() * 0.26), q() * 6.28]); if (pt) pit.rect(x - 0.65, z - 0.65, x + 0.65, z + 0.65, 0.156, null, 5); }
+    function tree(x, z, s, pt) { if (kind === 'chase' && x > 44 && x < 64 && z > 17 && z < 20) return; var qc = curb(x, z, 0.75); x = qc[0]; z = qc[1]; if (inEntry(x, z)) return; self.poles.push([x, z, 0.16 * s]); T[q() * 3 | 0].push([x, z, s * (0.88 + q() * 0.26), q() * 6.28]); if (pt) pit.rect(x - 0.65, z - 0.65, x + 0.65, z + 0.65, 0.156, null, 5); }
     if (GT) { for (i = 46; i < 330; i += 9.5) { [[-24.9, -i], [24.9, -i], [-24.9, i], [24.9, i], [-i, 15.2], [i, 15.2], [-i, -15.2], [i, -15.2]].forEach(function (p) { tree(p[0], p[1], 0.95, 1); }); } }
     else for (i = 40; i < 330; i += 9.5) { if (!(i > 74 && i < 114)) tree(-i, 21.7, 1, 1); if (i > 44) tree(-21.7, i, 1, 1); tree(-i, -18.5, 1, 1); if (i > 34) tree(-21.7, -i, 1, 1); if (i > 42) tree(18.4, i, 1, 1); if (i > 42) tree(i, 18.4, 1, 1); if (i > 62) tree(i, -21.8, 1, 1); if (i > 64) tree(21.8, -i, 1, 1); }
     if (!GT) { tree(-90, 24.9, 1, 1); tree(-100, 24.9, 1, 1); }
@@ -197,7 +207,7 @@ TG.RealStage = function (L, kind) {
     // 보행 신호등: [x, z, 바라보는 쪽, 어느 횡단보도]
     (GT ? [[-37, -14.8, 0, 'W'], [-37, 14.8, PI, 'W'], [37, -14.8, 0, 'E'], [37, 14.8, PI, 'E'], [-24.4, -27, PI / 2, 'N'], [24.4, -27, -PI / 2, 'N'], [-24.4, 27, PI / 2, 'S'], [24.4, 27, -PI / 2, 'S']] : [[-22.4, -18.4, 0, 'W'], [-26.6, 26.4, PI, 'W'], [26.6, -25.2, 0, 'E'], [22.4, 19.2, PI, 'E'], [-21.4, -26.6, PI / 2, 'N'], [21.6, -22.6, -PI / 2, 'N'], [-26.2, 27.0, PI / 2, 'S'], [19.4, 26.6, -PI / 2, 'S']]).forEach(function (q) { var qc = curb(q[0], q[1], 0.6); q[0] = qc[0]; q[1] = qc[1]; st.tube([q[0], 0.1, q[1]], [q[0], 3.3, q[1]], 0.06, 0.06, 8, GR); var h = pedHead(); h.g.position.set(q[0] + Math.sin(q[2]) * 0.24, 2.75, q[1] + Math.cos(q[2]) * 0.24); h.g.rotation.y = q[2]; S.add(h.g); h.k = q[3]; peds.push(h); });
     // 가로등
-    function lamp(x, z, dx, dz) { if (kind === 'chase' && x > 44 && x < 64 && z > 17 && z < 20) return; var qc = curb(x, z, 0.6); x = qc[0]; z = qc[1]; st.tube([x, 0.1, z], [x, 8.6, z], 0.095, 0.06, 8, GR); st.tube([x, 8.6, z], [x + dx * 2.3, 9.15, z + dz * 2.3], 0.05, 0.035, 6, GR); var a = x + dx * 2.6, b = z + dz * 2.6; lp.box(a - 0.18 - Math.abs(dx) * 0.22, a + 0.18 + Math.abs(dx) * 0.22, 9.08, 9.2, b - 0.18 - Math.abs(dz) * 0.22, b + 0.18 + Math.abs(dz) * 0.22, [0.7, 0.72, 0.73], 1); }
+    function lamp(x, z, dx, dz) { if (kind === 'chase' && x > 44 && x < 64 && z > 17 && z < 20) return; var qc = curb(x, z, 0.6); x = qc[0]; z = qc[1]; if (inEntry(x, z)) return; st.tube([x, 0.1, z], [x, 8.6, z], 0.095, 0.06, 8, GR); st.tube([x, 8.6, z], [x + dx * 2.3, 9.15, z + dz * 2.3], 0.05, 0.035, 6, GR); var a = x + dx * 2.6, b = z + dz * 2.6; lp.box(a - 0.18 - Math.abs(dx) * 0.22, a + 0.18 + Math.abs(dx) * 0.22, 9.08, 9.2, b - 0.18 - Math.abs(dz) * 0.22, b + 0.18 + Math.abs(dz) * 0.22, [0.7, 0.72, 0.73], 1); }
     if (GT) for (i = 50; i < 330; i += 34) { lamp(-i, 14.6, 0, -1); lamp(-i - 17, -14.6, 0, 1); lamp(i, 14.6, 0, -1); lamp(i + 17, -14.6, 0, 1); lamp(-24.3, i, 1, 0); lamp(24.3, i + 17, -1, 0); lamp(-24.3, -i - 8, 1, 0); lamp(24.3, -i - 20, -1, 0); }
     else for (i = 48; i < 330; i += 34) { lamp(-i, 21.2, 0, -1); lamp(-i - 17, -17.8, 0, 1); lamp(i + 6, 17.9, 0, -1); lamp(i + 23, -21.2, 0, 1); lamp(-21.1, i + 4, 1, 0); lamp(17.8, i + 18, -1, 0); lamp(-21.1, -i, 1, 0); lamp(21.3, -i - 20, -1, 0); }
     // 보행자 울타리(이수교차로 쪽·서초역 쪽 길가)

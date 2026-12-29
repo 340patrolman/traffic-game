@@ -93,12 +93,14 @@ TG.RealFlow = function (o) {
   }
   function off(c, s) { if (!c.sh) return 0; var u = (s - c.dS) / c.dL; if (u >= 1) return 0; if (u <= 0) return c.d0 + c.dm * (s - c.dS); var u3 = u * u * u; return c.d0 * (1 - ease(u)) + c.dm * c.dL * (u - 6 * u3 + 8 * u3 * u - 3 * u3 * u * u); }   // 차로를 옮기는 중이면 길에서 옆으로 떨어진 거리(오른쪽 +)
   function pt(c, s, out) { at(c.w, s, out); var d = off(c, s); if (d) { out.x += -out.fz * d; out.z += out.fx * d; } return out; }
+  function rise(e, x) { var u = clamp((x - e.x0) / (e.x1 - e.x0), 0, 1); return e.h * u * u * (3 - 2 * u); }
   function place(c) {   // 앞바퀴·뒷바퀴를 각각 길 위에 놓고 그 둘을 잇는다
     var hb = c.wb / 2, x1, z1; pt(c, c.s + hb, O); x1 = O.x; z1 = O.z; if (c.s + hb > c.w.len) { var ex = c.s + hb - c.w.len; x1 += O.fx * ex; z1 += O.fz * ex; } var ffx = O.fx, ffz = O.fz; pt(c, c.s - hb, O2); var x0 = O2.x, z0 = O2.z; if (c.s - hb < 0) { x0 += O2.fx * (c.s - hb); z0 += O2.fz * (c.s - hb); }
     c.x = (x0 + x1) / 2; c.z = (z0 + z1) / 2; var dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz) || 1; c.fx = dx / l; c.fz = dz / l; c.h = Math.atan2(c.fx, c.fz);
     pt(c, c.s + hb + 0.6, O); pt(c, c.s + hb - 0.6, O2); var hh = Math.atan2(O.x - O2.x, O.z - O2.z); c.steer = clamp(wrap(hh - c.h) * 1.15, -0.6, 0.6);
     if (HW) { c.y = 0; c.hid = false; c.grade = 0; return; }
     if (c.w.ramp && SITE && SITE.deck) { c.y = SITE.deck; c.hid = false; c.grade = 0; return; }   // 고가 위를 지나는 차
+    var en = SITE && SITE.entry; if (en && c.x > en.x0 - 4 && c.z > en.z0 && c.z < en.z1) { c.y = (rise(en, x0) + rise(en, x1)) / 2; c.hid = false; c.grade = 0; return; }   // 진출입로 경사
     c.y = c.w.ramp ? self.rampY(c.x) : 0; c.hid = c.w.ramp && Math.abs(c.x) < 80; c.grade = c.w.ramp && Math.abs(c.x) < 195 && Math.abs(c.x) > 75 ? 5.5 / 120 * (c.x > 0 ? 1 : -1) * c.fx : 0;
   }
   // 바꿔 탈 길로 옮긴다: 지금 있는 자리에서 L 미터에 걸쳐 부드럽게
