@@ -5,6 +5,7 @@
 <title>실제처럼 근무 — 서울성모병원사거리</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="icon-192.png">
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; background: #bcd6ea; font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; color: #10202e; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: 0; }
@@ -28,9 +29,9 @@
   #flash, #fade { position: fixed; inset: 0; pointer-events: none; opacity: 0; z-index: 5; } #flash { box-shadow: inset 0 0 90px 30px #e2321f; } #flash.on { animation: fl .9s; } @keyframes fl { 0% { opacity: 1; } 100% { opacity: 0; } } #fade { background: #0b141c; transition: opacity .38s; } #fade.on { opacity: 1; }
   #end { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: .4s; background: rgba(10,24,36,.28); } #end.on { opacity: 1; pointer-events: auto; } .card { background: rgba(255,255,255,.96); border-radius: 22px; padding: 24px 26px; width: min(86vw, 420px); max-height: 88vh; overflow: auto; box-sizing: border-box; box-shadow: 0 12px 44px rgba(0,0,0,.32); } .card h2 { margin: 0 0 8px; font-size: 24px; } .card p { margin: 0 0 14px; font-size: 16px; line-height: 1.5; word-break: keep-all; } .card table { width: 100%; border-collapse: collapse; font-size: 15px; } .card th { font-size: 13px; color: #5a6b78; text-align: right; padding: 4px 0; } .card td { padding: 9px 0; border-top: 1px solid #dde5ea; text-align: right; } .card td:first-child { text-align: left; } .card td b { font-size: 19px; color: #0f6b41; } .card small { display: block; margin-top: 8px; color: #5a6b78; font-size: 12px; } .st { color: #f2a900; margin-left: 6px; } .st i { color: #d5dce1; font-style: normal; } .row { display: flex; gap: 10px; margin-top: 18px; } .row button { flex: 1; padding: 15px 0; border-radius: 14px; font-size: 17px; font-weight: 800; background: #0f4fa8; color: #fff; } .row .sub { background: #e4ebf0; color: #10202e; }
   #load { position: fixed; inset: 0; background: linear-gradient(#9cc4e6, #e9f1f6); z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: opacity .6s; text-align: center; } #load.off { opacity: 0; pointer-events: none; } #load h1 { font-size: 26px; margin: 0; } #load p { margin: 0; font-size: 15px; } .tr { width: 200px; height: 6px; border-radius: 3px; background: rgba(16,32,46,.16); overflow: hidden; } #bar { height: 100%; width: 12%; background: #0f4fa8; transition: width .3s; }
-  #title { left: 0; right: 0; bottom: calc(12vh + env(safe-area-inset-bottom)); text-align: center; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.55); pointer-events: none; opacity: 0; transition: opacity .6s; } body[data-mode=none] #title.on { opacity: 1; } #title h1 { margin: 0; font-size: clamp(26px, 6vw, 44px); } #title p { margin: 6px 0 0; font-size: 16px; font-weight: 600; } #title small { display: inline-block; margin-top: 14px; font-size: 14px; background: rgba(16,32,46,.6); padding: 7px 14px; border-radius: 99px; }
+  #title { left: 0; right: 0; bottom: calc(12vh - 22px + env(safe-area-inset-bottom)); padding: 22px 0; background: linear-gradient(rgba(10,24,36,0), rgba(10,24,36,.36) 24%, rgba(10,24,36,.36) 76%, rgba(10,24,36,0)); text-align: center; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.55); pointer-events: none; opacity: 0; transition: opacity .6s; } body[data-mode=none] #title.on { opacity: 1; } #title h1 { margin: 0; font-size: clamp(26px, 6vw, 44px); } #title p { margin: 6px 0 0; font-size: 16px; font-weight: 600; } #title small { display: inline-block; margin-top: 14px; font-size: 14px; background: rgba(16,32,46,.6); padding: 7px 14px; border-radius: 99px; }
   #sites { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 12px 0; } #sites a { pointer-events: none; color: #fff; text-decoration: none; font-size: 14px; font-weight: 700; padding: 10px 14px; border-radius: 12px; background: rgba(16,32,46,.55); text-shadow: none; } body[data-mode=none] #title.on #sites a { pointer-events: auto; } #sites a.on { background: #ffcf33; color: #10202e; }
-  .cr { position: fixed; right: 8px; bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 9px; color: rgba(255,255,255,.8); text-shadow: 0 0 3px #000; pointer-events: none; z-index: 1; } @media (max-width: 480px) { .cr { left: 8px; line-height: 1.2; text-align: right; } }
+  .cr { position: fixed; right: 8px; bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 12px; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 8px rgba(0,0,0,.55); pointer-events: none; z-index: 1; } @media (max-width: 480px) { .cr { left: 8px; line-height: 1.2; text-align: right; } }
   body.hw .sig, body.hw #room { display: none !important; } #snap { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5; } #snap.on { animation: sn .5s; } @keyframes sn { 0% { opacity: .9; } 100% { opacity: 0; } }
   .card small.n { display: block; margin-top: 10px; line-height: 1.45; color: #5a6b78; word-break: keep-all; }
   /* 추격과 검거(v0.10.205): 걸음표 · 간격 · 고르기 */
@@ -45,6 +46,12 @@
   @media (min-width: 640px) { body[data-mode=signal] #act { bottom: calc(46px + env(safe-area-inset-bottom)); } }
   @media (max-height: 460px) { #hint { font-size: 15px; padding: 7px 14px; } #toast { top: 92px; } body.chase #toast { top: 128px; } #stick { width: 112px; height: 112px; bottom: 16px; } #knob { left: 26px; top: 26px; } #hands { bottom: 14px; } #hands button { height: 62px; } #act { bottom: 24px; } #ped { bottom: 14px; } body[data-mode=signal] #act { bottom: calc(124px + env(safe-area-inset-bottom)); left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; padding: 12px 18px; background: rgba(255,255,255,.9); } body[data-mode=drive] #act { bottom: 24px; right: 210px; } body[data-mode=signal] #act { bottom: 26px; } }
   @media (max-width: 480px) { #topc { top: calc(58px + env(safe-area-inset-top)); } #side { flex-direction: row; } #toast { top: calc(182px + env(safe-area-inset-top)); } body.chase #toast { top: calc(206px + env(safe-area-inset-top)); } #hint { font-size: 16px; } }
+  /* v0.10.213 보기 편함: 작은 글자는 12px 부터 · 기기의 「움직임 줄이기」를 켠 사람에게는 번쩍임·미끄러짐을 줄인다(위험 알림 테두리는 남긴다) */
+  #side .key { font-size: 12px; opacity: .8; }
+  @media (max-width: 480px) { #stick, #ped { bottom: calc(38px + env(safe-area-inset-bottom)); } #hands { bottom: calc(40px + env(safe-area-inset-bottom)); } }
+  @media (max-height: 460px) { #stick, #ped, #hands { bottom: 24px; } }
+  @keyframes sn2 { 0% { opacity: .28; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #snap.on { animation: sn2 .5s; } #act, #toast, #ask, #end, #hint { transition-property: opacity; } #bar { transition: none; } }
 </style>
 </head>
 <body data-mode="none">
@@ -61,42 +68,42 @@
 <div class="cr" id="cr">건물 자리 © OpenStreetMap contributors · 외벽·상가·신호 시간은 그림</div>
 <div id="flash"></div><div id="snap"></div><div id="fade"></div><div id="end"><div class="card"></div></div>
 <div id="load"><h1>실제처럼 근무</h1><p id="msg">교차로를 짓는 중이에요</p><div class="tr"><div id="bar"></div></div></div>
-<script src="lib/three.min.js"></script>
-<script src="data/units.js"></script>
-<script src="js/config.js?v=0.10.212"></script>
-<script src="js/rng.js?v=0.10.212"></script>
-<script src="js/save.js?v=0.10.212"></script>
-<script src="js/emblem.js?v=0.10.212"></script>
-<script src="js/textures.js?v=0.10.212"></script>
-<script src="js/world.js?v=0.10.212"></script>
-<script src="js/carbody.js?v=0.10.212"></script>
-<script src="js/vehmesh.js?v=0.10.212"></script>
-<script src="js/patrolcar.js?v=0.10.212"></script>
-<script src="js/people-data.js?v=0.10.212"></script>
-<script src="js/humans.js?v=0.10.212"></script>
-<script src="js/gait.js?v=0.10.212"></script>
-<script src="js/character.js?v=0.10.212"></script>
-<script src="js/real-data.js?v=0.10.212"></script>
-<script src="js/real-look.js?v=0.10.212"></script>
-<script src="js/real-kit.js?v=0.10.212"></script>
-<script src="js/real-stage.js?v=0.10.212"></script>
-<script src="js/real-start.js?v=0.10.212"></script>
-<script src="js/real-flow.js?v=0.10.212"></script>
-<script src="js/real-cars.js?v=0.10.212"></script>
-<script src="js/real-people.js?v=0.10.212"></script>
-<script src="js/real-duty.js?v=0.10.212"></script>
-<script src="js/real-data-gt.js?v=0.10.212"></script>
-<script src="js/real-sites.js?v=0.10.212"></script>
-<script src="js/real-starts.js?v=0.10.212"></script>
-<script src="js/real-site-duty.js?v=0.10.212"></script>
-<script src="js/cone-rule.js?v=0.10.212"></script>
-<script src="js/real-hw-flow.js?v=0.10.212"></script>
-<script src="js/real-mood.js?v=0.10.212"></script>
-<script src="js/real-highway-stage.js?v=0.10.212"></script>
-<script src="js/real-highway.js?v=0.10.212"></script>
-<script src="js/kid-face.js?v=0.10.212"></script>
-<script src="js/real-chase.js?v=0.10.212"></script>
-<script src="js/real-ui.js?v=0.10.212"></script>
+<script src="lib/three.min.js?v=0.10.213"></script>
+<script src="data/units.js?v=0.10.213"></script>
+<script src="js/config.js?v=0.10.213"></script>
+<script src="js/rng.js?v=0.10.213"></script>
+<script src="js/save.js?v=0.10.213"></script>
+<script src="js/emblem.js?v=0.10.213"></script>
+<script src="js/textures.js?v=0.10.213"></script>
+<script src="js/world.js?v=0.10.213"></script>
+<script src="js/carbody.js?v=0.10.213"></script>
+<script src="js/vehmesh.js?v=0.10.213"></script>
+<script src="js/patrolcar.js?v=0.10.213"></script>
+<script src="js/people-data.js?v=0.10.213"></script>
+<script src="js/humans.js?v=0.10.213"></script>
+<script src="js/gait.js?v=0.10.213"></script>
+<script src="js/character.js?v=0.10.213"></script>
+<script src="js/real-data.js?v=0.10.213"></script>
+<script src="js/real-look.js?v=0.10.213"></script>
+<script src="js/real-kit.js?v=0.10.213"></script>
+<script src="js/real-stage.js?v=0.10.213"></script>
+<script src="js/real-start.js?v=0.10.213"></script>
+<script src="js/real-flow.js?v=0.10.213"></script>
+<script src="js/real-cars.js?v=0.10.213"></script>
+<script src="js/real-people.js?v=0.10.213"></script>
+<script src="js/real-duty.js?v=0.10.213"></script>
+<script src="js/real-data-gt.js?v=0.10.213"></script>
+<script src="js/real-sites.js?v=0.10.213"></script>
+<script src="js/real-starts.js?v=0.10.213"></script>
+<script src="js/real-site-duty.js?v=0.10.213"></script>
+<script src="js/cone-rule.js?v=0.10.213"></script>
+<script src="js/real-hw-flow.js?v=0.10.213"></script>
+<script src="js/real-mood.js?v=0.10.213"></script>
+<script src="js/real-highway-stage.js?v=0.10.213"></script>
+<script src="js/real-highway.js?v=0.10.213"></script>
+<script src="js/kid-face.js?v=0.10.213"></script>
+<script src="js/real-chase.js?v=0.10.213"></script>
+<script src="js/real-ui.js?v=0.10.213"></script>
 <script>TG.RealUI.boot();</script>
 </body>
 </html>
