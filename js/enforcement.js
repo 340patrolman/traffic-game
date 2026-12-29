@@ -40,16 +40,9 @@ TG.Enforcement = function (game) {
   function lawLines(id, cls, car) {
     var law = lawById(id), out = [];
     out.push(fmtArticle(law));
-    var cv = car && car.violation, measured = false;
-    if (id === 'speeding' && law && law.tiers && cv && cv.kmh && cv.limit) {   // ⑬ 측정값 · 제한속도 · 초과량 한 줄(T-Book 「한 줄에 적는다」)
-      var over = cv.kmh - cv.limit, list = (cv.school && law.schoolTiers) ? law.schoolTiers : law.tiers, tr = list[list.length - 1];
-      for (var ti = 0; ti < list.length; ti++) if (list[ti].upTo === null || over <= list[ti].upTo) { tr = list[ti]; break; }
-      measured = true;
-      out.push('측정 ' + cv.kmh + 'km/h · 제한 ' + cv.limit + ' · 초과 ' + over + ' → 범칙금 ' + tr.fine.toLocaleString('ko-KR') + '원(승용) · 벌점 ' + (tr.points ? tr.points + '점' : '없음') + (cv.school ? ' · 보호구역 가중' : '') + (tr.note ? ' · ' + tr.note : ''));
-    }
+    var cv = car && car.violation;
     if (id === 'distance' && law && law.fineHw && cv && cv.link) out.push('고속도로·자동차전용도로 — 범칙금 ' + law.fineHw.toLocaleString('ko-KR') + '원(승용 · 별표8 23호)');
-    if (measured) { /* 측정 구간 줄이 금액·벌점을 이미 말했다 */ }
-    else if (law && law.penalty) out.push('처벌 ' + law.penalty);   // 형사처벌 사안(무면허·음주)은 범칙금 대신 처벌을 보여 준다
+    if (law && law.penalty) out.push('처벌 ' + law.penalty);   // 형사처벌 사안(무면허·음주)은 범칙금 대신 처벌을 보여 준다
     else if (id === 'jaywalk' || id === 'jaywalk-red') out.push('범칙금(보행자) ' + fmtFine(law, '보행자') + ' · 벌점 없음');
     else out.push('범칙금 ' + fmtFine(law, cls) + ' · 벌점 ' + fmtPoints(law));
     if (law && law.teach) out.push(law.teach);
@@ -92,9 +85,7 @@ TG.Enforcement = function (game) {
     out.push({ id: 'none', name: '위반 없음' });
     return out;
   }
-  // 📡 속도위반은 눈으로 보고 단속하지 않는다 — 속도측정 장비를 단 순찰차를 타고 있을 때만(걸어 다닐 때는 아니다)
-  function hasRadar() { var m = me(); return !!(m && m.spec && m.spec.speedRadar); }
-  this.hasRadar = hasRadar;
+  // 📡 속도위반은 눈으로 보고 단속하지 않는다. 달리며 재는 장비를 단 일선 순찰차가 아직 없어(소유자 2026-12-29) 순찰 중에는 단속하지 않는다
   // 👁 지금 눈에 보이는 위반(v0.10.46) — 소유자 「위반 차량이 앞에 보여도 단속도 안 될 때가 있다」.
   //  정답은 **기록된 위반**(car.violation)만 봤다. 기록은 조건이 까다롭다(안전띠 18m·선팅 22m 안에서 1.75초, 휴대전화 8초, 45초 지나면 지움).
   //  그래서 손에 폰을 든 차·비틀거리는 차를 보고 골라도 「정답은 위반 없음」이 나왔다. 이제 **지금 보이는 습관**도 정답으로 받는다.
@@ -111,7 +102,6 @@ TG.Enforcement = function (game) {
     if (t === 'door' && mv) ev.push('passenger');
     if (t === 'tailgate' && car.tgClose) ev.push('distance');
     var f = null;
-    if (t === 'speeder' && hasRadar()) { f = city.frameAt(car.pos.x, car.pos.z, car.heading); var kmh = Math.round(car.v * 3.6); if (f.kind !== 'off' && f.limit < 900 && kmh > f.limit + 20) { ev.push('speeding'); car._evSpd = { kmh: kmh, limit: f.limit, school: !!f.school }; } }
     if (car.edgeRider && car.mode === 'drive') ev.push(car.isMoto ? 'motorcycle' : car.isBike ? 'bicycle' : car.isPM ? 'pm' : 'sidewalk');
     if (car.isPM) { if (car.pmTwo) ev.push('pmTwo'); if (car.pmHelmet === false) ev.push('pmHelmet'); }
     if (car.mode === 'parked' && car.illegalPark && !car.parkDone) ev.push('parking');                        // ⑳ 불법 주정차(서 있는 동안 늘 보인다)
@@ -161,7 +151,6 @@ TG.Enforcement = function (game) {
         if (choice !== answer) { lawId = choice; answer = choice; }
         if (sel.kind === 'car' && !e.violation) {   // 눈으로 보고 잡은 위반을 기록으로 남긴다(정차 유도·하차 고지·과속 측정 줄이 이 값을 읽는다)
           e.violation = { type: answer, t: game.traffic.time, node: null, seen: true }; if (e.marker) e.marker.visible = true;
-          if (answer === 'speeding' && e._evSpd) { e.violation.kmh = e._evSpd.kmh; e.violation.limit = e._evSpd.limit; e.violation.school = e._evSpd.school; }
         }
         delta = S.correct; act = true; lines.push('정답 · ' + NAMES[answer] + (alsoL.length ? ' · 함께 위반: ' + alsoL.map(function (x) { return NAMES[x] || x; }).join(', ') : '') + ' (+' + delta + ')'); lines = lines.concat(lawLines(lawId, e.isBus ? '승합' : '승용', sel.kind === 'car' ? e : null)); TG.audio.good(); game.stats.correct++;
         // 📖 캠페인 장 목표가 위반 종류를 본다(8월 음주 · 9월 고속도로 등)
@@ -175,7 +164,7 @@ TG.Enforcement = function (game) {
         if (game.crew) game.crew.say('wrong', 3.5, 60);
         if (game.praise) game.praise.miss();   // 콤보만 끊는다 — 틀렸다고 벌하지 않는다(오답 노트가 따로 맡는다)
       }
-      if (sel.kind === 'car' && !hasRadar() && answer !== 'speeding' && (choice === 'speeding' || e.trait === 'speeder')) { var spL = lawById('speeding'); if (spL && spL.deviceNote) lines.push(spL.deviceNote); }
+      if (sel.kind === 'car' && answer !== 'speeding' && (choice === 'speeding' || e.trait === 'speeder')) { var spL = lawById('speeding'); if (spL && spL.deviceNote) lines.push(spL.deviceNote); }
       game.stats.stops++; if (sel.kind === 'ped') game.stats.warned++;
       // 오답 노트: 틀린 것은 사라지지 않고 모인다. 두 번 더 맞혀야 목록에서 빠진다.
       if (game.career) game.career.noteAnswer(answer, choice === answer);
@@ -291,7 +280,9 @@ TG.Enforcement = function (game) {
     var pool = SAYS[t] || SAYS._, line = pool[(car.id || 0) % pool.length];
     setTimeout(function () { if (game.state !== 'play') return; game.hud.notice('🗣 운전자 — 「' + line + '」', 'info', 2200); if (game.hud.hint) game.hud.hint(REPLY[(car.id || 0) % REPLY.length]); }, 500);
   }
-  function completePullover(car) {
+  this.driverLine = function (car) { var t = car.violation && car.violation.type; if (t === 'drunk') return '…네, 저녁 자리가 있었습니다.'; var pool = SAYS[t] || SAYS._; car._said = true; return pool[(car.id || 0) % pool.length]; };
+  this.finish = function (car, stay) { completePullover(car, stay); self.target = null; };   // 하차 단속이 끝나는 자리(js/stopwork.js 가 부른다)
+  function completePullover(car, stay) {
     if (game.metrics) game.metrics.ev('pulloverDone');
     var bonus = 10;
     game.addScore(bonus, null);
@@ -310,7 +301,7 @@ TG.Enforcement = function (game) {
       setTimeout(function () { game.hud.notice('MDT 면허 조회: 무면허 운전 확인 — 추가 조치 (+15) · ' + fmtArticle(L2), 'alert', 5200); TG.audio.alert(); }, 1800);
     } else setTimeout(function () { if (game.state === 'play') game.hud.hint('MDT 면허 조회: 이상 없음'); }, 1800);
     var drunkStop = !!(car.violation && car.violation.type === 'drunk');   // (v0.10.176) 아래 setYield(false) 가 violation 을 지운다 — 그 뒤에 읽어 절차 화면이 한 번도 안 열렸다
-    game.traffic.setYield(car, false);
+    if (!stay) game.traffic.setYield(car, false);
     self.state = 'release'; releaseT = 4; game.hud.setTarget(null);
     // 음주 의심으로 세운 차는 여기서 끝나지 않는다 — 감지 → 음용수 → 측정 → 고지 → (불복 시) 채혈까지 밟는다.
     if (drunkStop && game.drunkProc) {
@@ -334,6 +325,9 @@ TG.Enforcement = function (game) {
           // 순찰차에서 내렸으면(afoot) 걸어간 거리를 재지 않는다 — 내리는 순간부터 2초 뒤 고지가 끝난다.
           // 도보 근무(walk·kid)는 종전대로 운전석 옆으로 걸어간다(그쪽은 차가 없고 걷는 것이 근무다).
           if (game.afoot) {
+            // (v0.10.214) 내린 뒤에는 세운 차로 **걸어가** 순서대로 한다(js/stopwork.js) — 아래 2초 고지는 그 화면을 쓸 수 없을 때만 남는 예비 길이다
+            if (game.exitScene && game.exitScene()) return;
+            if (game.stopwork && (game.stopwork.active || game.stopwork.start(c2))) return;
             if (notifyT <= 0) { notifyT = 2.0; game.hud.setTarget('🚶 하차 — 위반사항 고지 중'); game.hud.hintNow('운전자에게 위반사항을 알리고 있습니다'); driverSays(c2); }
             notifyT -= dt;
             if (notifyT <= 0) { notifyT = 0; completePullover(c2); self.target = null; }

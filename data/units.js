@@ -6,6 +6,7 @@
 //  real:false 는 게임이 상상으로 올린 등급이다. 제조사 로고·엠블럼은 여전히 그리지 않고, 제원은 대조 전이면 그렇게 적는다.
 window.TG = window.TG || {};
 TG.UNITS = (function () {
+  // (v0.10.214) 「속도측정 순찰차」는 뺐다 — 소유자 2026-12-29 「과속단속을 할수 있는 장치를 단 차량은 아직 없음 암행단속 차량만 … 일선서까지는 보급이 안됨」. 달리며 재는 장비가 없으므로 순찰 중 속도위반 단속은 게임에 없다(고정식 무인 단속 장비는 그대로)
   var UNITS = [
     {
       id: 'sedan', name: '쏘나타 순찰차(중형)', powertrain: 'ice', desc: '내연기관 · 낮은 무게중심 · 코너 한계 높음 · 가장 흔한 순찰차', unlock: 0, real: true,
@@ -14,14 +15,6 @@ TG.UNITS = (function () {
       spec: [
         { k: '최고속도(노멀/스포츠)', v: '130 / 151 km/h', source: '게임 설계값', verified: false },
         { k: '구동', v: '내연기관', source: '게임 설계값', verified: false }
-      ]
-    },
-    {
-      // 📡 속도측정 장비 순찰차 — 속도위반은 눈으로 보고 단속하지 않는다(T-Book). speedRadar 인 차를 타고 있을 때만 위반으로 잡힌다
-      id: 'radar', name: '📡 속도측정 순찰차(쏘나타)', powertrain: 'ice', speedRadar: true, desc: '달리면서 앞 차의 속도를 재는 장비를 달았다 · 속도위반은 이 차로만 단속', unlock: 0, real: true,
-      phys: { w: 1.85, l: 4.7, maxSpeed: 36, sportMax: 42, accel: 7.0, brake: 8.5, latMax: 10.5, steerMax: 0.62, wheelbase: 2.75, grip: 12, revMax: 4.5 },
-      spec: [
-        { k: '속도측정 장비', v: '탑재', source: '단속 기준(장비로 잰 값)은 T-Book · 어느 차에 달지는 게임 설계', verified: false }
       ]
     },
     {
@@ -70,7 +63,7 @@ TG.UNITS = (function () {
   function cars() {
     var out = {};
     UNITS.forEach(function (u) {
-      var c = { id: u.id, name: u.name, powertrain: u.powertrain, desc: u.desc, speedRadar: !!u.speedRadar };
+      var c = { id: u.id, name: u.name, powertrain: u.powertrain, desc: u.desc };
       Object.keys(u.phys).forEach(function (k) { c[k] = u.phys[k]; });
       out[u.id] = c;
     });

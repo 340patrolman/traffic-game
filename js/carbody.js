@@ -236,7 +236,7 @@ TG.CarBody = (function () {
       gb.box(0, belt + 0.02, cab.wsBase - 0.30, S.w * 0.80, 0.10, 0.45, 0x1c1e22, {});
       var tz = S.wind[1] - 0.04, bz = S.back[0] + 0.06, cl = [[], []]; for (i = 0; i <= 4; i++) { z = tz + (bz - tz) * i / 4; var cw = M.edge(z) - 0.30 * (M.rail(z) - M.sh(z)) - 0.10, cyy = Math.min(M.rail(z) + 0.01, M.roof(z) - 0.03); cl[0].push([-cw, cyy, z]); cl[1].push([cw, cyy, z]); } grid(gb, cl, function () { return 0x3a3e44; }, function () { return [0, -1, 0]; });
       var seats = [[cab.eye.z - 0.36, 0.38]], rz = Math.max(c0 + 0.35, cab.eye.z - 1.28); seats.push([rz, 0.38]); if (two) seats.push([rz - 1.0, 0.38]);
-      seats.forEach(function (s) { for (var q = -1; q <= 1; q += 2) { var tp = Math.min(belt + 0.60, M.rail(s[0]) - 0.08); gb.ellip(q * s[1], belt + 0.06, s[0] + 0.18, 0.24, 0.12, 0.28, 10, 6, 0x2a2d33, 0.08); gb.ellip(q * s[1], (belt + tp - 0.08) / 2, s[0], 0.23, Math.max(0.12, (tp - 0.08 - belt) / 2), 0.075, 10, 7, 0x2c3038, 0); gb.ellip(q * s[1], tp - 0.03, s[0], 0.085, 0.06, 0.055, 8, 5, 0x34383f, 0); } });
+      seats.forEach(function (s) { for (var q = -1; q <= 1; q += 2) seat(gb, q * s[1], s[0], belt, Math.min(belt + 0.60, M.rail(s[0]) - 0.08)); });
     }
   }
 
@@ -268,5 +268,18 @@ TG.CarBody = (function () {
     var M = model(type), S = M.S, n = M.P.length, y = (S.lamp[0] + S.lamp[1]) / 2, ty = (S.tail[0] + S.tail[1]) / 2, a = lerpP(M.P, 4), b = lerpP(M.P, n - 1 - 4), h = M.at(a, M.tOf(a, y), 0.03), t = M.at(b, M.tOf(b, ty), 0.03);
     return { head: h, tail: t };
   }
-  return { SPEC: SPEC, has: function (t) { return Object.prototype.hasOwnProperty.call(SPEC, t); }, body: body, wheels: wheels, lamps: lamps };
+  // 💺 좌석(v0.10.214) — 풍선 같던 타원체를 어깨가 좁아지는 등받이 · 옆 볼스터 · 두 기둥 머리받침으로. x = 좌우 · z = 등받이 자리 · belt~tp = 보이는 높이
+  function pillow(gb, rows, cx, cz, col) { var e = rows[rows.length - 1]; rows = [[rows[0][0], 0.0004, 0.0004, rows[0][3]]].concat(rows, [[e[0], 0.0004, 0.0004, e[3]]]);   // 위아래를 막는다 · rows: [높이, 반폭, 반두께, 앞뒤 밀림] — 모서리가 둥근 네모 단면을 쌓는다
+    var G = rows.map(function (r) { var o = []; for (var i = 0; i <= 14; i++) { var a = i / 14 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); o.push([cx + r[1] * Math.sign(c) * Math.pow(Math.abs(c), 0.55), r[0], cz + (r[3] || 0) + r[2] * Math.sign(s) * Math.pow(Math.abs(s), 0.62)]); } return o; }), my = (rows[0][0] + rows[rows.length - 1][0]) / 2, hh = Math.max(0.03, rows[rows.length - 1][0] - my);
+    grid(gb, G, typeof col === 'function' ? col : function () { return col; }, function (p) { return [(p[0] - cx) / rows[2][1], (p[1] - my) / hh * 0.4, (p[2] - cz) / 0.08]; });
+  }
+  function seat(gb, x, z, belt, tp, k) {
+    var h = Math.max(0.20, tp - 0.15 - belt), y = belt, w = 0.235, C = k || 0x2b2f36;
+    pillow(gb, [[y - 0.02, 0.20, 0.05, 0.03], [y, w, 0.075, 0.03], [y + h * 0.35, w, 0.078, 0.01], [y + h * 0.7, w * 0.94, 0.07, -0.02], [y + h * 0.9, w * 0.80, 0.058, -0.035], [y + h, w * 0.58, 0.035, -0.045], [y + h + 0.012, 0.02, 0.006, -0.045]], x, z, C);
+    pillow(gb, [[y + 0.01, w * 0.60, 0.012, 0.088], [y + 0.03, w * 0.66, 0.018, 0.092], [y + h * 0.62, w * 0.62, 0.016, 0.055], [y + h * 0.8, w * 0.5, 0.006, 0.03]], x, z, 0x3a3f47);   // 앞 가운데 천
+    for (var s = -1; s <= 1; s += 2) gb.tube([x + s * 0.055, y + h - 0.03, z - 0.045], [x + s * 0.055, y + h + 0.06, z - 0.045], 0.007, 0.007, 5, 0x9aa1ab);
+    pillow(gb, [[y + h + 0.035, 0.05, 0.02, -0.04], [y + h + 0.045, 0.125, 0.044, -0.04], [y + h + 0.10, 0.130, 0.050, -0.038], [y + h + 0.145, 0.112, 0.040, -0.042], [y + h + 0.155, 0.03, 0.01, -0.042]], x, z, C);
+    pillow(gb, [[belt - 0.03, 0.2, 0.2, 0.30], [belt - 0.01, 0.235, 0.26, 0.30], [belt + 0.05, 0.225, 0.25, 0.30], [belt + 0.075, 0.17, 0.2, 0.30], [belt + 0.08, 0.02, 0.02, 0.30]], x, z, C);   // 앉는 면
+  }
+  return { SPEC: SPEC, grid: grid, seat: seat, pillow: pillow, has: function (t) { return Object.prototype.hasOwnProperty.call(SPEC, t); }, body: body, wheels: wheels, lamps: lamps };
 })();

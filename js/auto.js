@@ -600,7 +600,7 @@
       if (!G.afoot) { st.foot = false; if (!sc && st.phase !== 'merge') setPhase('merge'); return; }
       if (mine()) {   // 🎓 걷기·승차는 사람이 한다
         if (st.phase === 'foot') {
-          st.status = '🚶 위반 사항을 알립니다';
+          st.status = '🚶 운전자에게 다가가 단속합니다'; if (G.stopwork && G.stopwork.active) return;
           var es = G.enforcement.state; if (es !== 'await' && es !== 'stopped' && es !== 'yielding') setPhase('back');
         } else if (st.phase === 'back') st.status = st.drunk ? '👉 음주 절차를 마치고 🚶 승차' : '👉 순찰차에서 🚶 승차';
         else if (st.phase === 'swork') sceneWait();
@@ -610,7 +610,7 @@
       var mv = G.input.readMove();
       if (Math.hypot(mv.x || 0, mv.y || 0) > 0.35) { self.off('수동 — 걷기를 넘깁니다'); return; }
       if (st.phase === 'foot') {
-        st.status = '🚶 위반 사항을 알립니다';
+        st.status = '🚶 운전자에게 다가가 단속합니다'; if (G.stopwork && G.stopwork.active) { st.pt = 0; if (st.drunk && G.drunkProc && G.drunkProc.isOpen()) { st.cases++; self.off('음주 의심 — 측정 절차는 직접 해 주세요'); } return; }
         if (G.enforcement.state !== 'await' && G.enforcement.state !== 'stopped' && G.enforcement.state !== 'yielding') {
           st.cases++;
           if (st.drunk) { self.off('음주 의심 — 측정 절차는 직접 해 주세요'); return; }
@@ -618,7 +618,7 @@
         } else if (st.pt > 25) self.off('고지가 끝나지 않았습니다 — 직접 마무리해 주세요');
       } else if (st.phase === 'back') {
         st.status = '🚓 승차합니다';
-        if (st.pt > 3.2 && !G.exitScene()) {
+        if (st.pt > 0.8 && !G.exitScene()) {
           if (G.enterCar()) { st.foot = false; st.v = 0; setPhase('merge'); }
           else self.off('직접 승차해 주세요');
         }
@@ -831,7 +831,7 @@
         }
         ribbon.geometry.attributes.position.needsUpdate = true; ribbon.visible = true;
       }
-      var tg = st.car && inList(st.car) ? st.car : null;
+      var tg = st.car && inList(st.car) && !(G.stopwork && G.stopwork.active) ? st.car : null;
       ring.visible = !!tg;
       if (tg) { ring.position.set(tg.pos.x, (tg.y || 0) + 0.12, tg.pos.z); var k = 1 + 0.08 * Math.sin(st.t * 7); ring.scale.set(k, k, 1); ring.material.color.setHex(tg.incident ? 0xffa21a : 0xff3b30); }
     }

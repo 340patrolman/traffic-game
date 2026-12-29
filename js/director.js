@@ -10,13 +10,13 @@ TG.Director = function (game) {
   var self = this, lastT = 0, busyT = 0, wasBusy = false, jit = 0, pending = null, pendT = 0, nth = 0;
   this.IDLE = 10;          // 이만큼 한가하면 사건을 놓는다(흔들림 0~3초를 더한다 — 판정까지 목격 시간 2~5초가 더 걸린다)
   this.log = [];
-  // 감독이 놓는 것은 **멀리서도 곧 보이는** 위반만(휴대전화·음주 비틀·과속). 안전띠·선팅은 18~22m 안에서만 보여 한가함을 못 줄인다 — 평소 교통에 섞여 나온다.
-  var POOL = [{ type: 'sedan', trait: 'phone' }, { type: 'hatch', trait: 'speeder' }, { type: 'suv', trait: 'phone' }, { type: 'sedan', trait: 'drunk' }];
+  // 감독이 놓는 것은 **멀리서도 곧 보이는** 위반만(휴대전화·음주 비틀). 안전띠·선팅은 18~22m 안에서만 보여 한가함을 못 줄인다 — 평소 교통에 섞여 나온다.
+  var POOL = [{ type: 'sedan', trait: 'phone' }, { type: 'hatch', trait: 'phone' }, { type: 'suv', trait: 'phone' }, { type: 'sedan', trait: 'drunk' }];
   // 🗺 디지털 트윈(v0.10.36 · 소유자 「교통사고 관련해서 해당 종목이나 관련 내용이 많은 곳에서 해당 단속을 할 수 있게」):
   //   가까운 교차로의 **실제 TAAS 사고 경위 상위**를 보고 그 위반을 하는 차를 먼저 놓는다. 경위 이름 → 습관(게임에서 보이는 모습)
   // 신호위반·보행자보호 성향은 적색·횡단 때에야 드러나 한가함을 못 채운다 — 평소 교통(violator·pedViolator)에 맡기고 감독은 곧 보이는 것만 놓는다
   var LAW_TRAIT = { '안전거리미확보': { type: 'sedan', trait: 'tailgate', lead: true },
-                    '안전운전불이행': { type: 'hatch', trait: 'phone' }, '교차로운행방법위반': { type: 'sedan', trait: 'speeder' } };
+                    '안전운전불이행': { type: 'hatch', trait: 'phone' }, '교차로운행방법위반': { type: 'sedan', trait: 'phone' } };
   var told = {};   // 한 근무에 교차로마다 한 번만 알려 준다
   function localPick() {
     var P = game.player, city = game.city, L = game.layers;
@@ -87,7 +87,6 @@ TG.Director = function (game) {
     }
     var pool = (self.bias && BIAS[self.bias]) || POOL, pick = pool[nth % pool.length];
     if (!self.bias && nth % 3 !== 2) { var lp = localPick(); if (lp && !(lp.lane0 && myLane === 0) && !(lp.lead && Math.abs(P.vF || 0) < 5)) pick = lp; }   // 셋 중 둘은 그 교차로의 실제 사고 경위대로, 하나는 섞는다
-    if (pick.trait === 'speeder' && !(P.spec && P.spec.speedRadar)) pick = POOL[0];   // 📡 속도측정 장비가 없으면 과속 차는 놓지 않는다(단속할 수 없다)
     // 과속 차는 **뒤에서 달려와 옆 차로로 지나간다**(v0.10.39) — 앞에 느리게 놓으면 빨라지는 동안 시야 밖으로 멀어져 목격이 안 됐다(트윈 검증)
     var SPD = pick.trait === 'speeder', spots = SPD ? [-26, -33, -40] : [34, 40, 46];   // 목격 거리 55m 안쪽 — 52m 에 놓으면 내가 서자마자 벗어났다(v0.10.42 실측)
     // 앞에 놓는 차는 **내 속도보다 조금 빠르게만** 간다(v0.10.42) — 보통 순항 속도로 달려 나가면 목격(55m · 2초) 전에 멀어져

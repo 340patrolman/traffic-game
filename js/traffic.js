@@ -1195,8 +1195,8 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       var tHab = car.trait, HAB = { speeder: 'speeding', tailgate: 'distance', nobelt: 'seatbelt', tint: 'tint', nolight: 'nolight' };
       if (HAB[tHab] && car.mode === 'drive' && !(car.violation && car.violation.seen)) {
         var seenH = self.witness(car), plH = self.player, dPl = plH ? Math.hypot(car.pos.x - plH.pos.x, car.pos.z - plH.pos.z) : 1e9, okH = false, spd = null;
-        var spP = self.player && self.player.spec;   // 📡 과속은 속도측정 장비 순찰차에서만 기록(시뮬레이션 통계는 그대로 센다)
-        if (tHab === 'speeder' && seenH && ((spP && spP.speedRadar) || (TG.mode && TG.mode.sim))) {
+        // 과속은 눈으로 보고 단속하지 않는다 — 순찰차에 재는 장비가 없으므로 시뮬레이션 통계에서만 센다(v0.10.214)
+        if (tHab === 'speeder' && seenH && TG.mode && TG.mode.sim) {
           var fS = city.frameAt(car.pos.x, car.pos.z, car.heading);
           if (fS.kind !== 'off' && fS.limit < 900 && Math.round(car.v * 3.6) > fS.limit + 20) { okH = true; spd = { kmh: Math.round(car.v * 3.6), limit: fS.limit, school: !!fS.school }; }
         } else if (tHab === 'tailgate') okH = seenH && !!car.tgClose;
@@ -1326,6 +1326,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
   // 위반은 목격 여부와 상관없이 차량에 기록한다(터치 단속 퀴즈의 정답 근거). 화살표·HUD 알림은 플레이어가 목격했을 때만.
   function flag(car, type, node, seen) {
     if (car.pilot) return;   // 🤖 오토 모드 길잡이(보이지 않는다)는 위반 기록 대상이 아니다
+    if (car._cited) return;   // 방금 통고서를 받은 차(js/stopwork.js)
     if (car.violation && car.violation.seen && !seen) return;
     car.violation = { type: type, t: self.time, node: node, seen: !!seen }; car.marker.visible = !!seen;
     if (car.pendingAlso) { car.violation.also = car.pendingAlso; car.pendingAlso = null; }   // 함께 위반 — 알림이 나가기 전에 붙인다

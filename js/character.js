@@ -228,7 +228,7 @@ TG.Character = (function () {
     // 팔: 반대쪽 다리와 함께. 팔꿈치는 항상 약간 굽고, 앞으로 갈 때 더 굽는다
     var hand = s.hand > 0, ges = s.gesture || null;
     R.handAmt = lerp(R.handAmt, hand ? 1 : 0, Math.min(1, dt * 7)); R.gestureAmt = lerp(R.gestureAmt, ges ? 1 : 0, Math.min(1, dt * 6));
-    if (R.parts.baton) R.parts.baton.visible = R.gestureAmt > 0.08 && ges !== 'operate';   // 신호봉은 수신호할 때만 든다(박스 조작 중에는 넣는다)
+    if (R.parts.baton) R.parts.baton.visible = R.gestureAmt > 0.08 && ges !== 'operate' && !s.nobaton;   // 신호봉은 수신호할 때만 든다(박스 조작 중에는 넣는다)
     var armSw = 0.5 * amp;
     // 왼팔(+x)
     // 팔은 반대쪽 다리와 함께(왼다리 앞 = 오른팔 앞). 왼다리는 sin(ph)>0 일 때 앞으로 나간다
@@ -244,6 +244,10 @@ TG.Character = (function () {
       var op = Math.sin(R.t * 3.1) * 0.10;
       rx = lerp(rx, -1.28 + op, R.gestureAmt); rel = lerp(rel, -0.95, R.gestureAmt); rz = lerp(rz, -0.42, R.gestureAmt);
     }
+    else if (ges === 'salute') { rx = lerp(rx, -1.52, R.gestureAmt); rz = lerp(rz, -0.86, R.gestureAmt); rel = lerp(rel, -2.18, R.gestureAmt); }   // 거수경례(v0.10.214) — 손끝이 모자챙 옆으로
+    else if (ges === 'give') { rx = lerp(rx, -0.86 + Math.sin(R.t * 2.1) * 0.03, R.gestureAmt); rz = lerp(rz, -0.05, R.gestureAmt); rel = lerp(rel, -0.42, R.gestureAmt); }   // 창으로 내밀어 받거나 건넨다
+    else if (ges === 'device') { rx = lerp(rx, -0.62, R.gestureAmt); rz = lerp(rz, 0.12, R.gestureAmt); rel = lerp(rel, -1.35 + Math.sin(R.t * 3) * 0.02, R.gestureAmt); }   // 가슴 앞에 들고 본다
+    else if (ges === 'talk') { rx = lerp(rx, -0.42 + Math.sin(R.t * 2.6) * 0.12, R.gestureAmt); rz = lerp(rz, -0.14, R.gestureAmt); rel = lerp(rel, -1.05 + Math.sin(R.t * 3.4) * 0.16, R.gestureAmt); }   // 손을 펴 설명한다
     J.shR.rotation.x = lerp(J.shR.rotation.x, rx, k); J.shR.rotation.z = lerp(J.shR.rotation.z, rz, k); J.elR.rotation.x = lerp(J.elR.rotation.x, rel, k);
     // 몸통: 위아래 흔들림·좌우 기울기·달릴 때 앞으로 숙임·숨쉬기
     var breathe = (1 - Math.min(1, amp)) * Math.sin(R.t * 1.6) * 0.008;
