@@ -40,12 +40,12 @@ TG.StopWork = function (game) {
   this.start = function (car) {
     if (game.walker && car && Math.hypot(game.walker.pos.x - car.pos.x, game.walker.pos.z - car.pos.z) > 32) { game.hud.setTarget('세운 차까지 걸어가세요'); return true; }   // 멀리서 내렸으면 가까이 걸어온 뒤에 시작한다
     var w = game.walker, pl = game.player; if (self.active || !w || !pl || !car || !nd().length || (TG.mode && TG.mode.sim)) return false;
-    var v = car.violation && car.violation.type, L = lawOf(v), ez = eyeZ(car), side = car.wid / 2 + 0.62, pr = rel(car, at(pl, pl.len * 0.30, pl.wid / 2 + 0.95));
-    var lane = Math.max(pr.r, car.wid / 2 + 1.0);   // 두 차의 보도 쪽 옆으로만 걷는다 — 차로에는 한 걸음도 나가지 않는다(소유자 2026-12-26 「안전을 위해 도로 우측으로」)
-    var B = { heading: car.heading, pos: { x: car.pos.x, z: car.pos.z }, wid: car.wid, len: car.len }; car.marker && (car.marker.visible = false);
+    var v = car.violation && car.violation.type, L = lawOf(v), ez = eyeZ(car), wl = game.traffic.wallRight ? game.traffic.wallRight(car.pos, car.heading, car.y || 0, 3, 3) : 99, side = Math.max(car.wid / 2 + 0.34, Math.min(car.wid / 2 + 0.62, wl - 0.32)), pr = rel(car, at(pl, pl.len * 0.30, pl.wid / 2 + 0.95));
+    var lane = Math.max(side, Math.min(Math.max(pr.r, car.wid / 2 + 1.0), wl - 0.32));   // 두 차의 보도 쪽 옆으로만 걷는다 — 차로에는 한 걸음도 나가지 않는다(소유자 2026-12-26 「안전을 위해 도로 우측으로」)
+    var B = { heading: car.heading, pos: { x: car.pos.x, z: car.pos.z }, wid: car.wid, len: car.len, y: car.y || 0 }; car.marker && (car.marker.visible = false);
     S = { car: car, B: B, v: v, law: L, i: -1, t: 0, say: [], si: -1, st: 0, ez: ez,
       path: [at(car, pr.a, lane), at(car, -car.len / 2 - 0.6, lane), at(car, ez + 0.34, side)], back: [at(car, -car.len / 2 - 0.6, lane), at(pl, 0.5, pl.wid / 2 + 0.95)],
-      lane: lane, side: side, cam: null, shot: '', noL: !!car.noLicense, drunk: v === 'drunk', stay: !!car.noLicense || v === 'drunk', wanted: v === 'wanted', glass: car.glassMesh && car.glassMesh.visible, w0: w };
+      wall: wl, lane: lane, side: side, cam: null, shot: '', noL: !!car.noLicense, drunk: v === 'drunk', stay: !!car.noLicense || v === 'drunk', wanted: v === 'wanted', glass: car.glassMesh && car.glassMesh.visible, w0: w };
     self.active = true; self.done = false; document.body.classList.add('stopwork');
     if (game.hud.setTarget) game.hud.setTarget(null);
     build(); if (S.glass) { S.glassG = car.glassMesh.geometry; car.glassMesh.geometry = openGlass(car.type); }   // 보도 쪽 창을 내린 모습
@@ -218,6 +218,11 @@ TG.StopWork = function (game) {
     for (var i = 0; i <= 8; i++) { var t = i / 8, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, q = C.collideCircle(x, z, 0.28); if (Math.hypot(q.x - x, q.z - z) > 0.02) return true; }
     return false;
   }
+  function inWall(L) {   // 오른쪽이 난간인 자리: 난간 안쪽, 차 앞에서 비스듬히 본다
+    if (S.wall > S.side + 2.4) return L; var c = S.car, l = c.len / 2, z = S.ez, r = S.side, m = S.wall - 0.35, p = rel(S.B, game.player.pos);
+    var K = S.shot === 'walk' ? [[l + 3.4, 0.2, 2.5, -l - 1.5, r - 0.2, 0.75]] : S.shot === 'window' ? [[z + 3.1, 0.15, 2.15, z, r - 0.25, 1.15]] : S.shot === 'close' ? [[z + 2.7, -0.1, 2.05, z, r - 0.3, 1.18]] : S.shot === 'leave' ? [[-l - 5.5, -0.4, 2.7, l + 3.5, 0, 0.65]] : [[p.a + 12.5, 0.6, 2.5, p.a + 1, r - 0.4, 0.75]];
+    return K.concat(L.filter(function (q) { return q[1] < m; }));
+  }
   function cands() {   // [앞, 오른쪽, 높이, 보는 앞, 보는 오른쪽, 보는 높이] — 세운 차 기준
     var c = S.car, l = c.len / 2, z = S.ez, r = S.side, ly = 1.05;
     if (S.shot === 'walk') return [[l + 3.6, r + 2.3, 2.1, -l - 1.5, r - 0.2, 0.75], [-l - 9.5, r + 3.2, 2.6, 0, r - 0.4, 0.7], [l + 4.4, -c.wid / 2 - 2.6, 2.6, -l, r - 0.4, 0.7]];
@@ -227,9 +232,9 @@ TG.StopWork = function (game) {
     var p = rel(S.B, game.player.pos); return [[p.a - 6.4, r + 2.7, 2.2, p.a + 2.4, r - 0.5, 0.8], [p.a + 11.5, r + 2.6, 2.3, p.a + 1.6, r - 0.4, 0.75], [p.a - 7.5, r + 1.2, 2.6, p.a + 1.5, r - 0.4, 0.7], [p.a + 6.5, r + 0.6, 2.4, p.a, r - 0.4, 0.7]];
   }
   this.apply = function (camera) {
-    if (!S) return false; var c = S.car, tall = camera.aspect < 0.9, y = c.y || 0;
+    if (!S) return false; var c = S.car, tall = camera.aspect < 0.9, y = S.B.y;
     if (!S.cam) {
-      var base = S.B, L = cands(), pick = null, k0 = tall ? 1.35 : 1;
+      var base = S.B, L = inWall(cands()), pick = null, k0 = tall ? 1.35 : 1;
       for (var i = 0; i < L.length && !pick; i++) { var q = L[i], f = q.slice(); f[0] = q[3] + (q[0] - q[3]) * k0; f[1] = q[4] + (q[1] - q[4]) * k0; var a = at(base, f[0], f[1]), b = at(base, q[3], q[4]), A = [a.x, y + q[2] * (tall ? 1.12 : 1), a.z], B = [b.x, y + q[5], b.z]; if (!blocked(A, [b.x + (a.x - b.x) * 0.25, 0, b.z + (a.z - b.z) * 0.25]) || i === L.length - 1) pick = { p: A, l: B }; }
       S.cam = pick; S.camT = 0;
     }
