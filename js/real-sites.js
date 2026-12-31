@@ -20,12 +20,12 @@
       busy: function (c, a, l) { return a > -101 && a < -26 && l > 0 && l < 9.6 && c.fz > 0.7; }, mark: 'S', stuck: function (c) { return c.w.arm === 'N' && c.w.turn === 'l' && inBox(c); }, stuckName: '교차로에 갇힌 좌회전 차', rows: [{ name: '삼호가든으로 돌아 나간 차', re: /^N[ln]/ }, { name: '남북으로 곧게 간 차', re: /^(N[234]|S)/ }],
       live: function (s) { return /^green/.test(s.N) && /Left/.test(s.N); },
       text: { cross: '김 순경이 뒤에서 차를 세워요. 그 틈에 들어가요', guard: '김 순경이 뒤에서 차를 세웠어요', lamp: '좌회전 신호', room: '삼호가든 쪽 자리', red: '좌회전 신호를 기다려요', full: '삼호가든 쪽이 찼어요. 손을 들어 세워요!', fullOk: '삼호가든 쪽이 찼어요. 잘 세웠어요', free: '자리가 났어요. 천천히 보내요!', flow: '줄지어 잘 돌아가요. 건너편을 봐요', slow: '좌회전 차를 오래 세웠어요. 자리가 나면 보내 주세요.', good: '좌회전 차가 줄지어 돌아가 교차로가 비었어요.', bad: '갇힌 차가 남았어요. 건너편이 차면 바로 세워 보세요.' } },
-    store: { f: [0, -1], arm: 'S', name: '백화점 앞', sub: '서초역 쪽을 막고 삼호가든 쪽부터 보내라', curb: 20.4, lmin: 16.7, from: [24, 18.15], bay: [74, 19.15], side: [60, 88, 20.8, 23.6], path: [62, 150, 23.2],
+    store: { f: [0, -1], arm: 'S', name: '백화점 앞', sub: '직진 차와 우회전 차가 엇갈리지 않게 막아라', curb: 20.4, lmin: 16.7, from: [24, 18.15], bay: [74, 19.15], side: [60, 88, 20.8, 23.6], path: [62, 150, 23.2],
       enter: [30.5, 12.2], zone: [29.5, 92, 10.4, 13.7], guard: [-26.8, 9.9], useHold: true, rest: [-29.5, 18.4], o3: [58.6, 11.0], o3side: 0.75, o3rest: [67.5, 11.1], post: [56, 12.0], face: 0.75, view: Math.PI, keep: 0.9, top: [22, 13, 60, 11], intro: [[128, -6, 27], [6, 9, 3.6], [84, 8, 0], [46, 17, 0]],
       gate: { at: 67.5, l: 11.1, off: 0.9 },   // 덜 몰리면 가로 라바콘 두 개를 걷어 셋째 차로를 연다(소유자 2026-12-31 「3개차로나 2개차로만」) — 걷고 놓는 경찰관은 막은 차로 안쪽에 선다
-      busy: function (c, a, l) { return a > -20 && a < 96 && l > 6.2 && l < 13.9; }, mark: 'W', stuck: function (c) { return /^[RQ]/.test(c.k) && c.v < 1.2 && c.x > 9.5 && c.x < 17 && c.z > -128 && c.z < 20; }, stuckName: '엉켜서 선 차', rows: [{ name: '삼호가든 쪽에서 우회전해 빠진 차', re: /^R/ }, { name: '서초역 쪽에서 지나간 차', re: /^[SQ]/ }], walkY: function (a, l) { return a < -20 ? (l > 17 ? 0.15 : 0) : l > 20.4 ? 0.15 : 0; },
+      busy: function (c, a, l) { return (a > -20 && a < 96 && l > 6.2 && l < 13.9) || (c.w.arm === 'S' && c.w.turn === 's' && a > -20 && a < 178 && l > 6.2 && l < 19.6); }, mark: 'W', stuck: function (c) { return /^[RQ]/.test(c.k) && c.v < 1.2 && c.x > 9.5 && c.x < 17 && c.z > -128 && c.z < 20; }, stuckName: '엇갈려 엉킨 차', rows: [{ name: '삼호가든 쪽에서 우회전해 빠진 차', re: /^R/ }, { name: '서초역 쪽에서 지나간 차', re: /^[SQ]/ }], walkY: function (a, l) { return a < -20 ? (l > 17 ? 0.15 : 0) : l > 20.4 ? 0.15 : 0; },
       live: function (s) { return /^green/.test(s.S); }, hands: ['✋ 2개 차로만', '👉 3개 차로로'],
-      text: { cross: '김 순경이 정지선에서 서초역 쪽 바깥 차로를 세워요. 그 틈에 들어가요', guard: '김 순경이 정지선에서 바깥 두 차로를 세웠어요', lamp: '서초역 쪽 신호', room: '백화점 앞 자리', red: '삼호가든 쪽 차가 빠지고 있어요. 서초역 쪽 신호를 기다려요', full: '앞이 많이 몰려요. 직진을 2개 차로로 줄여요!', fullOk: '2개 차로만 보내요. 삼호가든 쪽이 먼저 빠져요', free: '덜 몰려요. 셋째 차로를 열어요!', flow: '3개 차로로 잘 빠져요. 앞을 봐요', slow: '삼호가든 쪽 차가 덜 빠졌어요. 앞이 몰리면 바로 2개 차로로 줄여 보세요.', good: '삼호가든 쪽 차가 엉키지 않고 앞 사거리로 빠졌어요.', bad: '엉켜서 선 차가 남았어요. 앞이 몰리면 바로 2개 차로로 줄여 보세요.' } },
+      text: { cross: '직진 차와 우회전 차가 엇갈리지 않게 막아요. 김 순경이 서초역 쪽을 세운 틈에 들어가요', guard: '두 흐름 사이에 라바콘을 놓아요. 바깥 두 차로는 김 순경이 세웠어요', lamp: '서초역 쪽 신호', room: '직진 앞쪽 자리', red: '삼호가든 쪽 차가 빠지고 있어요. 서초역 쪽 신호를 기다려요', full: '직진 앞이 많이 몰려요. 2개 차로로 줄여요!', fullOk: '2개 차로만 보내요. 우회전 차는 제 길로 빠져요', free: '덜 몰려요. 셋째 차로를 열어요!', flow: '3개 차로로 잘 빠져요. 앞을 봐요', slow: '삼호가든 쪽 차가 덜 빠졌어요. 앞이 몰리면 바로 2개 차로로 줄여 보세요.', good: '직진 차와 우회전 차가 엇갈리지 않고 앞 사거리로 빠졌어요.', bad: '엉켜서 선 차가 남았어요. 앞이 몰리면 바로 2개 차로로 줄여 보세요.' } },
     terminal: { f: [0, 1], arm: 'N', name: '고속터미널사거리', sub: '차가 폭증했다, 고가 밑 좌회전 두 차로를 막아라', curb: 23.5, lmin: 19.9, from: [-166, 21.15], bay: [-80, 22.25], side: [-94, -68, 23.9, 26.6], path: [-150, -44, 26.0],
       enter: [-97, 2.1], zone: [-99, -28.6, 1.45, 9.2], late: true, guard: [-97.6, 5.6], rest: [-80, 2.3], o3: [-68.5, 8.8], o3side: -0.55, o3rest: [-58, 4.4], post: [-40, 6.2], face: Math.PI, view: 0, keep: 0.8, top: [-98, 8, -58, 8], intro: [[52, 30, 24], [-172, 15, 3.6], [0, 4, 0], [-120, 20, 0]],
       busy: function (c, a, l) { return a > -152 && a < -24 && l > 0 && l < 9.7 && c.fz > 0.7 && !/^Nm/.test(c.k); }, mark: 'W', stuck: function (c) { return c.w.arm === 'N' && c.w.turn === 's' && Math.abs(c.x) < 21 && Math.abs(c.z) < 14 && c.v < 1.5; }, stuckName: '사거리에 갇힌 차', rows: [{ name: '동서로 지나간 차', re: /^[WE]\d/ }, { name: '반포대교 쪽에서 곧게 간 차', re: /^N[m234]/ }], walkY: function (a, l) { return l > 23.5 ? 0.15 : 0; },
@@ -61,29 +61,31 @@
   S.store = {
     entry: { x0: 18.9, x1: 20.9, x2: 66, h: 0.16, z0: -174, z1: -159 },   // 백화점으로 드나드는 차가 보도를 넘는 자리(v0.10.212) — 전에는 차가 보도에 15cm 잠겼다
     first: /^[RQ]/, gate: [8, 9],
+    split: function (c) { if (c.z > -30 || c.z < -178 || c.w.ramp || c.fz > 0) return ''; return c.w.arm === 'E' && c.x < 9.9 ? '우회전 차가 직진 쪽으로' : c.w.arm !== 'E' && c.x > 9.9 ? '직진 차가 우회전 쪽으로' : ''; },   // 막는 목적(소유자 2026-12-31 「직진차량과 우회전 차량 크로스 되는걸 막는거야」): x 9.9m 줄을 아무도 건너지 않는다
     ways: function (W, way, lane, RUN) {
-      delete W.S3; delete W.Er; var IN = [['C', 33, -170, 1, 0], ['L', 60, -170]], END = [['L', lane(2), -98], ['S', lane(5), -146], ['L', lane(5), -156]].concat(IN), SG = { ind: [[-RUN, 'R']] };
+      delete W.S3; delete W.Er; var IN = [['C', 33, -170, 1, 0], ['L', 60, -170]], END = [['L', lane(2), -RUN]], SG = { ind: [[-RUN, 'R']] };
       W.Qa = way('S', 's', [[lane(3), RUN], ['L', lane(3), -30], ['S', lane(4), -62], ['L', lane(4), -122], ['S', lane(5), -148], ['L', lane(5), -156]].concat(IN), SG);
       W.Qb = way('S', 's', [[lane(3), RUN], ['L', lane(3), -34], ['S', lane(4), -66], ['L', lane(4), -96], ['S', lane(5), -126], ['L', lane(5), -156]].concat(IN), SG);
-      W.Qm = way('S', 's', [[lane(3), RUN], ['L', lane(3), 24], ['S', lane(2), -14]].concat(END), SG);        // 정지선 앞에 이미 줄 선 차: 교차로에서 셋째 차로로 붙는다
+      W.Qm = way('S', 's', [[lane(3), RUN], ['L', lane(3), 24], ['S', lane(2), -14]].concat(END), SG);        // 정지선 앞에 이미 줄 선 차: 교차로에서 셋째 차로로 붙어 곧게 나간다
       W.Qn = way('S', 's', [[lane(3), RUN], ['L', lane(3), 128], ['S', lane(2), 88]].concat(END), SG);        // 뒤에 오는 차: 정지선 한참 앞에서 셋째 차로로 옮긴다
       W.R = way('E', 'r', [[RUN, -18.15], ['L', 54, -18.15], ['C', 14.85, -57, 0, -1], ['L', 14.85, -70], ['S', lane(2), -112], ['L', lane(2), -RUN]], { v: 11, ind: [[-RUN, 'R']] });
+      W.Rd = way('E', 'r', [[RUN, -18.15], ['L', 54, -18.15], ['C', 14.85, -57, 0, -1], ['L', 14.85, -98], ['S', lane(5), -134], ['L', lane(5), -156]].concat(IN), { v: 11, ind: [[-RUN, 'R']] });   // 막은 뒤 백화점으로 가는 차: 삼호가든 쪽에서 우회전해 와서 오른쪽으로만 붙는다 → 직진 차와 엇갈리지 않는다
       W.Wl2n = way('W', 'l', [[-RUN, lane(4)], ['L', -108, lane(4)], ['S', -56, lane(2)], ['L', -22, lane(2)], ['C', lane(2), -20, 0, -1], ['L', lane(2), -24], ['S', lane(1), -52], ['L', lane(1), -RUN]], { ind: [[-RUN, 'L']], v: 12 });   // 이수교차로 쪽 좌회전 셋째 줄: 셋째 차로가 막히니 돌아 나와 둘째 차로로 붙는다(그림)
       W.Rn = way('E', 'r', [[RUN, -18.15], ['L', 54, -18.15], ['C', 14.85, -57, 0, -1], ['L', 14.85, -RUN]], { v: 11, ind: [[-RUN, 'R']] });
     },
     cyc: [[14, { W: 'greenLeft' }, 'S'], [3, { W: 'yellowLeft' }, 'S'], [4, { W: 'redLeft' }, 'S'], [3, { W: 'yellow' }, 'S'], [12, { E: 'green' }, 'S'], [3, { E: 'yellow' }, ''], [6, { N: 'greenLeft' }, ''], [3, { N: 'yellowLeft' }, ''], [30, { N: 'green', S: 'green' }, 'WE'], [3, { N: 'yellow', S: 'yellow' }, '']],
     feed: { Qa: 5.4, Qb: 5.4, R: 4.2, N2: 14, N3: 16, N4: 20, S0: 12, S1: 12, S2: 13, W3: 14, W4: 15, W4b: 30, Wl0: 24, Wl1: 24, Wl2: 34, S3: 1e9, Er: 1e9 },
-    next: function (k, closed) { return closed >= 1 ? (k === 'R' ? 'Rn' : k === 'Qa' || k === 'Qb' ? 'Qn' : k === 'Wl2' ? 'Wl2n' : k) : k; },
+    next: function (k, closed) { return closed >= 1 ? (k === 'R' ? ((this.nR = (this.nR || 0) + 1) % 3 ? 'Rn' : 'Rd') : k === 'Qa' || k === 'Qb' ? 'Qn' : k === 'Wl2' ? 'Wl2n' : k) : k; },
     reroute: function (c, F, A) { if (F.closed < 1 || c.sh) return; if (c.k === 'R' && c.z > -64) A.swap(c, 'Rn'); else if (c.k === 'Wl2' && c.z > -17) A.swap(c, 'Wl2n'); else if (c.k === 'Qa' || c.k === 'Qb') { if (c.z > 132) A.swap(c, 'Qn'); else if (c.z > 27) A.swap(c, 'Qm'); } },
     cap: function (c, F) {
-      // 백화점 쪽으로 붙는 차는 우회전해 나온 차가 옆이나 바로 뒤에 있으면 먼저 보낸다
-      if ((c.k === 'Qn' || c.k === 'Qm') && c.z < -88 && c.z > -132 && c.x < 12.6 && F.cars.some(function (o) { return (o.k === 'Rn' || o.k === 'R') && o.z < c.z + 9 + o.v * 2.2 && o.z > c.z - 7; })) return c.z < -106 ? 0.05 : 3;
-      return c.k[0] === 'Q' && c.z < (F.closed >= 4 ? -138 : -122) ? (F.closed >= 4 ? (((F.clock + 96) % 162) < 77 && c.k !== 'Qa' && c.k !== 'Qb' ? 0.12 : 3.6) : 0.9) : 99;   // 백화점으로 들어가는 빠르기: 몰렸다 풀렸다 한다(그림)
+      // 막은 뒤: 앞 사거리로 가는 직진 줄이 밀렸다 풀렸다 한다(그림) — 셋째 차로까지 열면 그만큼 더 밀린다
+      if (F.closed >= 1 && c.w.arm !== 'E' && !/^Q[ab]/.test(c.k)) return c.x < 9.9 && c.x > 0 && c.fz < -0.7 && c.z < -112 && ((F.clock + 96) % 162) < 77 ? 0.12 : 99;
+      return (c.k[0] === 'Q' || c.k === 'Rd') && c.x > 9.9 && c.z < (F.closed ? -138 : -122) ? (F.closed ? 3.6 : 0.9) : 99;
     },
     held: function (c) { return c.k[0] === 'Q' || c.k === 'S2'; },
     tail: function (c) { return c.w.arm === 'S'; },
-    room: function (F) { var n = 0; F.cars.forEach(function (c) { if (c.z < -20 && c.z > -158 && c.x > 6.6 && c.x < 21 && c.v < 5 && c.fz < 0.3) n++; }); return Math.max(0, Math.min(3, (7 - n) / 2)); },
-    trap: function (i, q, c) { return (c.w.arm === 'S' && c.w.turn === 's' && c.x > 6.4 && c.x < 13.9 && c.z < 27.5 && c.z > -100) || (c.k === 'R' && c.z < -64 && c.z > -114) || (c.k === 'Wl2' && c.z < -16 && c.z > -66) || (c.k === 'Wl2n' && c.x > 5.9 && c.z < 0 && c.z > -56); },
+    room: function (F) { var n = 0; F.cars.forEach(function (c) { if (c.z < -20 && c.z > -150 && c.x > 0 && c.x < 9.9 && c.v < 5 && c.fz < -0.5) n++; }); return Math.max(0, Math.min(3, (9 - n) / 2)); },
+    trap: function (i, q, c) { return (c.w.arm === 'S' && c.w.turn === 's' && c.x > 6.4 && c.x < 19.5 && c.z < 27.5 && c.z > (c.x < 13.9 ? -100 : -178)) || (c.k === 'R' && c.z < -64 && c.z > -114) || (c.k === 'Wl2' && c.z < -16 && c.z > -66) || (c.k === 'Wl2n' && c.x > 5.9 && c.z < 0 && c.z > -56); },
     cones: function () { var L = [], i; for (i = 0; i < 7; i++) L.push({ x: 13.0 - 2.9 * i / 6, z: -31 - 26.4 * i / 6, g: 'me' }); [[9.95, -60.6], [8.45, -62.2], [6.98, -63]].forEach(function (q) { L.push({ x: q[0], z: q[1], g: 'pal' }); }); for (i = 0; i < 7; i++) L.push({ x: 9.9, z: -65.4 - 4.2 * i, g: 'pal' }); return L; },
     duty: DUTY.store
   };

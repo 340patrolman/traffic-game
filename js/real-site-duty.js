@@ -121,7 +121,7 @@ TG.SiteDuty = function (L, ui, site) {
     var e = W(D.enter[0] - 4, D.enter[1]), g = W(D.enter[0] + 6, D.enter[1]); CP.set(e.x, 2, e.z); CL.set(g.x, 1.1, g.z); ui.mode('walk'); ui.toast(D.text.guard);
   }
   function guard(on) { self.guarding = on; if (D.useHold) flow.hold = on || GT ? 'hand' : null; }
-  function begin() { st = 'signal'; stT = 0; NOW = { n: 0, stuck: 0, rows: D.rows.map(function () { return 0; }) }; b0 = null; lastSig = flow.sig[D.mark]; me.v = 0; ring.visible = false; target = null; I.yaw = wrap(yaw + I.yaw - D.view); yaw = D.view; I.back = 1; want = false; flow.hold = GT ? 'hand' : null; ui.mode('signal'); ui.toast(GT ? '지금은 직진 2개 차로만 보내요. 덜 몰리면 하나 더 열어요' : '이제 손으로 차를 세우고 보내요'); }
+  function begin() { st = 'signal'; stT = 0; NOW = { n: 0, stuck: 0, rows: D.rows.map(function () { return 0; }) }; b0 = null; lastSig = flow.sig[D.mark]; me.v = 0; ring.visible = false; target = null; I.yaw = wrap(yaw + I.yaw - D.view); yaw = D.view; I.back = 1; want = false; flow.hold = GT ? 'hand' : null; ui.mode('signal'); ui.toast(GT ? '라바콘이 직진과 우회전을 갈라요. 지금은 직진 2개 차로예요' : '이제 손으로 차를 세우고 보내요'); }
   this.act = function () {
     if (st === 'drive') { if (!(self.okPark && car1.v < 0.5)) return; car1.v = 0; car1.brake = false; car1.hazard = true; car1.ind = 0; car1.steer = 0; car1.pitch = car1.roll = 0; ui.fade(function () { st = 'trunk'; stT = 0; bay.visible = false; me.show(true); put(me, A(car1) - 0.4, D.curb + 0.7); me.h = HF + Math.PI; me.v = 0; ground(me); yaw = HF + Math.PI; I.yaw = 0; I.pit = 0; var p = W(A(car1) + 3.4, D.curb + 1.4), g = W(A(car1) - 5, D.curb + 0.2); CP.set(p.x, 2, p.z); CL.set(g.x, 1.1, g.z); ui.mode('walk'); }); return; }
     if (st === 'signal') { if (!D.live(flow.sig)) self.fast = !self.fast; return; }

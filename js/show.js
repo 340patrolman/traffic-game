@@ -862,7 +862,7 @@ TG.Show = function (G) {
   function inflowLabels(R) {
     S.il.forEach(function (q) { q.m.visible = q.ph === undefined ? true : q.ph === 'go' ? /^green/.test(R.sg.W) : q.ph === 'cut' ? R.sg.W === 'redLeft' || R.sg.W === 'yellowLeft' : q.ph === 0 ? !R.ph : q.ph === 'two' ? R.ph === 1 && R.done : q.ph === 'three' ? R.ph === 2 && R.done : typeof q.ph === 'string' ? !!(R.ph && R.done && R.sg[q.ph.split(':')[0]] === q.ph.split(':')[1]) : !!(R.ph && R.done); });
     var ph = el && el.querySelector('.sh-phase'); if (!ph) return; var on = S.id !== 'signal' && S.id !== 'end'; ph.hidden = !on;
-    var tx = !R.ph ? '막기 전' : R.done ? '막은 뒤' : '라바콘 놓는 중'; if (on && ph.textContent !== tx) { ph.textContent = tx; ph.className = 'sh-phase ' + (!R.ph ? 'a' : R.done ? 'c' : 'b'); }
+    var tx = !R.ph ? '막기 전' : R.done ? '막은 뒤' : R.lay ? '라바콘 놓는 중' : '막을 차로를 비우는 중'; if (on && ph.textContent !== tx) { ph.textContent = tx; ph.className = 'sh-phase ' + (!R.ph ? 'a' : R.done ? 'c' : 'b'); }
   }
   function updateInflow(dt) {
     if (!S.L.inflow || !S.inflow) return;

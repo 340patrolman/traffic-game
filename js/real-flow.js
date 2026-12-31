@@ -147,7 +147,7 @@ TG.RealFlow = function (o) {
   self.obstacles = [];
   self.walkers = [];      // 횡단보도 위의 사람 {x,z,r,person}
   function exitCap(c) { if (HW) return 99;   // 교차로를 나가 동쪽으로 갈 때: 앞 신호에 걸려 밀렸다 풀렸다 한다
-    if (c.x < 46 || c.fx < 0.7 || c.w.ramp) return 99; var q = (self.clock + 6) % 36; return q < 36 * self.jam ? (c.x > 58 ? 0.12 : 1.0) : 6.5;
+    if (c.x < 46 || c.fx < 0.7 || c.w.ramp || (self.closed && SITE && SITE.entry && c.z < -150)) return 99; var q = (self.clock + 6) % 36; return q < 36 * self.jam ? (c.x > 58 ? 0.12 : 1.0) : 6.5;
   }
   function think(c, dt) {
     var g = ahead(c), w = c.w, v0 = Math.min(w.v0 * c.vk, w.vm[clamp((c.s + c.v * 0.4) * 2 | 0, 0, w.N)]), gap = g.gap, lv = g.v, who = g.who, st = w.stop; if (c.sh && !HW) v0 = Math.min(v0, 9);
