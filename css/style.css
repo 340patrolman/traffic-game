@@ -2540,4 +2540,6 @@ body.menu-paused #stopWork{display:none}
 #titleCard .tsec-h{position:sticky;top:-23px;z-index:2;margin:0 -4px 8px;padding:6px 4px;background:rgba(12,20,40,.97)}
 /* 배우기·도감: 여덟 가지를 같은 크기 칸으로 */
 #titleCard .tsec[data-sec="learn"] .mg-more,#titleCard .tsec[data-sec="learn"] .titlelinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 8px;padding:0}
-#titleCard .tsec[data-sec="learn"] .mpick,#titleCard .tsec[data-sec="learn"] .titlelinks a{display:flex;align-items:center;justify-content:center;min-height:54px;margin:0;padding:6px 8px;border:1.5px solid rgba(150,185,255,.5);border-radius:14px;background:rgba(80,125,220,.20);color:#fff;font-size:15px;font-weight:800;line-height:1.2;text-align:center;text-decoration:none;word-break:keep-all}
+#titleCard .tsec[data-sec="learn"] .mpick,#titleCard .tsec[data-sec="learn"] .titlelinks a{display:flex;align-items:center;justify-content:center;min-height:54px;margin:0;padding:6px 8px;border:1.5px solid rgba(150,185,255,.5);border-radius:14px;background:rgba(80,125,220,.20);color:#fff;font-size:15px!important;font-weight:800;line-height:1.2;text-align:center;text-decoration:none;word-break:keep-all;opacity:1}
+#titleCard .tsec[data-sec="set"] .views button{min-height:40px}
+#title .titlelinks #lnkFull{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px}
