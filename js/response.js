@@ -115,6 +115,10 @@ TG.Response = function (game) {
     return n;
   }
 
+  // 「이륜차」+「이륜차 보도 통행」처럼 위반 이름이 이미 차종으로 시작하면 차종을 한 번만 말한다(v0.10.216)
+  function whoWhat(kn, nm) { var r = String(nm).split(kn + ' ').join(''); if (kn === '개인형 이동장치') r = r.split('PM ').join(''); return r.indexOf(kn) === 0 ? r : kn + ' ' + r; }
+  this.whoWhat = whoWhat;
+
   // ---------- 📹 블랙박스 영상 단속 ----------
   // 정차시키지 않고 영상으로 기록해 통고처분을 의뢰한다. 이륜차·자전거·PM 의 단순 위반은 이것이 정답.
   // 📋 발생보고(KICS) — v0.10.29. 소유자 현장 지시(경찰 내부 게시판 실무 의견 2026-09):
@@ -133,7 +137,7 @@ TG.Response = function (game) {
     self.state.reports = (self.state.reports || 0) + 1;
     game.stats.reports = (game.stats.reports || 0) + 1;
     game.addScore(S.video, null);
-    var who = (p.name && p.name.indexOf(p.kind) === 0) ? p.name : (p.kind + ' ' + p.name);
+    var who = whoWhat(p.kind, p.name || '위반');
     game.hud.notice('📋 발생보고 — ' + who + ' · 도로교통법위반 발생보고 올림', 'good', 3200);
     game.hud.hint('💭 사고조사팀이 운전자를 불러 통고처분한다 — 사안에 따라 난폭운전까지 간다' + (F && F.no ? ' · ' + F.no : ''));
     TG.audio.say('상황실, ' + who + ', 정차 불응. 채증 완료, 도로교통법위반 발생보고 올리겠습니다', { kind: 'officer', queue: true });
@@ -154,7 +158,7 @@ TG.Response = function (game) {
     }
     if (t === 'A') {   // 중대 위반은 영상만으로 끝내지 않는다
       game.addScore(S.videoLow, null);
-      game.hud.notice('📹 영상 기록 — ' + kn + ' ' + nm, 'alert', 3200);
+      game.hud.notice('📹 영상 기록 — ' + whoWhat(kn, nm), 'alert', 3200);
       game.hud.hint('중대 위반은 영상만으로 끝내지 않는다 — 무전 전파 → 정차 유도');
       car.videoed = true; self.state.videos++;
       return true;
@@ -165,11 +169,11 @@ TG.Response = function (game) {
     if (car.isPM) game.stats.pmVideos = (game.stats.pmVideos || 0) + 1;
     if (car.violation && car.violation.type) { game.stats.videoTypes = game.stats.videoTypes || {}; game.stats.videoTypes[car.violation.type] = (game.stats.videoTypes[car.violation.type] || 0) + 1; }   // 📚 도감   // 📖 10월 장 목표
     if (game.story) game.story.onVideo(car);       // 🔗 사건 사슬: 영상으로 남기는 단계였다면 다음으로
-    var lines = ['📹 영상 단속 — ' + kn + ' ' + nm, '번호판·시각·위치 기록 → 통고처분 의뢰'];
+    var lines = ['📹 영상 단속 — ' + whoWhat(kn, nm), '번호판·시각·위치 기록 → 통고처분 의뢰'];
     if (t === 'C') lines.push('추격하지 않고 처리했습니다 (+' + S.video + ')');
     game.hud.notice(lines.join(' · '), 'good', 4200);
     game.hud.pop('📹 +' + (t === 'C' ? S.video : S.videoLow), 'good');
-    TG.audio.say(kn + ' ' + nm + ', 영상 기록. 통고처분 의뢰합니다', { kind: 'officer', queue: true });
+    TG.audio.say(whoWhat(kn, nm) + ', 영상 기록. 통고처분 의뢰합니다', { kind: 'officer', queue: true });
     // 📋 정차 불응으로 달아난 이륜차 등은 **발생보고 대상**으로 남긴다(소유자 현장 지시 2026-09-25)
     if (car.refused) self.pending = { kind: kn, name: nm, type: (car.violation && car.violation.type) || null, at: game.traffic ? game.traffic.time : 0 };
     // 영상으로 처리한 대상은 더 이상 쫓지 않는다(표시 해제)
@@ -202,7 +206,7 @@ TG.Response = function (game) {
     }
     var t = tierOf(car), nm = vName(car), kn = kindName(car), where = placeName(car);
     car.radioed = true; self.state.radios++; game.stats.radios = (game.stats.radios || 0) + 1; if (game.story) game.story.onRadio(car);
-    var msg = kn + ' ' + nm + ', ' + where + '. ' + (t === 'A' ? '중대 위반 — 인접 순찰차 지원 요청, 정차 유도합니다' : '인접 순찰차 확인 요청합니다');
+    var msg = whoWhat(kn, nm) + ', ' + where + '. ' + (t === 'A' ? '중대 위반 — 인접 순찰차 지원 요청, 정차 유도합니다' : '인접 순찰차 확인 요청합니다');
     self.state.lastRadio = msg;
     game.addScore(S.radio, null);
     game.hud.notice('📡 무전 — ' + msg, 'alert', 4200);
@@ -230,7 +234,7 @@ TG.Response = function (game) {
         p.car.violation = null; if (p.car.marker) p.car.marker.visible = false;
         self.state.handedOver++; game.stats.handedOver = (game.stats.handedOver || 0) + 1;
         game.addScore(S.handover, null);
-        game.hud.notice('📡 인접 순찰차 처리 완료 — ' + kn2 + ' ' + nm2 + ' (+' + S.handover + ')', 'good', 3600);
+        game.hud.notice('📡 인접 순찰차 처리 완료 — ' + whoWhat(kn2, nm2) + ' (+' + S.handover + ')', 'good', 3600);
         TG.audio.say('인접 순찰차가 처리했습니다', { kind: 'narrator', queue: true });
       }
     }

@@ -218,6 +218,26 @@ TG.StopWork = function (game) {
     for (var i = 0; i <= 8; i++) { var t = i / 8, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t, q = C.collideCircle(x, z, 0.28); if (Math.hypot(q.x - x, q.z - z) > 0.02) return true; }
     return false;
   }
+  function veilTo() {   // 가려지면 안 되는 것: 경찰관이 걷는 길(또는 서 있는 자리)과 세운 차
+    var P = S.shot === 'walk' ? S.path : S.shot === 'home' ? S.back : [spot()]; if (S.shot === 'walk' || S.shot === 'home') P = [{ x: game.walker.pos.x, z: game.walker.pos.z }].concat(P); return P.concat([at(S.B, S.ez, S.shot === 'walk' || S.shot === 'home' ? S.side - 0.6 : 0.2)]);
+  }
+  function outOf(a, b, T) {   // 걷는 동안 경찰관이 화면 밖(또는 카메라 뒤)에 있는 자리인가 — 시선은 45% 만큼 사람을 따라간다
+    var w = 0; for (var i = 0; i < T.length - 1; i++) { var tx = T[i].x - a.x, tz = T[i].z - a.z, lx = b.x + (T[i].x - b.x) * 0.45 - a.x, lz = b.z + (T[i].z - b.z) * 0.45 - a.z, c = (tx * lx + tz * lz) / ((Math.hypot(tx, tz) || 1) * (Math.hypot(lx, lz) || 1)); if (c < 0.94) w = Math.max(w, c < 0.8 ? 3 : 1); if (Math.hypot(tx, tz) < 2) w = Math.max(w, 0.8); }
+    return w;
+  }
+  function veil(a, T) {   // a 에서 볼 때 기둥이 얼마나 앞을 막는가 — 0 이면 트여 있다
+    if (!S.posts) S.posts = (TG.FAC || []).filter(function (f) { return f.y1 > 1.5 && Math.abs(f.x - S.B.pos.x) < 26 && Math.abs(f.z - S.B.pos.z) < 26 && Math.abs((f.y0 || 0) - S.B.y) < 4; });
+    var sum = 0, mx = 0, mz = 0, D = 0; T.forEach(function (p) { mx += (p.x - a.x) / T.length; mz += (p.z - a.z) / T.length; D = Math.max(D, Math.hypot(p.x - a.x, p.z - a.z)); }); var ml = Math.hypot(mx, mz) || 1;
+    for (var i = 0; i < S.posts.length; i++) { var f = S.posts[i], w = 0, r = /sign$/i.test(f.kind) ? 0.42 : f.r, ex = f.x - a.x, ez = f.z - a.z, el0 = Math.hypot(ex, ez), fr = (ex * mx + ez * mz) / (ml * (el0 || 1));   // 표지는 판이 기둥보다 넓다
+      if (el0 < Math.min(9, D - 0.5) && fr > 0.9) w = Math.min(0.6, 2.2 / Math.max(el0, 0.5));   // 막지는 않아도 화면 한가운데 가까이 크게 서 있으면 덜 좋은 자리다
+      for (var j = 0; j < T.length; j++) {
+        var bx = T[j].x - a.x, bz = T[j].z - a.z, L = Math.hypot(bx, bz) || 1, dx = f.x - a.x, dz = f.z - a.z, t = (dx * bx + dz * bz) / L; if (t < 0.15 || t > L - 0.3) continue;
+        var g = Math.max(0, Math.abs(dx * bz - dz * bx) / L - r) / t; w = Math.max(w, g < 0.05 ? 1 : g < 0.12 ? 0.7 : g < 0.45 && t < 3 ? 0.5 : 0);
+      }
+      sum += w;
+    }
+    return sum;
+  }
   function inWall(L) {   // 오른쪽이 난간인 자리: 난간 안쪽, 차 앞에서 비스듬히 본다
     if (S.wall > S.side + 2.4) return L; var c = S.car, l = c.len / 2, z = S.ez, r = S.side, m = S.wall - 0.35, p = rel(S.B, game.player.pos);
     var K = S.shot === 'walk' ? [[l + 3.4, 0.2, 2.5, -l - 1.5, r - 0.2, 0.75]] : S.shot === 'window' ? [[z + 3.1, 0.15, 2.15, z, r - 0.25, 1.15]] : S.shot === 'close' ? [[z + 2.7, -0.1, 2.05, z, r - 0.3, 1.18]] : S.shot === 'leave' ? [[-l - 5.5, -0.4, 2.7, l + 3.5, 0, 0.65]] : [[p.a + 12.5, 0.6, 2.5, p.a + 1, r - 0.4, 0.75]];
@@ -235,7 +255,16 @@ TG.StopWork = function (game) {
     if (!S) return false; var c = S.car, tall = camera.aspect < 0.9, y = S.B.y;
     if (!S.cam) {
       var base = S.B, L = inWall(cands()), pick = null, k0 = tall ? 1.35 : 1;
-      for (var i = 0; i < L.length && !pick; i++) { var q = L[i], f = q.slice(); f[0] = q[3] + (q[0] - q[3]) * k0; f[1] = q[4] + (q[1] - q[4]) * k0; var a = at(base, f[0], f[1]), b = at(base, q[3], q[4]), A = [a.x, y + q[2] * (tall ? 1.12 : 1), a.z], B = [b.x, y + q[5], b.z]; if (!blocked(A, [b.x + (a.x - b.x) * 0.25, 0, b.z + (a.z - b.z) * 0.25]) || i === L.length - 1) pick = { p: A, l: B }; }
+      // 자리마다 조금씩 비켜 보며, 기둥이 화면을 덜 가리는 곳부터 본다(v0.10.216) — 표지 기둥은 부딪히는 물체가 아니라 blocked 에 걸리지 않았다
+      var far = S.shot === 'walk' || S.shot === 'home', SH = far ? [[0, 0], [1.1, 0], [-1.1, 0], [2.2, 0], [-2.2, 0], [0, 0.9], [0, -0.9], [3.4, 0], [-1.1, -0.9], [2.2, -0.9], [0, -1.7], [1.1, -1.7], [2.2, -1.7]] : [[0, 0], [0.7, 0], [-0.7, 0]], T = veilTo(), tr = [];
+      for (var i = 0; i < L.length; i++) for (var j = 0; j < SH.length; j++) {
+        var q = L[i], q0 = q[0] + SH[j][0], q1 = q[1] + SH[j][1]; if (j && S.wall < S.side + 2.4 && q1 > S.wall - 0.35) continue;
+        var a = at(base, q[3] + (q0 - q[3]) * k0, q[4] + (q1 - q[4]) * k0), b = at(base, q[3], q[4]);
+        tr.push({ k: (S.shot === 'walk' ? [0, 0.35, 0.95][i] || i * 0.35 : i * 0.2) + j * 0.03 + veil(a, T) + (far ? outOf(a, b, T) : 0), n: i, a: a, b: b, p: [a.x, y + q[2] * (tall ? 1.12 : 1), a.z], l: [b.x, y + q[5], b.z] });
+      }
+      tr.sort(function (u, v) { return u.k - v.k; });
+      for (var m = 0; m < tr.length && !pick; m++) { var h = tr[m]; if (!blocked(h.p, [h.b.x + (h.a.x - h.b.x) * 0.25, 0, h.b.z + (h.a.z - h.b.z) * 0.25])) pick = h; }
+      if (!pick) pick = tr.filter(function (u) { return u.n === L.length - 1; })[0];
       S.cam = pick; S.camT = 0;
     }
     S.camT += 0.016; var e = S.cam, w = game.walker, lx = e.l[0], lz = e.l[2], fv = tall ? 58 : 44;

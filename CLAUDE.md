@@ -357,3 +357,4 @@ v0.6 ~ v0.10.147 의 판별 설계·결정·소유자 지시는 **`CLAUDE-HISTOR
 - v0.10.212(2026-12-29) — 🚸 실제처럼 근무(real.html): 모퉁이 행인이 연석 안쪽 보도에 선다(js/real-stage.js `stand`) · 사람 높이는 그려진 연석 모양에서(`floorAt`) · 백화점 진출입로(js/real-sites.js `entry` · 그림)
 - v0.10.214(2026-12-29) — 👮 하차 단속을 걸어가서 순서대로(js/stopwork.js · 말은 laws.json netdemo.enforce) · 🚗 차 안 시점을 새로(js/cockpit.js — 종전 vehmesh.interior 는 없앰) · 📡 「속도측정 순찰차」 뺌(일선 순찰차에 달리며 재는 장비가 없다 — 소유자) · 알림이 정보판을 덮지 않게 · 오토 단속 건수
 - v0.10.215(2026-12-30) — 🛣 난간·방호벽 옆 연결로에서는 1.4m 쯤 띄워 세운다(js/traffic.js `wallRight`) · 하차 단속 카메라가 난간 밖으로 나가지 않는다(js/stopwork.js `inWall`)
+- v0.10.216(2026-12-31) — 🌉 길 폭이 달라지는 자리에서 난간·가장자리선이 이어진다(js/terrain.js `endOff` · 반포대교) · 하차 단속 카메라가 표지 기둥을 피해 선다(js/stopwork.js `veil`) · 「이륜차 이륜차 …」 겹침 없앰(js/response.js `whoWhat`)
