@@ -105,7 +105,8 @@ TG.RealBuild = function () {
   }
 
   this.polys = function () { return polys; };
-  this.build = function (scene, data, terrain, city) {
+  // done 을 주면(v0.10.217) 백여 동씩 나눠 짓고 다 되면 부른다 — 이천여 동을 한 번에 지으면 그동안 화면이 멎는다. 안 주면 전처럼 한 번에.
+  this.build = function (scene, data, terrain, city, done) {
     self.clear(scene);
     if (!data || !data.buildings || !window.THREE || !TG.GeoBuilder) return info;
     var SK = TG.Skin && TG.Skin.on && TG.Skin.city ? TG.Skin : null;
@@ -114,7 +115,8 @@ TG.RealBuild = function () {
     var gb = null, roof = new TG.GeoBuilder(), n = 0, lv = 0, moved = 0, dropped = 0, maxMove = 0, wet = 0, steep = 0, crossed = 0;
     var warpOn = !!(TG.warp && TG.warp.ok && data.map && TG.MAP && data.map === TG.MAP.id);
     var tiny = 0;   // 너무 작아(20㎡ 미만 · 꼭짓점 셋 미만) 그리지 않은 동 — 합계를 맞추려고 센다
-    data.buildings.forEach(function (b, bi) {
+    var list = data.buildings, SLICE = 90;
+    function one(b, bi) {
       var p = b.p; if (!p || p.length < 3) { tiny++; return; }
       // 마지막 점이 첫 점과 같으면(닫힌 고리) 하나 뺀다 — 벽이 겹쳐 z-싸움이 난다
       if (p.length > 3 && p[0][0] === p[p.length - 1][0] && p[0][1] === p[p.length - 1][1]) p = p.slice(0, -1);
@@ -182,7 +184,16 @@ TG.RealBuild = function () {
       // ⚠ c 는 **이미 비킨 뒤의** 윤곽에서 낸 무게중심이다 — off 를 또 더하면 두 번 밀린다
       if (b.n) named.push({ name: b.n, x: c[0], z: c[1], lv: b.lv || 0, ar: Math.round(Math.abs(area2(p))) });
       n++;
-    });
+    }
+    if (!done) { list.forEach(one); finish(); return info; }
+    var at = 0, my = (self.run = (self.run || 0) + 1);
+    (function go() {
+      if (my !== self.run) return;   // 그 사이 다른 지도를 짓기 시작했다
+      if (at < list.length) { for (var e = Math.min(list.length, at + SLICE); at < e; at++) one(list[at], at); setTimeout(go, 10); return; }
+      finish(); done(info);
+    })();
+    return null;
+    function finish() {
     group = new THREE.Group();
     if (SK) { SK.outlines(group); SK.fill(city, polys); group.name = 'realBuild'; }
     var matR = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -198,7 +209,7 @@ TG.RealBuild = function () {
     mr.matrixAutoUpdate = false;
     group.add(mr); scene.add(group);
     info = { count: n, withLevels: lv, moved: moved, dropped: dropped, wet: wet, steep: steep, crossed: crossed, maxMove: +maxMove.toFixed(1), source: data.source || '', warped: warpOn, total: data.buildings.length, tiny: tiny };
-    return info;
+    }
   };
   this.clear = function (scene) { if (group && scene) scene.remove(group); group = null; };
   this.group = function () { return group; };

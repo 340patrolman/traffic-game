@@ -32,11 +32,16 @@
   var lastT = 0, penaltyTotal = 0, penaltyCount = {};
   var isStress = /[?&]stress=1/.test(location.search), isTest = /[?&]test=1/.test(location.search), noIntro = /[?&]nointro=1/.test(location.search), noRender = /[?&]norender=1/.test(location.search);
   var intro = { t: 0, lines: [], idx: -1, done: false };
+  var BOOT = window.TG_BOOT || { pressed: null, ready: false, cb: null, bar: function () {} };   // 시작 화면(index.html 의 짧은 스크립트)이 먼저 뜨고 먼저 눌린다
   var FALLBACK_PURPOSE = '도로에서 일어나는 교통상의 위험과 장해를 방지하고 제거하여 안전하고 원활한 교통을 확보한다';
 
   function log(m) { console.log('[TG] ' + m); }
 
+  // ⏱ (v0.10.217) 여는 일을 열한 토막으로 나눈다 — 한 번에 몰아 하면 그동안 화면이 굳어 「눌러서 시작」도 안 눌리고 예고편도 못 튼다.
+  //  하는 일과 차례는 전과 같다. 검사(?test=1)는 전처럼 한 번에 한다. 토막 사이에 쓰는 값은 이 파일 위쪽 변수에 둔다(토막 안 var 는 그 토막에서만 산다).
   function init() {
+    var STEPS = [
+    [4, '화면을 여는 중', function () {
     canvas = document.getElementById('game');
     input = new TG.Input();
     G.input = input;   // 영아 교실(tot.js)·어린이 교실이 터치 기기인지·달리기 토글을 본다 — v0.9.85 까지 안 넘겨 줘서 항상 undefined 였다
@@ -50,6 +55,8 @@
     camera = new THREE.PerspectiveCamera(62, 1, 0.5, 2600);
 
     if (TG.Skin && TG.Skin.on) TG.Skin.open(renderer, scene, camera, settings.hq === true, input.isTouch);   // 🖼 사실적인 그림층
+    }],
+    [10, '길을 까는 중', function () {
     city = TG.buildCity(C);
     if (TG.warp) TG.warp.setGrid(city.xs, city.zs);   // 고무판 변환의 목표 격자(자료가 없으면 ok=false 로 종전대로)
     // **순서가 중요하다.** world 가 terrain 보다 먼저 만들어지면 `city.exitFor` 가 아직 null 이라
@@ -58,7 +65,11 @@
     // world.js 는 terrain 을 전혀 쓰지 않으므로 terrain 을 먼저 만들고 붙인 뒤 world 를 만든다.
     terrain = TG.buildTerrain(scene, city, C);
     city.attachTerrain(terrain);
+    }],
+    [38, '길을 까는 중', function () {
     world = TG.buildWorld(scene, city, C);
+    }],
+    [48, '거리를 나누는 중', function () {
     // 🧱 서초구 1:1 전역처럼 큰 지도는 정적 메시를 600m 조각으로 나눈다(카메라가 못 보는 칸·안개 너머 칸을 건너뛴다) — 작은 지도는 그대로
     (function () {
       var span = Math.max(city.xs[city.xs.length - 1] - city.xs[0], city.zs[city.zs.length - 1] - city.zs[0]);
@@ -66,6 +77,8 @@
       var r = TG.tileSplit(scene, 600, 3000, 700);
       G.tiles = r.meshes; log('큰 지도: 정적 메시 ' + r.split + '개를 조각 ' + r.meshes.length + '개로 나눴다');
     })();
+    }],
+    [54, '하늘을 그리는 중', function () {
     if (TG.EnvMap && !(TG.Skin && TG.Skin.on)) TG.EnvMap.init(renderer);   // ✨ 반사 환경 — weather.set 이 날씨별로 구워 건다(파일 0)
     weather = new TG.Weather(scene, world, terrain, city, renderer); G.weather = weather;
     if (!TG.WEATHERS[settings.weather]) settings.weather = 'auto';
@@ -78,6 +91,8 @@
       log('티북 연동 날씨: ' + JSON.stringify(G.tbLink));
     })();
     weather.set(G.tbLink ? G.tbLink.preset : settings.weather);
+    }],
+    [62, '차와 사람을 세우는 중', function () {
     vfx = new TG.VFX(scene); G.vfx = vfx;
     signals = new TG.Signals(city, world, C);
     var rngNow = TG.makeRNG((Date.now() & 0xffff) + 1), rng = function () { return rngNow(); };
@@ -91,6 +106,8 @@
     traffic.vfx = vfx;   // 도주 차량의 먼지(급가속·급감속) — 먼지만 따라가도 쫓을 수 있다
     G.scene = scene; G.camera = camera;
     G.city = city; G.traffic = traffic; G.peds = peds; G.signals = signals; G.hud = hud; G.world = world; G.terrain = terrain;
+    }],
+    [68, '신호와 시설을 놓는 중', function () {
     facil = new TG.Facil(G, city, signals, C, scene); G.facil = facil;
     if (TG.Ghost) G.ghost = new TG.Ghost(scene);   // 👻 서킷 고스트(v0.10.139) — 최고 랩을 반투명 순찰차로
     if (TG.WhatIf) G.whatIf = new TG.WhatIf(G);   // 🧪 만약에(v0.10.121) — 같은 판 두 번 · 조건 하나   // 교통시설 관리(신호 녹색 시간 · 무인 단속 장비)
@@ -99,6 +116,8 @@
     layers = new TG.Layers(G, city, C, scene); G.layers = layers; if (TG.Brt) G.brt = new TG.Brt(G, city, C, scene); if (TG.Hood) G.hood = new TG.Hood(G); if (TG.Dex) G.dex = new TG.Dex(G); if (TG.ShareCard) G.share = new TG.ShareCard(G);   // 🗺 동네 안전 지수(#6) · 📚 도감(#8)
           // 지도 레이어(TAAS 사고 자료 · 어린이보호구역 · 단속 장비 · 시뮬레이션 위험도)
 
+    }],
+    [74, '화면을 맞추는 중', function () {
     hud.init(settings);
     hud.showTouch(true);   // 원형 조작판·경광등 버튼은 PC(마우스)에서도 항상 보인다
     document.body.classList.toggle('desktop', !input.isTouch);
@@ -116,22 +135,22 @@
     if (TG.StopWork) G.stopwork = new TG.StopWork(G);   // 👮 하차 단속(v0.10.214)
     if (TG.Cinema) G.cinema = new TG.Cinema(G);
     if (TG.Inspect) G.inspect = new TG.Inspect(G);
-    if (TG.SchoolTime) { G.school = new TG.SchoolTime(G); G.school.load('data/schooltime.json'); }
-    if (TG.Pop) { G.pop = new TG.Pop(G); G.pop.load('data/pop-seocho.json'); if (G.pop.loadDong) G.pop.loadDong('data/dong-seocho.json'); }
-    if (TG.DongRisk && !G.dongRisk) G.dongRisk = new TG.DongRisk();
-    if (TG.SegRisk && !G.segRisk) G.segRisk = new TG.SegRisk();
+    if (TG.SchoolTime) { G.school = new TG.SchoolTime(G); later(function () { G.school.load('data/schooltime.json'); }); }
+    if (TG.Pop) { G.pop = new TG.Pop(G); later(function () { G.pop.load('data/pop-seocho.json'); if (G.pop.loadDong) G.pop.loadDong('data/dong-seocho.json'); }); }
+    if (TG.DongRisk && !G.dongRisk) later(function () { G.dongRisk = new TG.DongRisk(); });
+    if (TG.SegRisk && !G.segRisk) later(function () { G.segRisk = new TG.SegRisk(); });
     // 👥 동별 인구·연령(행안부) · 📊 동네별 사고율(v0.10.132 — 화면 참고용 · 시뮬 입력 아님)
-    if (TG.Risk) { G.risk = new TG.Risk(G); G.risk.load('data/incidents-seocho.json'); }
+    if (TG.Risk) { G.risk = new TG.Risk(G); later(function () { G.risk.load('data/incidents-seocho.json'); }); }
     // 🏛 국가유산(역사·흥미) · 📍 이 자리(종합 조회) — v0.10.32
     if (TG.Heritage) {
       G.heritage = new TG.Heritage();
-      G.heritage.load('data/heritage-seocho.json', function (err, placed, all) {
+      later(function () { G.heritage.load('data/heritage-seocho.json', function (err, placed, all) {
         if (!err) console.log('[TG] 국가유산 ' + all + '건(이 지도에 찍히는 것 ' + placed + ') · ' + G.heritage.src());
-      });
+      }); });
     }
     // 🏙 도시 공공데이터(v0.10.44) — 행사·축제·집회·교통량·단속 카메라. 지도 항목에 적힌 것만 읽는다(기본 지도는 없음)
-    if (TG.Ontology) { G.onto = new TG.Ontology(G); G.onto.load(TG.MAP_ENTRY); }   // 🧭 정체 원인 온톨로지(v0.10.70 · 1단계 — 읽기만)
-    if (TG.CityData) { G.citydata = new TG.CityData(G); if (minimap) minimap.cd = G.citydata; G.citydata.load(TG.MAP_ENTRY, function () { if (G.state === 'title' && G.areaPicker) { var an = document.getElementById('areaName'); if (an) an.textContent = G.areaPicker.label(); if (G.hubMapLabel) G.hubMapLabel(); } }); }
+    if (TG.Ontology) { G.onto = new TG.Ontology(G); later(function () { G.onto.load(TG.MAP_ENTRY); }); }   // 🧭 정체 원인 온톨로지(v0.10.70 · 1단계 — 읽기만)
+    if (TG.CityData) { G.citydata = new TG.CityData(G); if (minimap) minimap.cd = G.citydata; later(function () { G.citydata.load(TG.MAP_ENTRY, function () { if (G.state === 'title' && G.areaPicker) { var an = document.getElementById('areaName'); if (an) an.textContent = G.areaPicker.label(); if (G.hubMapLabel) G.hubMapLabel(); } }); }); }
     if (TG.JamPuzzle) G.jam = new TG.JamPuzzle(G);   // 🧩 꼬리물기 풀기
     if (TG.Here) G.here = new TG.Here(G);          // 📍 이 자리 — 지도가 품은 자료를 그 자리 기준으로 모아 보인다
     // 🏢 실제 건물 윤곽(1:1 지도 전용) — 지도 항목에 buildings 가 있을 때만
@@ -140,7 +159,8 @@
       var bf = (TG.MAP_ENTRY && TG.MAP_ENTRY.buildings) || (TG.MAP && TG.MAP.buildings) || null;
       if (bf && location.protocol.indexOf('http') === 0) {
         fetch(bf).then(function (r) { return r.json(); }).then(function (jb) {
-          var inf = G.realBuild.build(scene, jb, terrain, city);
+          G.realBuild.build(scene, jb, terrain, city, isTest ? null : function (inf) { built(inf); }); if (isTest) built(G.realBuild.info());
+          function built(inf) {
           // 큰 지도: 건물도 600m 조각으로(안개 너머·화면 밖은 건너뛴다)
           var spanB = Math.max(city.xs[city.xs.length - 1] - city.xs[0], city.zs[city.zs.length - 1] - city.zs[0]);
           // 🗺 미니맵에 **실제 주요 장소**(v0.10.43) — 이름 있는 OSM 건물 가운데 공공·큰 시설을 넓은 것부터. 가짜 랜드마크 블록 대신이다.
@@ -159,6 +179,7 @@
           }
           if (spanB >= 1500 && TG.tileSplit && G.realBuild.group()) { var rt = TG.tileSplit(G.realBuild.group(), 600, 2000, 500); G.tiles = (G.tiles || []).concat(rt.meshes); }
           console.log('[TG] 실제 건물 ' + inf.count + '동(층수 있는 것 ' + inf.withLevels + ' · 차도를 비켜 민 것 ' + inf.moved + '동 최대 ' + inf.maxMove + 'm · 뺀 것 ' + inf.dropped + '동 = 차도 ' + (inf.dropped - inf.wet - inf.steep) + ' · 물 위 ' + inf.wet + ' · 비탈 ' + inf.steep + ') · ' + inf.source);
+          }
         }).catch(function (e) { console.warn('[TG] 건물 자료를 못 읽었다', e && e.message); });
       }
     }
@@ -198,6 +219,8 @@
     });
     if (isStress) { C.TRAFFIC_MAX = 40; C.PED_MAX = 40; log('stress 모드: 교통 최대 40, 행인 40'); }
 
+    }],
+    [82, '단추를 잇는 중', function () {
     bindUI();
     loadLaws();
     loadSignalTod(); loadLocalPhases();
@@ -207,9 +230,13 @@
     // ⏱ 근무 시계: 게임 중 화면·자판을 누르면 선다(clockWatch). 캡처 단계라 단추가 이벤트를 막아도 잡힌다
     ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (G.state === 'play' && !G.paused) G.userActed = true; }, true); });
     if (!isTest) document.addEventListener('visibilitychange', function () { if (document.hidden && G.state === 'play') setPaused(true, 'menu'); });
+    }],
+    [88, '순찰차를 준비하는 중', function () {
     // 인트로용 순찰차(타이틀 배경에서도 경광등을 켜고 서 있다)
     player = new TG.PlayerCar(scene, city, C, carSpec(settings.car)); player.setSiren(true); G.player = player;
     document.querySelectorAll('.carpick').forEach(function (b) { b.classList.toggle('sel', b.getAttribute('data-car') === settings.car); });
+    }],
+    [97, '마무리하는 중', function () {
     // 판 번호 옆에 지금 지도 이름과 베타 표시 — 어느 지도를 보고 있는지 타이틀에서 바로 알 수 있다
     var vt = document.getElementById('verTag');
     if (vt) vt.textContent = 'v' + TG.VERSION + ' · 지도: ' + (city.mapName || '서울 서초구') + (city.mapBeta ? ' (베타)' : '') + (TG.mode && TG.mode.sim ? ' · 🧪 시뮬레이션' : '');
@@ -227,8 +254,20 @@
     else bootGate();
 
     requestAnimationFrame(loop);
+    }]
+    ];
+    if (isTest) { STEPS.forEach(function (q) { q[2](); }); return; }
+    var k = 0; G.bootMs = {}; var t0 = performance.now();
+    (function next() {
+      var q = STEPS[k++]; if (!q) { G.bootMs.all = Math.round(performance.now() - t0); BOOT.ready = true; runLater(); return; }
+      BOOT.bar(q[0], q[1]); setTimeout(function () { var t = performance.now(); q[2](); G.bootMs[k] = Math.round(performance.now() - t); next(); }, k < 2 ? 0 : 12);   // 12ms = 화면이 한 번 그려질 틈
+    })();
   }
-
+  // 🧳 첫 화면에 안 쓰는 자료(국가유산 · 행사 · 카메라 · 사고 위험도 · 온톨로지 …)는 다 열린 뒤 하나씩 받는다. 검사는 바로 받는다.
+  var laterQ = [], laterOn = false;
+  function later(fn) { if (isTest || laterOn) fn(); else laterQ.push(fn); }
+  function fillCache() { try { var sw = navigator.serviceWorker; if (!sw) return; var go = function () { sw.ready.then(function (r) { if (r.active) r.active.postMessage('fill'); }); }; setTimeout(go, 6000); sw.addEventListener('controllerchange', function () { setTimeout(go, 6000); }); } catch (e) { } }   // 오프라인용 나머지 파일은 다 열린 뒤에(sw.js)
+  function runLater() { laterOn = true; fillCache(); (function step() { var f = laterQ.shift(); if (!f) return; try { f(); } catch (e) { console.warn('[TG] 뒤에 받는 자료', e && e.message); } setTimeout(step, 80); })(); }
   // ⏰ 전용차로 운영 시간(v0.10.146 · 소유자 2026-11-11 「경부고속도로 서울구간 양재-한남은 07시부터 21시까지 · 도로공사구간은 전일제」):
   //  laws.json buslane.hours 의 「게임 지도 구간」 값을 지형에 넘긴다 — 시간 숫자는 코드에 없다. 못 읽으면(file://) 종일 시행(종전 동작).
   function busHoursFrom(j) {
@@ -313,7 +352,7 @@
       terrain.skyMesh.position.set(camera.position.x, 0, camera.position.z);
       if (terrain.cloudMesh) { terrain.cloudMesh.matrixAutoUpdate = true; terrain.cloudMesh.userData.noTile = true; terrain.cloudMesh.position.set(camera.position.x - 300, 0, camera.position.z - 100); }
     }
-    if (G.cine && G.cine.live) return;   // 🎬 예고편이 화면을 덮고 있다 — 뒤의 3D 는 그리지 않는다
+    if (G.cine && G.cine.live && !G.warming) return;   // 🎬 예고편이 화면을 덮고 있다 — 뒤의 3D 는 그리지 않는다
     if (!(pano.on && G.state === 'play')) { if (G.bloom && G.bloom.on) G.bloom.render(scene, camera); else renderer.render(scene, camera); return; }   // ✨ 고화질이면 빛 번짐
     camC.position.copy(camera.position); camC.quaternion.copy(camera.quaternion);
     camL.position.copy(camera.position); camL.quaternion.copy(camera.quaternion).premultiply(qL);
@@ -414,11 +453,47 @@
     };
     go(); return true;
   };
+  function goFull() {
+    var el0 = document.documentElement;
+    try {
+      if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return false; }
+      var rq = el0.requestFullscreen || el0.webkitRequestFullscreen || el0.webkitRequestFullScreen;
+      if (rq) { var p = rq.call(el0); if (p && p.catch) p.catch(function () {}); return true; }
+    } catch (e) { }
+    return false;
+  }
+  function bootEmblem() { var em = document.getElementById('bootEmblem'); if (em && !em.src && TG.tex && TG.tex.emblemPNG) em.src = TG.tex.emblemPNG(function (u) { em.src = u; }); }
+  // 🎬 (v0.10.217) 거리를 짓는 동안 「눌러서 시작」을 먼저 받는다 — 누르면 바로 소리가 열리고 예고편이 나온다. 그 뒤에서 거리를 마저 짓는다.
+  //  예고편을 건너뛰면 남은 만큼만 「준비하고 있어요」를 보이고, 다 되면 첫 화면으로 간다. 바로 열기 주소(교실·연습·보여주기 …)는 예고편 없이 기다린다.
+  var early = { done: false };
+  function directLink() { return !!(classParam() || autoParam() || drillParam() || showParam() || /[?&](whatif|at)=/.test(location.search)); }
+  function earlyPress(kind) {
+    if (BOOT.ready || G.state !== 'boot' || early.on) return;
+    var on = kind === 'on', box = document.getElementById('boot');
+    settings.sound = on; TG.save.set('settings', settings); TG.audio.setMuted(!on); if (on) { TG.audio.resume(); buzz(14); }
+    if (directLink() || !TG.Trailer || !TG.Trailer.ok()) return;
+    hud.init(settings); early.on = true; box.style.display = 'none';
+    cine = new TG.Trailer(G); G.cine = cine; cine.start(); TG.audio.setSiren(false);
+    var sk = document.getElementById('introSkip'), last = performance.now();
+    function skip(e) { if (e && e.preventDefault) { e.preventDefault(); e.stopPropagation(); } if (!early.on || G.state !== 'boot') return; stop(); if (e) goFull(); }
+    function stop() { early.on = false; early.done = true; TG.audio.stopIntro(0.6); if (cine) { cine.dispose(); cine = null; G.cine = null; } hud.showIntro(false); box.style.display = 'flex'; box.classList.add('wait'); off(); }
+    function off() { sk.removeEventListener('pointerdown', skip); }
+    early.off = off; sk.addEventListener('pointerdown', skip); sk.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false, once: true });
+    (function tick() {
+      if (!early.on || G.state !== 'boot') return;
+      var n = performance.now(), dt = Math.min(0.05, (n - last) / 1000), al = cine.update(dt); last = n;
+      if (al === 'old') { G.trailerBad = true; early.done = false; early.on = false; cine.dispose(); cine = null; G.cine = null; hud.showIntro(false); box.style.display = 'flex'; box.classList.add('wait'); off(); early.done = false; return; }
+      if (!al) { stop(); return; }
+      requestAnimationFrame(tick);
+    })();
+  }
+  if (BOOT.pressed) setTimeout(function () { earlyPress(BOOT.pressed); }, 0);
+  BOOT.cb = earlyPress;
+  if (!isTest) setTimeout(bootEmblem, 0);
   function bootGate() {
     var EL = function (id) { return document.getElementById(id); };   // $ 는 init 안 지역 도우미라 여기서는 못 쓴다
     var box = EL('boot'); if (!box) { startIntro(); return; }
-    var em = EL('bootEmblem');
-    if (em && !em.src && TG.tex && TG.tex.emblemPNG) { em.src = TG.tex.emblemPNG(function (u) { em.src = u; }); }
+    bootEmblem();
     var vr = EL('bootVer'), cl0 = classParam(), at0 = TG.PlaceKey ? TG.PlaceKey.param() : null;
     if (at0) TG.PlaceKey.load();
     var dr0 = cl0 ? null : drillParam();
@@ -442,21 +517,19 @@
       var at9 = TG.PlaceKey ? TG.PlaceKey.param() : null; if (at9) { hud.showTouch(true); showTitle(); TG.PlaceKey.load(function () { G.startAt(at9); }); return; }   // 🔗 ?at= 로 열면 인트로 없이 그 교차로에서 순찰   // 🏫 ?class= 로 열면 인트로 없이 그 교실(설정의 교실 QR·주소)
       startIntro();
     }
-    input.bindTap(EL('btnBoot'), function () { go(true); });
-    input.bindTap(EL('btnBootQuiet'), function () { go(false); });
-    input.bindTap(EL('btnBootFresh'), function () {
-      // 저장된 옛 파일 때문에 「고쳤다는데 안 고쳐졌다」가 되는 일을 스스로 풀 수 있게 한다
-      var done = function () { try { sessionStorage.removeItem('tg_swReload'); } catch (e) { } location.reload(); };
-      try {
-        var jobs = [];
-        if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k2) { return caches.delete(k2); })); }));
-        if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
-        Promise.all(jobs).then(done, done);
-      } catch (e) { done(); }
-    });
+    BOOT.bar(100, '');
+    if (early.on) {   // 예고편이 나오는 중에 다 지었다 — 하던 예고편을 그대로 이어 간다
+      early.off(); early.on = false; G.bootGated = true; G.state = 'intro'; intro.t = 0; intro.done = false;
+      hud.hideTitle(); hud.hideEnd(); hud.showHud(false); hud.showTouch(false); warmUp(); return;
+    }
+    if (early.done) { box.style.display = 'none'; G.bootGated = true; hud.showTouch(true); showTitle(); return; }
+    if (BOOT.pressed) { go(BOOT.pressed === 'on'); return; }
+    box.classList.remove('wait'); BOOT.cb = function (k) { go(k === 'on'); };
   }
   // ---------- 인트로 ----------
   // 연출은 js/intro.js(TG.Intro) 가 맡는다 — 샷 표·배우·자막·타이틀 등장. 여기서는 상태만 잇는다.
+  // 🔥 예고편 뒤에서 첫 화면을 한 번 그려 둔다 — 재질을 처음 쓸 때 걸리는 시간이 「건너뛰기」 뒤에 오지 않게
+  function warmUp() { setTimeout(function () { if (G.state !== 'intro' || !G.cine || !G.cine.live || !player) return; try { camera.position.set(player.pos.x + 8.5, player.y + 2.4, player.pos.z); camera.lookAt(player.pos.x, player.y + 0.9, player.pos.z); G.warming = true; renderFrame(); } catch (e) { } G.warming = false; }, 400); }
   function startIntro() {
     if (TG.Intro) {
       G.state = 'intro'; intro.t = 0; intro.done = false;
@@ -510,7 +583,7 @@
     try { if (G.praise && G.praise.restPreview && G.praise.restPreview() > 0) c.push('☕ 경험치 ×1.5'); } catch (e) {}
     return c.join(' · ');
   }
-  function showTitle() { traffic.parkedCar = null; titleSeed(); document.body.classList.remove('ingame'); document.body.classList.remove('onfoot'); document.body.classList.remove('kidmode'); document.body.classList.remove('dutymode'); document.body.classList.remove('dutyopen'); G.state = 'title'; if (G.classLv) { G.classLv.hideChip(); G.classLv.paintMenu(); } if (G.campaign) G.campaign.paint(); if (G.paintCampPick) G.paintCampPick(); paintLocks(); hud.showTitle(TG.save.get('best', null), titleChips()); camInit = false; }
+  function showTitle() { if (G.titleView) G.titleView('home'); traffic.parkedCar = null; titleSeed(); document.body.classList.remove('ingame'); document.body.classList.remove('onfoot'); document.body.classList.remove('kidmode'); document.body.classList.remove('dutymode'); document.body.classList.remove('dutyopen'); G.state = 'title'; if (G.classLv) { G.classLv.hideChip(); G.classLv.paintMenu(); } if (G.campaign) G.campaign.paint(); if (G.paintCampPick) G.paintCampPick(); paintLocks(); hud.showTitle(TG.save.get('best', null), titleChips()); camInit = false; }
   function introCamera(t) {
     // 0~5s: 순환고속도로 위를 낮게 난다 → 5~9s: 도시 위로 스윕 → 9~13s: 경광등 켠 순찰차 주위를 돈다
     var ring = terrain.ring, N = ring.N;
@@ -566,15 +639,6 @@
     });
     // 전체화면(소유자: 「인트로 화면 전체화면으로 표현」). 브라우저는 사용자 조작이 있어야 허용한다 —
     // 인트로 화면을 처음 터치할 때와 「⛶ 전체화면」 단추로 들어간다.
-    function goFull() {
-      var el0 = document.documentElement;
-      try {
-        if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return false; }
-        var rq = el0.requestFullscreen || el0.webkitRequestFullscreen || el0.webkitRequestFullScreen;
-        if (rq) { var p = rq.call(el0); if (p && p.catch) p.catch(function () {}); return true; }
-      } catch (e) { }
-      return false;
-    }
     G.goFull = goFull;
     input.bindTap($('introFull'), goFull);
     var lnkF = $('lnkFull'); if (lnkF) lnkF.addEventListener('click', function (e) { e.preventDefault(); goFull(); });
@@ -598,9 +662,13 @@
       try { navigator.clipboard.writeText(u).then(ok, function () { window.prompt('주소', u); }); } catch (e) { window.prompt('주소', u); } });
     if ($('btnClassHub')) input.bindTap($('btnClassHub'), function () { if (G.classLv) G.classLv.hub(); });   // 🎖 교실 성장판(세 교실 레벨 · 남은 미션)
     // 🎬 운전 고르기(v0.10.204) — 소유자 「게임 운전도 되도록이면 조작은 자동운전으로」: 처음 값은 자동. 직접 운전을 고르면 전과 같다(캠페인 지금 장)
-    var driveNow = function () { return TG.save.get('drive', 'auto') === 'self' ? 'self' : 'auto'; }, paintDrive = function () { var d = driveNow(); [].forEach.call(document.querySelectorAll('.drpick'), function (b) { b.classList.toggle('sel', b.getAttribute('data-drive') === d); }); var sm = $('btnStart').querySelector('small'); if (d === 'auto' && sm) sm.textContent = '운전은 자동 · 시범 보고 직접 단속과 사고 조치'; else if (G.campaign) G.campaign.paint(); };
+    var driveNow = function () { return TG.save.get('drive', 'auto') === 'self' ? 'self' : 'auto'; }, paintDrive = function () { var d = driveNow(); [].forEach.call(document.querySelectorAll('.drpick'), function (b) { b.classList.toggle('sel', b.getAttribute('data-drive') === d); }); var sm = $('btnStart').querySelector('small'); if (d === 'auto' && sm) sm.textContent = '운전은 자동 · 시범 보고 직접 단속과 사고 조치'; else if (G.campaign) G.campaign.paint();
+      var bd = $('btnDrive'); if (bd) bd.innerHTML = (d === 'auto' ? '🤖 운전 <b>자동</b>' : '🕹 운전 <b>직접</b>') + '<span>' + (d === 'auto' ? '직접으로' : '자동으로') + ' 바꾸기</span>';
+      var cc = $('chapterCard'), to = $(d === 'self' ? 'chapterHome' : 'chapterDuty'); if (cc && to && cc.parentNode !== to) to.appendChild(cc); };   // 이번 장 카드: 직접 운전이면 「출근하기」가 여는 장이라 첫 화면에, 자동이면 「근무 고르기」 맨 위에(v0.10.217)
     G.paintDrive = paintDrive;
     [].forEach.call(document.querySelectorAll('.drpick'), function (b) { input.bindTap(b, function () { TG.save.set('drive', b.getAttribute('data-drive')); paintDrive(); TG.audio.ui && TG.audio.ui(); }); });
+    if ($('btnDrive')) input.bindTap($('btnDrive'), function () { TG.save.set('drive', driveNow() === 'auto' ? 'self' : 'auto'); paintDrive(); TG.audio.ui && TG.audio.ui(); });
+    paintDrive();
     input.bindTap($('btnStart'), function () { if (driveNow() === 'auto' && !(TG.mode && TG.mode.sim)) { TG.audio.resume(); G.startAuto('learn'); return; } var simOn = !!(TG.mode && TG.mode.sim); applyMode(G.campaign && !simOn ? G.campaign.mode() : 'patrol'); G.chapterNext = !!G.campaign && !simOn; start(settings.car); });   // 출근하기 = 캠페인 지금 장(대개 순찰 근무)   // 🚓 출근하기 = 늘 순찰 근무(다른 근무는 훈련소 서랍에서 한 번에 시작)
     // 타이틀: 인트로 다시 보기(홍보용으로 인트로만 보여 줄 때 쓴다)
     var lnkI = $('lnkIntroAgain');
@@ -638,18 +706,19 @@
     document.querySelectorAll('.autogo').forEach(function (b) { input.bindTap(b, function () { TG.audio.resume(); G.startAuto(b.getAttribute('data-go')); }); });   // 🤖 첫 화면 오토 두 칸
     (function titleHub() {
       var hub = $('tHub'); if (!hub) return;
-      var tiles = hub.querySelectorAll('[data-sec]'), secs = document.querySelectorAll('#tSecs .tsec');
-      function open(k, scroll) {
-        tiles.forEach(function (t) { var on = t.getAttribute('data-sec') === k; t.classList.toggle('on', on); t.setAttribute('aria-expanded', on ? 'true' : 'false'); });
-        var shown = null; secs.forEach(function (x) { x.hidden = x.getAttribute('data-sec') !== k; if (!x.hidden) shown = x; });
-        TG.save.set('title_sec', k || null);
-        if (shown && scroll && shown.scrollIntoView) setTimeout(function () { shown.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 30);
+      // v0.10.217 — 첫 화면(home) → 모두 보기(menu) → 갈래(sec). 한 번에 한 겹만 보인다. 열 때는 늘 첫 화면부터이고, 지난번에 본 갈래는 「모두 보기」에서 테두리로 알려 준다(tg_title_sec).
+      var card = $('titleCard'), tiles = hub.querySelectorAll('[data-sec]'), secs = document.querySelectorAll('#tSecs .tsec');
+      function mark(k) { tiles.forEach(function (t) { t.classList.toggle('last', t.getAttribute('data-sec') === k); }); }
+      function view(v, k) {
+        card.setAttribute('data-view', v); card.scrollTop = 0;
+        secs.forEach(function (x) { x.hidden = v !== 'sec' || x.getAttribute('data-sec') !== k; });
+        if (v === 'sec') { TG.save.set('title_sec', k); mark(k); }
       }
-      tiles.forEach(function (t) { input.bindTap(t, function () { open(t.classList.contains('on') ? null : t.getAttribute('data-sec'), true); }); });
-      document.querySelectorAll('#tSecs .tsec-x').forEach(function (b) { input.bindTap(b, function () { open(null); if (hub.scrollIntoView) hub.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }); });
-      var sv = TG.save.get('title_sec', '?');   // '?' = 이 기기에서 한 번도 안 고름 → 옛 「더보기」 기억을 잇는다 · null = 다 접어 둠
-      if (sv === '?') sv = TG.save.get('title_more', false) ? 'duty' : null;
-      if (sv && document.querySelector('#tSecs .tsec[data-sec="' + sv + '"]')) open(sv, false);
+      G.titleView = view;
+      tiles.forEach(function (t) { input.bindTap(t, function () { view('sec', t.getAttribute('data-sec')); TG.audio.ui && TG.audio.ui(); }); });
+      input.bindTap($('btnAll'), function () { view('menu'); TG.audio.ui && TG.audio.ui(); });
+      document.querySelectorAll('#title .tback').forEach(function (b) { input.bindTap(b, function () { view(b.getAttribute('data-to')); TG.audio.ui && TG.audio.ui(); }); });
+      var sv = TG.save.get('title_sec', null); if (sv) mark(sv);
       G.hubMapLabel = function () {   // 지도 칸 밑줄 = 지금 지도 · 출발 동네 — 동네 이름을 칠할 때마다 같이 부른다
         var mt = $('tHubMap'), on = document.querySelector('#mapChips .mapchip.on'), an = $('areaName'); if (!mt) return;
         var nm = on && on.firstChild ? String(on.firstChild.textContent).trim().replace(/^\S+\s+/, '') : (city.mapName || '');
@@ -1409,7 +1478,15 @@
   // v0.10.107 첫 1분 계측(소유자 「재미가 없어」 · 2026-10-08): 출근하면 순찰차가 교차로 50m 앞에 서는데 그 신호가 황색 끝(1.5초 남음)이었다 —
   //  가속만 눌러도 3초 만에 정지선을 넘을 때 적색이 되어 **피할 수 없는 신호위반 −10** 이 첫 피드백이 됐다. 출근하는 순간 앞 교차로(그 하나)를 녹색 처음으로 맞춘다.
   function startGreen() { try { if (!player || !city.nodeAhead) return; var d = TG.headingToDir(player.heading), N = city.nodeAhead(player.pos.x, player.pos.z, d, 0); if (!N) return; var ax = d % 2 === 0 ? 'v' : 'h', st = signals.state(N, ax); if (st && st.s === 'green' && st.remain >= 12) return; signals.set(N, ax, 'green'); } catch (e) {} }
+  // 🧒 교실 사람 모델(js/people-kids.js)은 첫 화면 뒤에서 받는다(v0.10.217) — 아직이면 잠깐 기다렸다가 연다(늦어도 8초, 그 뒤에는 전의 모양으로)
+  var kidWait = 0;
+  function waitKids(carId, m) {
+    if (isTest || !/^(kid|tot|bike)$/.test(m) || !TG.PEOPLE_DATA || TG.PEOPLE_DATA.kid || kidWait > 40) { kidWait = 0; return false; }
+    if (!kidWait) hud.notice('🧒 교실을 준비하고 있어요', 'info', 2000);
+    kidWait++; setTimeout(function () { if (G.state === 'title') start(carId, m); else kidWait = 0; }, 200); return true;
+  }
   function start(carId, modeOverride) {
+    if (waitKids(carId, modeOverride || settings.mode)) return;
     TG.audio.resume(); if (TG.study) TG.study.close();
     G.drill = G.drillNext || null; G.drillNext = null;   // 🦺 현장 안전 연습(G.startDrill 이 건다) — 그 밖의 시작은 늘 비운다
     if (G.wxDrill) { G.wxDrill = false; if (weather && weather.set) weather.set(settings.weather === 'auto' || settings.weather === 'random' ? weather.pick(settings.weather) : settings.weather); }   // 연습이 밤으로 바꿔 둔 하늘을 되돌린다

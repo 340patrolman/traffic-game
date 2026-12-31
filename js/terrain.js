@@ -139,7 +139,7 @@ TG.buildTerrain = function (scene, city, cfg) {
   for (var th = 0; th < 40; th++) { var ang = th / 40 * Math.PI * 2; ringCP.push([CXC + RA * Math.cos(ang) + Math.sin(ang * 3) * 12, CZC + RB * Math.sin(ang) + Math.cos(ang * 2) * 10]); }
   var ring = buildLink('ring', ringCP, 'highway', true);
   // 링 위 접속점: 동쪽(θ≈0) / 북쪽(θ≈-90°)
-  function ringIndexNear(x, z) { var best = 0, bd = 1e9; for (var i = 0; i < ring.N; i++) { var d = Math.hypot(ring.pts[i].x - x, ring.pts[i].z - z); if (d < bd) { bd = d; best = i; } } return best; }
+  function ringIndexNear(x, z) { var best = 0, bd = 1e18, P = ring.pts; for (var i = 0; i < ring.N; i++) { var a = P[i].x - x, b = P[i].z - z, d = a * a + b * b; if (d < bd) { bd = d; best = i; } } return best; }
   var jE = ringIndexNear(CXC + RA, CZC), jN = ringIndexNear(CXC, CZC - RB);
   var JE = ring.pts[jE], JN = ring.pts[jN];
   // ---------- 인터체인지 8곳: 도시 스텁 8개 → 연결로 → 링(우회전 합류 on / 우회전 진출 off) ----------
@@ -573,16 +573,20 @@ TG.buildTerrain = function (scene, city, cfg) {
     return br;
   }
   // 도로마다 가장 가까운 한 점씩 모은다(같은 링크의 여러 점이 중복해서 끌어당기지 않게)
+  var nearBox = new Map(), nbK = null, nbL = null;   // (v0.10.217) 둘레 아홉 칸을 한 번만 모아 둔다 — 같은 칸을 수십만 번 물어 글자 열쇠를 만들던 것이 여는 시간의 몫이었다
   function roadCands(x, z) {
-    var cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), by = {}, out = [];
-    for (var ox = -1; ox <= 1; ox++) for (var oz = -1; oz <= 1; oz++) {
-      var list = grid[(cx + ox) + ',' + (cz + oz)]; if (!list) continue;
-      for (var m = 0; m < list.length; m++) {
-        var p = list[m], d = Math.hypot(p.x - x, p.z - z);
-        if (d > 40) continue;
-        var k = p.link.id, cur = by[k];
-        if (!cur || d < cur.dist) by[k] = { p: p, dist: d, y: p.y, half: p.half };
-      }
+    var cx = Math.floor(x / CELL), cz = Math.floor(z / CELL), key = cx * 65536 + cz, all = nbL, by = {}, out = [];
+    if (key !== nbK) {
+      all = nearBox.get(key);
+      if (!all) { all = []; for (var ox = -1; ox <= 1; ox++) for (var oz = -1; oz <= 1; oz++) { var list = grid[(cx + ox) + ',' + (cz + oz)]; if (list) all.push.apply(all, list); } nearBox.set(key, all); }
+      nbK = key; nbL = all;
+    }
+    if (!all.length) return out;
+    for (var m = 0; m < all.length; m++) {
+      var p = all[m], dx = p.x - x, dz = p.z - z; if (dx * dx + dz * dz > 1601) continue;
+      var d = Math.hypot(dx, dz); if (d > 40) continue;
+      var k = p.link.id, cur = by[k];
+      if (!cur || d < cur.dist) by[k] = { p: p, dist: d, y: p.y, half: p.half };
     }
     for (var k2 in by) out.push(by[k2]);
     return out;

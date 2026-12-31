@@ -666,7 +666,9 @@ if __name__ == '__main__':
     with cf.ThreadPoolExecutor(4) as ex:
         for k, r in zip(ks, ex.map(lambda k: KINDS[k](GAME.get(k, 1.8) if game else res).bake(), ks)): R[k] = slim(r) if game else r; print(k, '정점', r['n'], '세모', r['tris'], '크기', len(json.dumps(R[k])) // 1024, 'KB')
     if game:
-        p = os.path.join(here, '..', 'js', 'people-data.js'); open(p, 'w', encoding='utf-8', newline='\n').write('// 사람 모델 자료 — tools/people-bake.py --game 이 만든다(손으로 고치지 않는다). 외부 모델 0 · 전부 코드로 빚은 모양.\nTG.PEOPLE_DATA = ' + json.dumps(R, separators=(',', ':')) + ';\n'); import gzip; print(os.path.getsize(p) // 1024, 'KB · 압축', len(gzip.compress(open(p, 'rb').read())) // 1024, 'KB')
+        p = os.path.join(here, '..', 'js', 'people-data.js'); KID = ('kid', 'kidf', 'tot', 'totf'); dj = lambda d: json.dumps(d, separators=(',', ':'))   # 교실 사람은 따로(v0.10.217) — 바꾸면 모든 html·sw.js 의 ?v=k 번호를 하나 올린다
+        open(p, 'w', encoding='utf-8', newline='\n').write('// 사람 모델 자료 — tools/people-bake.py --game 이 만든다(손으로 고치지 않는다). 외부 모델 0 · 전부 코드로 빚은 모양.\nTG.PEOPLE_DATA = ' + dj({k: v for k, v in R.items() if k not in KID}) + ';\nif (window.TG_PEOPLE_KIDS) for (var tgk in TG_PEOPLE_KIDS) TG.PEOPLE_DATA[tgk] = TG_PEOPLE_KIDS[tgk];   // js/people-kids.js 가 먼저 왔을 때\n')
+        open(p.replace('people-data', 'people-kids'), 'w', encoding='utf-8', newline='\n').write('// 어린이·영유아 교실의 사람 모델 자료(v0.10.217) — js/people-data.js 에서 나눴다. 첫 화면에는 안 쓰여 뒤에서 따로 받는다(async). tools/people-bake.py --game 이 만든다(손으로 고치지 않는다).\n(function () { var K = ' + dj({k: v for k, v in R.items() if k in KID}) + ';\n  window.TG_PEOPLE_KIDS = K; if (window.TG && TG.PEOPLE_DATA) for (var k in K) TG.PEOPLE_DATA[k] = K[k];\n})();\n'); import gzip; print(os.path.getsize(p) // 1024, 'KB · 압축', len(gzip.compress(open(p, 'rb').read())) // 1024, 'KB')
     else:
         os.makedirs(outd, exist_ok=True)
         for k, r in R.items(): json.dump(r, open(os.path.join(outd, k + '.json'), 'w'), separators=(',', ':'))
