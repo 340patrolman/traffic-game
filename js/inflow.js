@@ -370,11 +370,11 @@ TG.Inflow = function (G, scene, ox, oz) {
       // 셋째 차로: 가로 라바콘 앞에 세 대까지만 들어와 서고, 나머지는 정지선에서 기다린다(교차로 안에 서지 않게). 맨 바깥 차로는 늘 정지선
       hold: function (c, ph, W, X) { if (!ph) return false; if (c.k === 'S3' || ((c.k === 'Rn' || c.k === 'Rd') && X.layT === undefined)) return true; if (ph !== 1 || c.k !== 'S2') return false; if (!X.done) return true; var n = 0; X.cars.forEach(function (o) { if (Math.abs(o.e - sLane(2)) < 1.6 && o.z < 27 && o.z > -66 && o.fs < 0) n++; }); return n >= 3; },
       swap: function (c) { return c.k === 'R' && c.z > -52 ? 'Rn' : (c.k === 'Q4' || c.k === 'Q5') && c.z > 31 ? 'S3' : c.k === 'Q4' && c.z > -124 ? 'Qx' : null; },
-      clear: function (X) { return !X.cars.some(function (c) { return ((c.k === 'Qx' || c.k === 'Q5' || c.k === 'S2') && c.z < 28 && c.z > -100 && c.e < 13.8) || (c.k === 'R' && c.z < -50 && c.z > -108) || ((c.k === 'Qx' || c.k === 'Q5' || c.k === 'Q4') && c.z < 28 && c.z > -106 && c.e < 20); }); },   // 막을 자리에 남은 차가 다 빠진 뒤에 놓는다
-      gate: [8, 9],
+      clear: function (X) { return !X.cars.some(function (c) { return ((c.k === 'Qx' || c.k === 'Q5' || c.k === 'S2') && c.z < 28 && c.z > -120 && c.e < 13.8) || (c.k === 'R' && c.z < -50 && c.z > -108) || ((c.k === 'Qx' || c.k === 'Q5' || c.k === 'Q4') && c.z < 28 && c.z > -122 && c.e < 20); }); },   // 막을 자리에 남은 차가 다 빠진 뒤에 놓는다
+      gate: [7, 8],
       zip: [{ a: /^R/, b: /^Q[45x]/, z: [-37, -32], end: -62, e: 11.8 }, { a: /^Q4/, b: /^Q5/, z: [-125, -122], end: -150, e: 14 }],   // 우회전해 나온 차와 백화점 줄이 만나는 자리 · 백화점 줄 둘이 한 줄이 되는 자리
-      cones: function () { return row([13.0, -31], [10.1, -57.4], 4.42).concat([[9.95, -60.6], [8.45, -62.2], [6.98, -63]], row([9.9, -65.4], [9.9, -90.6], 4.2)); },
-      zone: [[16.4, -94], [10.2, -94], [10.2, -60], [13.4, -33], [16.4, -50]], cop: [[-60, 11.6], [-60, 20]] },
+      cones: function () { return row([13.0, -31], [10.1, -57.4], 5.31).concat([[9.95, -60.6], [8.45, -62.2], [6.98, -63]], row([9.9, -65.4], [9.9, -113.5], 6.87)); },
+      zone: [[16.4, -116], [10.2, -116], [10.2, -60], [13.4, -33], [16.4, -50]], cop: [[-60, 11.6], [-60, 20]] },
     // 고속터미널사거리: 차가 폭증하면 고가 밑 좌회전 2개 차로를 막는다
     terminal: { stage: 'gt', T: 54, tc: 12, warm: 34, ways: function () {
         var w = {}, k; for (k = 0; k < 2; k++) { w['Nl' + k] = { arm: 'N', turn: 'l', w: way([[-4.65 - LW * k, -RUN], [-4.65 - LW * k, -18], ['q', -4.65 - LW * k, sLane(k), 24, sLane(k)], [RUN, sLane(k)]]) }; w['Nm' + k] = { arm: 'N', w: way([[-4.65 - LW * k, -RUN], [-4.65 - LW * k, -150 + k * 14], ['m', -4.65 - LW * 2, -112 + k * 14], [-4.65 - LW * 2, RUN]]) }; }

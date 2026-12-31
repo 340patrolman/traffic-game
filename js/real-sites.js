@@ -57,10 +57,10 @@
 
   // ───── 백화점 앞(v0.10.218 · 소유자 2026-12-31 「서초역쪽에서 오는 차량들을 막고 삼호가든쪽에서 오는 차량들을 우선 소통」) ─────
   //  서초역 쪽 직진 4개 차로 가운데 맨 바깥(넷째)은 늘 막고, 셋째는 몰릴 때 막고 덜 몰리면 연다 → 2개 차로 / 3개 차로. 삼호가든 쪽 우회전은 두 경우 모두 먼저.
-  //  라바콘 17개 = 교통섬 앞 비스듬히 7 · 셋째 차로에 가로 3 · 우회전해 나온 차로와 가르는 줄 7 (배치는 T-Book 백화점 앞 영상과 같다. 자리의 m 값은 그림)
+  //  라바콘 17개 = 교통섬 앞 비스듬히 6 · 셋째 차로에 가로 3 · 우회전해 나온 차로와 가르는 줄 8. 줄 끝(z -113.5)은 T-Book 영상에서 고가 앞 빗금이 시작하는 자리다. 이 게임 길에는 그 고가와 빗금이 없다(그림)
   S.store = {
     entry: { x0: 18.9, x1: 20.9, x2: 66, h: 0.16, z0: -174, z1: -159 },   // 백화점으로 드나드는 차가 보도를 넘는 자리(v0.10.212) — 전에는 차가 보도에 15cm 잠겼다
-    first: /^[RQ]/, gate: [8, 9],
+    first: /^[RQ]/, gate: [7, 8],
     split: function (c) { if (c.z > -30 || c.z < -178 || c.w.ramp || c.fz > 0) return ''; return c.w.arm === 'E' && c.x < 9.9 ? '우회전 차가 직진 쪽으로' : c.w.arm !== 'E' && c.x > 9.9 ? '직진 차가 우회전 쪽으로' : ''; },   // 막는 목적(소유자 2026-12-31 「직진차량과 우회전 차량 크로스 되는걸 막는거야」): x 9.9m 줄을 아무도 건너지 않는다
     ways: function (W, way, lane, RUN) {
       delete W.S3; delete W.Er; var IN = [['C', 33, -170, 1, 0], ['L', 60, -170]], END = [['L', lane(2), -RUN]], SG = { ind: [[-RUN, 'R']] };
@@ -85,9 +85,9 @@
     held: function (c) { return c.k[0] === 'Q' || c.k === 'S2'; },
     tail: function (c) { return c.w.arm === 'S'; },
     room: function (F) { var n = 0; F.cars.forEach(function (c) { if (c.z < -20 && c.z > -150 && c.x > 0 && c.x < 9.9 && c.v < 5 && c.fz < -0.5) n++; }); return Math.max(0, Math.min(3, (9 - n) / 2)); },
-    trap: function (i, q, c, F) { if (F && F.closed >= 17 && (i === 8 || i === 9)) return c.x > 6 && c.x < 13.9 && c.fz < 0 && c.z < 27.5 && c.z > -68 && c.w.arm !== 'E';   // 셋째 차로를 다시 막을 때는 라바콘 앞쪽만 비면 된다
-      return (c.w.arm === 'S' && c.w.turn === 's' && c.x > 6.4 && c.x < 19.5 && c.z < 27.5 && c.z > (c.x < 13.9 ? -100 : -178)) || (c.k === 'R' && c.z < -64 && c.z > -114) || (c.k === 'Wl2' && c.z < -16 && c.z > -66) || (c.k === 'Wl2n' && c.x > 5.9 && c.z < 0 && c.z > -56); },
-    cones: function () { var L = [], i; for (i = 0; i < 7; i++) L.push({ x: 13.0 - 2.9 * i / 6, z: -31 - 26.4 * i / 6, g: 'me' }); [[9.95, -60.6], [8.45, -62.2], [6.98, -63]].forEach(function (q) { L.push({ x: q[0], z: q[1], g: 'pal' }); }); for (i = 0; i < 7; i++) L.push({ x: 9.9, z: -65.4 - 4.2 * i, g: 'pal' }); return L; },
+    trap: function (i, q, c, F) { if (F && F.closed >= 17 && (i === 7 || i === 8)) return c.x > 6 && c.x < 13.9 && c.fz < 0 && c.z < 27.5 && c.z > -26 && c.w.arm !== 'E';   // 셋째 차로를 다시 막을 때는 교차로 안만 비면 된다. 라바콘 뒤에 남은 차는 그 자리에서 기다린다
+      return (c.w.arm === 'S' && c.w.turn === 's' && c.x > 6.4 && c.x < 19.5 && c.z < 27.5 && c.z > (c.x < 13.9 ? -120 : -178)) || (c.k === 'R' && c.z < -64 && c.z > -114) || (c.k === 'Wl2' && c.z < -16 && c.z > -66) || (c.k === 'Wl2n' && c.x > 5.9 && c.z < 0 && c.z > -56); },
+    cones: function () { var L = [], i; for (i = 0; i < 6; i++) L.push({ x: 13.0 - 2.9 * i / 5, z: -31 - 26.4 * i / 5, g: 'me' }); [[9.95, -60.6], [8.45, -62.2], [6.98, -63]].forEach(function (q) { L.push({ x: q[0], z: q[1], g: 'pal' }); }); for (i = 0; i < 8; i++) L.push({ x: 9.9, z: -65.4 - 6.87 * i, g: 'pal' }); return L; },
     duty: DUTY.store
   };
 
