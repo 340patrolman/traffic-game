@@ -5,7 +5,7 @@
 //  · 설치할 때는 첫 화면에 꼭 드는 것만 받고, 나머지는 게임이 다 열린 뒤에 채운다(js/main.js 가 'fill' 을 보낸다) — 전엔 여는 동안 같은 파일을 한 번 더 받았다.
 //  · 잘 안 바뀌는 큰 파일(KEEP)은 번호를 따로 쓴다(?v=k1). 판이 올라도 다시 받지 않는다. **내용을 바꾸면 모든 html 과 여기의 k 번호를 하나 올린다.**
 var CACHE = 'tg-v0.10.217';
-var V = '?v=' + CACHE.slice(5);   // 저장 목록의 판 번호는 CACHE 에서 뽑는다(전엔 0.9.7 에 멈춰 있어 옛 파일을 저장했다)
+var V = '?v=' + CACHE.slice(4);   // 저장 목록의 판 번호는 CACHE 에서 뽑는다(전엔 0.9.7 에 멈춰 있었고, 그 뒤로는 slice(5) 라 앞의 0 이 빠져 「?v=.10.216」 — 아무도 안 쓰는 주소로 모든 파일을 한 번 더 받고 있었다)
 var CORE = ['./', './index.html', './manifest.json', './css/style.css' + V, './icon-192.png'];
 var KEEP = ['./lib/three.min.js?v=k1', './js/people-data.js?v=k1', './js/people-kids.js?v=k1', './js/emblem.js?v=k1'];
 var FILES = [
