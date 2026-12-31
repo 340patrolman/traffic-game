@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SEOUL PATROL">
-<link rel="stylesheet" href="css/style.css?v=0.10.216">
+<link rel="stylesheet" href="css/style.css?v=0.10.217">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -290,42 +290,70 @@
 
 <!-- 시작 화면 — **소리를 여는 한 번의 터치**. 브라우저는 사용자가 누르기 전에는 오디오를 열어 주지 않는다(자동재생 정책).
      그래서 인트로를 이 터치 뒤에 시작한다. 상용 게임이 다 이렇게 하는 이유다. -->
-<div id="boot" class="overlay boot">
+<div id="boot" class="overlay boot" style="display:flex">
   <div class="bootcard">
-    <img id="bootEmblem" class="em" alt="">
+    <img id="bootEmblem" class="em" alt="" width="110" height="110">
     <div class="logo">SEOUL PATROL</div>
     <div class="sub">서울교통 순찰근무</div>
     <button id="btnBoot" class="primary big">▶ 눌러서 시작</button>
-    <div class="dim small">웅장한 인트로 음악이 나옵니다 · 폰은 소리·진동을 켜 주세요</div>
-    <button id="btnBootQuiet" class="ghost">🔇 소리 없이 시작</button>
-    <button id="btnBootFresh" class="ghost">🔄 새 판 받기(저장된 옛 파일 지우기)</button>
+    <div class="dim small bootnote">인트로 음악이 나옵니다 · 폰은 소리·진동을 켜 주세요</div>
+    <div class="bootlinks"><button id="btnBootQuiet" class="blink">🔇 소리 없이</button><button id="btnBootFresh" class="blink">🔄 새 판 받기</button></div>
+    <div class="bootwait"><b>거리를 준비하고 있어요</b><small>다 되면 저절로 열립니다</small></div>
+    <div class="bootbar"><i id="bootBar"></i></div>
     <div id="bootVer" class="dim small"></div>
   </div>
 </div>
+<script>
+// 🚪 (v0.10.217) 시작 화면은 게임 파일을 다 받기 전에 먼저 뜨고, 먼저 눌린다. 누른 것은 여기 적어 두었다가 js/main.js 가 이어받는다.
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, B = window.TG_BOOT = { pressed: null, ready: false, cb: null, bar: function (n) { $('bootBar').style.width = n + '%'; } };
+  function tap(el, fn) { el.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); fn(); }); el.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false }); el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } }); }
+  function press(k) { if (B.pressed) return; B.pressed = k; $('boot').classList.add('wait'); if (B.cb) B.cb(k); }
+  tap($('btnBoot'), function () { press('on'); }); tap($('btnBootQuiet'), function () { press('quiet'); });
+  // 저장된 옛 파일 때문에 「고쳤다는데 안 고쳐졌다」가 되는 일을 스스로 풀 수 있게 한다
+  tap($('btnBootFresh'), function () {
+    $('btnBootFresh').textContent = '🔄 지우고 다시 받는 중…';
+    var done = function () { try { sessionStorage.removeItem('tg_swReload'); } catch (e) { } location.reload(); };
+    try {
+      var jobs = [];
+      if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('tg-') === 0; }).map(function (k) { return caches.delete(k); })); }));
+      if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.filter(function (r) { return r.scope === new URL('./', location.href).href; }).map(function (r) { return r.unregister(); })); }));
+      Promise.all(jobs).then(done, done);
+    } catch (e) { done(); }
+  });
+  var q = location.search; if (/[?&](show|nointro|test)=/.test(q) || (/[?&]drill=(scene|crash|tow|junction)/.test(q) && !/[?&]play=1/.test(q))) $('boot').classList.add('wait');   // 바로 여는 주소는 누를 것 없이 기다리는 모습만
+})();
+</script>
 
 <div id="areaPick" class="overlay areapick"><div class="ap-card"><div class="ap-head"><b>📍 출발 지역 고르기</b><button id="apClose" class="hr-x">닫기</button></div><div class="ap-note">교차로를 누르면 그 동네의 개요와 분야별 공공데이터(교통량·단속 장비·사고·행사·집회·인구·신호·역사)를 봅니다. 「이 지역에서 출발」을 누르면 다음 근무가 거기서 시작합니다.</div><div id="apList" class="ap-list"></div></div></div>
 <div id="jamPanel" class="overlay jampanel"><div class="jam-card"><div class="jam-top"><div id="jamHead" class="jam-head"></div><button id="jamClose" class="hr-x">닫기</button></div><canvas id="jamCanvas"></canvas><div id="jamFoot" class="jam-foot"></div></div></div>
 <div id="title" class="overlay">
-  <div class="card">
-    <div class="badge">SEOUL POLICE · 교통순찰</div>
+  <!-- v0.10.217 첫 화면 줄이기(소유자 2026-12-31 「게임 서울패트롤 초기 화면 버튼이 너무 많다. 줄여보자」) — 열한 개를 네 개로.
+       첫 화면(data-view=home) = 출근하기 · 운전 바꾸기(작은 줄) · 오늘의 출동 · 모두 보기. 나머지는 「모두 보기」(menu) 일곱 칸 → 그 갈래(sec). 지운 단추 없음 — 자리만 옮겼다 -->
+  <div class="card" id="titleCard" data-view="home">
+    <div class="t-head"><div class="badge">SEOUL POLICE · 교통순찰</div>
     <h1>SEOUL PATROL</h1>
-    <div class="sub">서울교통 순찰근무</div>
-    <!-- 첫 화면은 「출근하기」 하나(재미 설계서 7절 #1 — 고를 게 많으면 아이는 아무것도 깊게 안 한다). 나머지 근무·교실은 그 아래 상자 -->
+    <div class="sub">서울교통 순찰근무</div></div>
+    <div class="t-home">
     <button id="btnStart" class="primary workbtn"><b>🚓 출근하기</b><small>운전은 자동 · 단속과 사고 조치는 직접</small></button>
-    <!-- v0.10.204 운전 고르기(소유자 2026-12-26 「게임 운전도 되도록이면 조작은 자동운전으로」) — 처음 값은 자동(기기에 tg_drive). 직접 운전은 전과 같은 근무 -->
-    <div class="drivesel" role="group" aria-label="운전 고르기"><button type="button" class="drpick sel" data-drive="auto">🤖 자동 운전</button><button type="button" class="drpick" data-drive="self">🕹 직접 운전</button></div>
-    <!-- v0.10.190 ⚡ 오늘의 출동(소유자 2026-12-15 「흥미진진하고 재미있고 다루기 쉽고 티북 내용과 바로 연결되는 게임 시뮬레이션 홍보」) — 3D 를 켜지 않고 바로 열리는 1분 한 판(today.html · 후방 안전조치 판단 다섯). 지운 단추 없음 -->
-    <a id="btnToday" class="todaylink" href="today.html">⚡ 오늘의 출동 <small>· 30초~1분 한 판 · 손가락 하나</small></a>
-    <!-- v0.10.190 🏢 지구대 업무 구경(소유자 2026-12-15 「티북앱의 지구대 파트 내용을 시뮬레이션 할 수 있게 연계 · 업무별로 구경만 해도 될 만큼」) — T-Book 지역경찰 8가지 업무를 저절로 흘러가는 장면으로(patrol.html · 글은 laws.json patrol = T-Book 원문) -->
-    <a id="btnPatrol" class="todaylink patrollink" href="patrol.html">🏢 지구대 업무 구경 <small>· 12가지 · 구경만 해도 됩니다</small></a>
-    <div id="chapterCard" class="chaptercard"></div>
-    <!-- v0.10.106 첫 화면 정리(소유자 2026-10-08 「재미가 없어」 → 고를 것 30여 개가 한 화면에 같은 크기로 늘어서 핵심 한 판이 흐려졌다) — 출근하기·진행 줄만 보이고 나머지는 이 상자 안(지운 것 없음 · 열림 상태는 기기에 tg_title_more) -->
+    <!-- 처음 값은 자동(기기에 tg_drive · v0.10.204 소유자 「조작은 자동운전으로」). 직접 운전은 여기서 한 번에 바꾸거나 ⚙ 설정의 「운전」에서 고른다 -->
+    <button type="button" id="btnDrive" class="drivebtn" aria-label="운전 방법 바꾸기"></button>
+    <div id="chapterHome"><div id="chapterCard" class="chaptercard"></div></div>
+    <div class="t-two">
+    <!-- ⚡ 오늘의 출동(v0.10.190) — 3D 를 켜지 않고 바로 열리는 1분 한 판(today.html) -->
+    <a id="btnToday" class="tbig todaylink" href="today.html">⚡ 오늘의 출동<small>1분 한 판</small></a>
+    <button type="button" id="btnAll" class="tbig allbtn">☰ 모두 보기<small>근무 · 교실 · 설정</small></button>
+    </div>
     <div id="best" class="best"></div>
-    <!-- v0.10.173 갈래 바로가기(소유자 2026-12-05 「최초화면에서 각 항목별로 잘 찾아갈 수 있도록」) — 전엔 상자 둘 안에 단추 64개가 세로 2,000px 넘게 늘어서 있었다.
-         여섯 칸 중 하나를 누르면 그 갈래만 펼친다(한 번 더 누르면 접힘 · 마지막으로 연 갈래는 기기에 tg_title_sec). 지운 단추 없음 — 자리만 옮겼다 -->
-    <nav id="tHub" class="thub" aria-label="갈래 바로가기"><button type="button" class="thub-t" data-sec="duty" aria-expanded="false"><i>🚓</i><b>근무 고르기</b><small>순찰·교차로·추격 등 9</small></button><button type="button" class="thub-t" data-sec="show" aria-expanded="false"><i>📽</i><b>보여주기</b><small>현장 시범 · 말 연습</small></button><button type="button" class="thub-t" data-sec="edu" aria-expanded="false"><i>🏫</i><b>교통안전 교실</b><small>청소년·어린이·영아</small></button><button type="button" class="thub-t" data-sec="learn" aria-expanded="false"><i>📚</i><b>배우기·도감</b><small>학습·시설·그림 사전</small></button><button type="button" class="thub-t" data-sec="map" aria-expanded="false"><i>🗺</i><b>지도·출발</b><small id="tHubMap">지도 · 동네 고르기</small></button><button type="button" class="thub-t" data-sec="set" aria-expanded="false"><i>⚙</i><b>설정</b><small>차량·날씨·조작</small></button></nav>
+    <div id="verTag" class="dim vertag"></div>
+    </div>
+    <div class="t-menu">
+    <div class="tm-h"><button type="button" class="tback" data-to="home">◀ 첫 화면</button><b>모두 보기</b></div>
+    <nav id="tHub" class="thub" aria-label="갈래 바로가기"><button type="button" class="thub-t" data-sec="duty"><i>🚓</i><b>근무 고르기</b><small>순찰 · 교차로 · 추격 · 고속도로</small></button><button type="button" class="thub-t" data-sec="show"><i>📽</i><b>보여주기</b><small>현장 시범 · 말 연습</small></button><button type="button" class="thub-t" data-sec="edu"><i>🏫</i><b>교통안전 교실</b><small>청소년 · 어린이 · 영아</small></button><a id="btnPatrol" class="thub-t" href="patrol.html"><i>🏢</i><b>지구대 업무 구경</b><small>12가지 · 보기만 해도 됩니다</small></a><button type="button" class="thub-t" data-sec="learn"><i>📚</i><b>배우기·도감</b><small>학습 · 시설 · 그림 사전</small></button><button type="button" class="thub-t" data-sec="map"><i>🗺</i><b>지도·출발</b><small id="tHubMap">지도 · 동네 고르기</small></button><button type="button" class="thub-t wide" data-sec="set"><i>⚙</i><b>설정</b><small>운전 · 순찰차 · 시점 · 날씨 · 조작</small></button></nav>
+    </div>
     <div id="tSecs" class="tsecs">
-    <section class="tsec" data-sec="duty" hidden><div class="tsec-h"><b>🚓 근무 고르기</b><button type="button" class="tsec-x">접기 ▲</button></div>
+    <section class="tsec" data-sec="duty" hidden><div class="tsec-h"><button type="button" class="tback tsec-x" data-to="menu">◀ 모두 보기</button><b>🚓 근무 고르기</b></div>
+      <div id="chapterDuty"></div>
       <div class="shpicks"><a class="shpick" href="real.html" style="grid-column:1/-1">🎬 실제처럼 근무<small>새로 만든 사실적인 화면 · 서울성모병원사거리 유입 조절을 직접 · 이수교차로 쪽</small></a>
         <a class="shpick" href="real.html?site=north">🎬 반포대교 쪽<small>몰린 좌회전을 천천히 줄지어</small></a><a class="shpick" href="real.html?site=store">🎬 백화점 앞<small>우회전한 차가 빠질 자리를</small></a><a class="shpick" href="real.html?site=terminal" style="grid-column:1/-1">🎬 고속터미널사거리<small>차가 폭증하면 고가 밑 좌회전 두 차로를 막기</small></a>
         <a class="shpick" href="real.html?site=chase" style="grid-column:1/-1">🚨 추격과 검거<small>운전은 자동 · 시범을 보고, 멈출 때와 둘러싸기와 검거는 직접</small></a><a class="shpick" href="real.html?site=highway">🎬 고속도로 사고<small>움직이지 않는 차를 라바콘으로 막기</small></a><a class="shpick" href="real.html?site=highway&t=night">🌙 고속도로 밤 사고<small>불꽃신호기 3개와 라바콘으로</small></a><a class="shpick" href="index.html?drill=highway" style="grid-column:1/-1">🛣 고속도로 사고 연습<small>기본 지도에서 순찰차를 몰며</small></a></div>
@@ -333,26 +361,29 @@
       <details class="dmore"><summary>더 많은 근무 · 연습 <small>4가지</small></summary><div class="mg-btns"><button class="mpick" data-mode="circuit">🎓 연습 서킷</button><button class="mpick" data-mode="walk">🚶 도보 근무</button><button class="mpick" data-mode="crazy">🔥 크레이지<small>연습 · 근무 아님</small></button><button class="mpick" data-mode="open">🌆 오픈 순찰<small>경위부터 · 무제한</small></button></div></details></div></div>
       <details class="dmore"><summary>🤖 오토 모드 <small>3가지 · 운전은 오토</small></summary><div class="shpicks autopicks"><button type="button" class="shpick autogo" data-go="learn" style="grid-column:1/-1">🎬 자동운전 근무<small>처음 하는 일은 시범부터 · 이어서 내가 판단하고 조치</small></button><button type="button" class="shpick autogo" data-go="practice">🎓 오토 상황 연습<small>운전은 오토 · 단속과 사고처리는 내가 누른다</small></button><button type="button" class="shpick autogo" data-go="enforce">🤖 오토 순찰<small>스스로 단속 — 지켜보기</small></button><button type="button" class="shpick autogo" data-go="scene">🤖 오토 사고처리<small>스스로 후방 안전조치</small></button></div></details>
     </section>
-    <section class="tsec" data-sec="show" hidden><div class="tsec-h"><b>📽 보여주기 — T-Book 시범</b><button type="button" class="tsec-x">접기 ▲</button></div>
+    <section class="tsec" data-sec="show" hidden><div class="tsec-h"><button type="button" class="tback tsec-x" data-to="menu">◀ 모두 보기</button><b>📽 보여주기 — T-Book 시범</b></div>
       <div class="tsec-note">T-Book 문장 그대로 · 자동 시범을 보며 한 장면씩 넘긴다 · 끝에서 직접 해 보기</div>
       <div class="shpicks"><a class="shpick" href="?show=crash">🚗 사고 처리 순서<small>블랙박스 · 사진 · 바로 가차로 · 확인</small></a><a class="shpick" href="?show=rear">🦺 후방 안전조치<small>2차 사고 막기</small></a><a class="shpick" href="?show=tow">🪝 견인고리<small>견인줄 · 사고 차 빼기</small></a><a class="shpick" href="?show=junction">🚦 교차로 관리<small>서울성모병원 사거리</small></a><a class="shpick" href="?show=inflow">🚧 유입 조절<small>정지선 앞에서 미리 막기 · 현장 네 곳</small></a><a class="shpick" href="?show=winter">❄️ 겨울 폭설<small>결빙 · 제설</small></a><a class="shpick" href="net.html?demo=enforce">👮 단속 과정<small>세우기부터 보내기까지 · 실제 도로</small></a><a class="shpick" href="net.html?demo=menu">🚨 긴급출동 · 방어운전<small>방향지시등 · 빨간불 통과</small></a><a class="shpick wide" href="?show=talk">🗣 말 주고받기<small>현장심리 · 운전자 한마디에 대답 고르기</small></a></div>
     </section>
-    <section class="tsec" data-sec="edu" hidden><div class="tsec-h"><b>🏫 교통안전 교실</b><button type="button" class="tsec-x">접기 ▲</button></div>
+    <section class="tsec" data-sec="edu" hidden><div class="tsec-h"><button type="button" class="tback tsec-x" data-to="menu">◀ 모두 보기</button><b>🏫 교통안전 교실</b></div>
       <div class="views modes mgroups"><div class="mgroup edu"><div class="mg-title">🏫 교통안전 교실</div><div class="mg-btns"><button class="mpick" data-mode="bike">🚲 청소년 교실<small>중·고등 · 자전거</small></button><button class="mpick" data-mode="kid">🧒 어린이 교실<small>초등 · 보행</small></button><button class="mpick" data-mode="tot">👶 영아 교실<small>4세 · 얼음땡</small></button></div><button id="btnClassHub" class="clvhub" type="button">🎖 교실 성장판 — 미션을 제대로 마치면 레벨업<small></small></button></div></div>
       <div class="views clsrow"><span class="lbl">교실 바로 열기</span>
         <button class="clspick" data-cls="bike">🚲 청소년</button><button class="clspick" data-cls="kid">🧒 어린이</button><button class="clspick" data-cls="tot">👶 영아</button>
         <div class="clsbox" id="clsBox" hidden><canvas id="clsQR" width="220" height="220" aria-label="교실 바로 열기 QR"></canvas><div class="clsinfo"><b id="clsName"></b><code id="clsUrl"></code><button class="cpbtn" id="clsCopy">📋 주소 복사</button><span class="dim avnote">QR 을 찍거나 주소를 열면 첫 화면을 한 번 누른 뒤 그 교실이 바로 열립니다(인트로 없이) — 학교·어린이집 화면이나 안내문에 붙이세요</span></div></div>
       </div>
     </section>
-    <section class="tsec" data-sec="learn" hidden><div class="tsec-h"><b>📚 배우기·도감</b><button type="button" class="tsec-x">접기 ▲</button></div>
+    <section class="tsec" data-sec="learn" hidden><div class="tsec-h"><button type="button" class="tback tsec-x" data-to="menu">◀ 모두 보기</button><b>📚 배우기·도감</b></div>
       <div class="views modes mgroups"><div class="mg-more"><button class="mpick" data-mode="study">📖 학습·교통안전교실</button><button class="mpick" data-mode="plan">🏗 교통시설</button><button class="mpick" data-mode="hood">🗺 우리 동네</button><button class="mpick" data-mode="dex">📚 도감</button></div></div>
       <div class="titlelinks"><a href="#" data-guide="book">📖 그림 사전</a><a id="lnkPromo" href="promo.html" target="_blank" rel="noopener">📣 교통안전 홍보 영상</a><a id="lnkNet" href="net.html">🛰 실제 도로망 주행(베타)</a><a id="lnkIntroAgain" href="#">▶ 인트로 다시 보기</a></div>
     </section>
-    <section class="tsec" data-sec="map" hidden><div class="tsec-h"><b>🗺 지도·출발 자리</b><button type="button" class="tsec-x">접기 ▲</button></div>
+    <section class="tsec" data-sec="map" hidden><div class="tsec-h"><button type="button" class="tback tsec-x" data-to="menu">◀ 모두 보기</button><b>🗺 지도·출발 자리</b></div>
     <div id="mapChips" class="mapchips"></div>
     <button id="btnArea" class="areabtn">📍 출발 지역 · <b id="areaName">기본 자리</b><small>눌러서 동네를 고르고 공공데이터로 자세히 보기</small></button>
     </section>
-    <section class="tsec" data-sec="set" hidden><div class="tsec-h"><b>⚙ 설정</b><button type="button" class="tsec-x">접기 ▲</button></div>
+    <section class="tsec" data-sec="set" hidden><div class="tsec-h"><button type="button" class="tback tsec-x" data-to="menu">◀ 모두 보기</button><b>⚙ 설정</b></div>
+      <div class="views"><span class="lbl">운전</span>
+        <button type="button" class="drpick sel" data-drive="auto">🤖 자동 운전</button><button type="button" class="drpick" data-drive="self">🕹 직접 운전</button>
+      </div>
       <div class="cars" id="carCards">
         <button class="carpick" data-car="random"><b>🎲 랜덤</b><span>근무마다 다른 순찰차</span></button>
         <!-- 순찰차 카드는 data/units.js 에서 만든다(ROADMAP B2 — 보이는 제원 = 물리값) -->
@@ -383,10 +414,9 @@
         <div class="dim">차량·보행자를 터치(클릭)하면 「무슨 위반?」 객관식. 정답이면 차량은 우측 정차 → 그 뒤 갓길에 서면 고지 완료. 자세한 조작은 「❓ 조작 설명」.</div>
       </div>
       <div class="titlelinks"><a id="lnkFull" href="#">⛶ 전체화면</a></div>
+      <div class="foot">빌드 0 · 서버 0 · 통신 0 · three.js 로컬</div>
     </section>
     </div>
-    <div id="verTag" class="dim" style="margin-top:6px;font-size:11px;letter-spacing:.04em"></div>
-    <div class="foot">빌드 0 · 서버 0 · 통신 0 · three.js 로컬</div>
   </div>
 </div>
 
@@ -464,121 +494,125 @@ window.addEventListener('load', function () {
   }, 4000);
 });
 </script>
-<script src="lib/three.min.js?v=0.10.216"></script>
-<script src="data/units.js?v=0.10.216"></script>
-<script src="js/config.js?v=0.10.216"></script>
-<script src="js/rng.js?v=0.10.216"></script>
-<script src="js/save.js?v=0.10.216"></script>
-<script src="js/simmode.js?v=0.10.216"></script>
-<script src="js/perf.js?v=0.10.216"></script>
-<script src="js/emblem.js?v=0.10.216"></script>
-<script src="js/people-data.js?v=0.10.216"></script>
-<script src="js/real-look.js?v=0.10.216"></script>
-<script src="js/real-kit.js?v=0.10.216"></script>
-<script src="js/skin.js?v=0.10.216"></script>
-<script src="js/kid-face.js?v=0.10.216"></script>
-<script src="js/humans.js?v=0.10.216"></script>
-<script src="js/textures.js?v=0.10.216"></script>
-<script src="js/skid.js?v=0.10.216"></script>
-<script src="js/audio.js?v=0.10.216"></script>
-<script src="js/city.js?v=0.10.216"></script>
-<script src="js/world.js?v=0.10.216"></script>
-<script src="js/terrain.js?v=0.10.216"></script>
-<script src="js/envmap.js?v=0.10.216"></script>
-<script src="js/weather.js?v=0.10.216"></script>
-<script src="js/signals.js?v=0.10.216"></script>
-<script src="js/carbody.js?v=0.10.216"></script>
-<script src="js/vehmesh.js?v=0.10.216"></script>
-<script src="js/patrolcar.js?v=0.10.216"></script>
-<script src="js/cockpit.js?v=0.10.216"></script>
-<script src="js/vehicle.js?v=0.10.216"></script>
-<script src="js/traffic.js?v=0.10.216"></script>
-<script src="js/peds.js?v=0.10.216"></script>
-<script src="js/gait.js?v=0.10.216"></script>
-<script src="js/character.js?v=0.10.216"></script>
-<script src="js/vfx.js?v=0.10.216"></script>
-<script src="js/response.js?v=0.10.216"></script>
-<script src="js/junction.js?v=0.10.216"></script>
-<script src="js/chase.js?v=0.10.216"></script>
-<script src="js/cone-rule.js?v=0.10.216"></script>
-<script src="js/incident.js?v=0.10.216"></script>
-<script src="js/auto.js?v=0.10.216"></script>
-<script src="js/dispatch.js?v=0.10.216"></script>
-<script src="js/intro.js?v=0.10.216"></script>
-<script src="js/trailer.js?v=0.10.216"></script>
-<script src="js/walker.js?v=0.10.216"></script>
-<script src="js/rail.js?v=0.10.216"></script>
-<script src="js/enforcement.js?v=0.10.216"></script>
-<script src="js/signaltod.js?v=0.10.216"></script>
-<script src="js/facil.js?v=0.10.216"></script>
-<script src="js/warp.js?v=0.10.216"></script>
-<script src="js/citydata.js?v=0.10.216"></script>
-<script src="js/ontology.js?v=0.10.216"></script>
-<script src="js/jampuzzle.js?v=0.10.216"></script>
-<script src="js/layers.js?v=0.10.216"></script>
-<script src="js/brt.js?v=0.10.216"></script>
-<script src="js/study.js?v=0.10.216"></script>
-<script src="js/drunkproc.js?v=0.10.216"></script>
-<script src="js/kidcourse.js?v=0.10.216"></script>
-<script src="js/bike.js?v=0.10.216"></script>
-<script src="js/tot.js?v=0.10.216"></script>
-<script src="js/praise.js?v=0.10.216"></script>
-<script src="js/classlv.js?v=0.10.216"></script>
-<script src="js/cinema.js?v=0.10.216"></script>
-<script src="js/vpic.js?v=0.10.216"></script>
-<script src="js/inspect.js?v=0.10.216"></script>
-<script src="js/crazy.js?v=0.10.216"></script>
-<script src="js/heritage.js?v=0.10.216"></script>
-<script src="js/here.js?v=0.10.216"></script>
-<script src="js/realbuild.js?v=0.10.216"></script>
-<script src="js/schooltime.js?v=0.10.216"></script>
-<script src="js/pop.js?v=0.10.216"></script>
-<script src="js/dongrisk.js?v=0.10.216"></script>
-<script src="js/segrisk.js?v=0.10.216"></script>
-<script src="js/risk.js?v=0.10.216"></script>
-<script src="js/demand.js?v=0.10.216"></script>
-<script src="js/replay.js?v=0.10.216"></script>
-<script src="js/stopcam.js?v=0.10.216"></script>
-<script src="js/stopwork.js?v=0.10.216"></script>
-<script src="js/firstshift.js?v=0.10.216"></script>
-<script src="js/crew.js?v=0.10.216"></script>
-<script src="js/campaign.js?v=0.10.216"></script>
-<script src="js/metrics.js?v=0.10.216"></script>
-<script src="js/story.js?v=0.10.216"></script>
-<script src="js/director.js?v=0.10.216"></script>
-<script src="js/daily.js?v=0.10.216"></script>
-<script src="js/bloom.js?v=0.10.216"></script>
-<script src="js/hood.js?v=0.10.216"></script>
-<script src="js/placekey.js?v=0.10.216"></script>
-<script src="js/nowrisk.js?v=0.10.216"></script>
-<script src="js/whatif.js?v=0.10.216"></script>
-<script src="js/ghost.js?v=0.10.216"></script>
-<script src="js/dex.js?v=0.10.216"></script>
-<script src="js/qr.js?v=0.10.216"></script>
-<script src="js/sharecard.js?v=0.10.216"></script>
-<script src="js/career.js?v=0.10.216"></script>
-<script src="js/hudpos.js?v=0.10.216"></script>
-<script src="js/hud.js?v=0.10.216"></script>
-<script src="js/minimap.js?v=0.10.216"></script>
-<script src="js/input.js?v=0.10.216"></script>
-<script src="js/inflow.js?v=0.10.216"></script>
-<script src="js/show.js?v=0.10.216"></script>
-<script src="js/talk.js?v=0.10.216"></script>
-<script src="js/main.js?v=0.10.216"></script>
-<script src="js/guide.js?v=0.10.216"></script>
+<script src="lib/three.min.js?v=k1"></script>
+<script src="data/units.js?v=0.10.217"></script>
+<script src="js/config.js?v=0.10.217"></script>
+<script src="js/rng.js?v=0.10.217"></script>
+<script src="js/save.js?v=0.10.217"></script>
+<script src="js/simmode.js?v=0.10.217"></script>
+<script src="js/perf.js?v=0.10.217"></script>
+<script src="js/emblem.js?v=k1"></script>
+<script src="js/people-data.js?v=k1"></script>
+<script async src="js/people-kids.js?v=k1"></script>
+<script src="js/real-look.js?v=0.10.217"></script>
+<script src="js/real-kit.js?v=0.10.217"></script>
+<script src="js/skin.js?v=0.10.217"></script>
+<script src="js/kid-face.js?v=0.10.217"></script>
+<script src="js/humans.js?v=0.10.217"></script>
+<script src="js/textures.js?v=0.10.217"></script>
+<script src="js/skid.js?v=0.10.217"></script>
+<script src="js/audio.js?v=0.10.217"></script>
+<script src="js/city.js?v=0.10.217"></script>
+<script src="js/world.js?v=0.10.217"></script>
+<script src="js/terrain.js?v=0.10.217"></script>
+<script src="js/envmap.js?v=0.10.217"></script>
+<script src="js/weather.js?v=0.10.217"></script>
+<script src="js/signals.js?v=0.10.217"></script>
+<script src="js/carbody.js?v=0.10.217"></script>
+<script src="js/vehmesh.js?v=0.10.217"></script>
+<script src="js/patrolcar.js?v=0.10.217"></script>
+<script src="js/cockpit.js?v=0.10.217"></script>
+<script src="js/vehicle.js?v=0.10.217"></script>
+<script src="js/traffic.js?v=0.10.217"></script>
+<script src="js/peds.js?v=0.10.217"></script>
+<script src="js/gait.js?v=0.10.217"></script>
+<script src="js/character.js?v=0.10.217"></script>
+<script src="js/vfx.js?v=0.10.217"></script>
+<script src="js/response.js?v=0.10.217"></script>
+<script src="js/junction.js?v=0.10.217"></script>
+<script src="js/chase.js?v=0.10.217"></script>
+<script src="js/cone-rule.js?v=0.10.217"></script>
+<script src="js/incident.js?v=0.10.217"></script>
+<script src="js/auto.js?v=0.10.217"></script>
+<script src="js/dispatch.js?v=0.10.217"></script>
+<script src="js/intro.js?v=0.10.217"></script>
+<script src="js/trailer.js?v=0.10.217"></script>
+<script src="js/walker.js?v=0.10.217"></script>
+<script src="js/rail.js?v=0.10.217"></script>
+<script src="js/enforcement.js?v=0.10.217"></script>
+<script src="js/signaltod.js?v=0.10.217"></script>
+<script src="js/facil.js?v=0.10.217"></script>
+<script src="js/warp.js?v=0.10.217"></script>
+<script src="js/citydata.js?v=0.10.217"></script>
+<script src="js/ontology.js?v=0.10.217"></script>
+<script src="js/jampuzzle.js?v=0.10.217"></script>
+<script src="js/layers.js?v=0.10.217"></script>
+<script src="js/brt.js?v=0.10.217"></script>
+<script src="js/study.js?v=0.10.217"></script>
+<script src="js/drunkproc.js?v=0.10.217"></script>
+<script src="js/kidcourse.js?v=0.10.217"></script>
+<script src="js/bike.js?v=0.10.217"></script>
+<script src="js/tot.js?v=0.10.217"></script>
+<script src="js/praise.js?v=0.10.217"></script>
+<script src="js/classlv.js?v=0.10.217"></script>
+<script src="js/cinema.js?v=0.10.217"></script>
+<script src="js/vpic.js?v=0.10.217"></script>
+<script src="js/inspect.js?v=0.10.217"></script>
+<script src="js/crazy.js?v=0.10.217"></script>
+<script src="js/heritage.js?v=0.10.217"></script>
+<script src="js/here.js?v=0.10.217"></script>
+<script src="js/realbuild.js?v=0.10.217"></script>
+<script src="js/schooltime.js?v=0.10.217"></script>
+<script src="js/pop.js?v=0.10.217"></script>
+<script src="js/dongrisk.js?v=0.10.217"></script>
+<script src="js/segrisk.js?v=0.10.217"></script>
+<script src="js/risk.js?v=0.10.217"></script>
+<script src="js/demand.js?v=0.10.217"></script>
+<script src="js/replay.js?v=0.10.217"></script>
+<script src="js/stopcam.js?v=0.10.217"></script>
+<script src="js/stopwork.js?v=0.10.217"></script>
+<script src="js/firstshift.js?v=0.10.217"></script>
+<script src="js/crew.js?v=0.10.217"></script>
+<script src="js/campaign.js?v=0.10.217"></script>
+<script src="js/metrics.js?v=0.10.217"></script>
+<script src="js/story.js?v=0.10.217"></script>
+<script src="js/director.js?v=0.10.217"></script>
+<script src="js/daily.js?v=0.10.217"></script>
+<script src="js/bloom.js?v=0.10.217"></script>
+<script src="js/hood.js?v=0.10.217"></script>
+<script src="js/placekey.js?v=0.10.217"></script>
+<script src="js/nowrisk.js?v=0.10.217"></script>
+<script src="js/whatif.js?v=0.10.217"></script>
+<script src="js/ghost.js?v=0.10.217"></script>
+<script src="js/dex.js?v=0.10.217"></script>
+<script src="js/qr.js?v=0.10.217"></script>
+<script src="js/sharecard.js?v=0.10.217"></script>
+<script src="js/career.js?v=0.10.217"></script>
+<script src="js/hudpos.js?v=0.10.217"></script>
+<script src="js/hud.js?v=0.10.217"></script>
+<script src="js/minimap.js?v=0.10.217"></script>
+<script src="js/input.js?v=0.10.217"></script>
+<script src="js/inflow.js?v=0.10.217"></script>
+<script src="js/show.js?v=0.10.217"></script>
+<script src="js/talk.js?v=0.10.217"></script>
+<script src="js/main.js?v=0.10.217"></script>
+<script src="js/guide.js?v=0.10.217"></script>
 <script>
 // 설치형 앱(PWA): http(s)에서만 서비스워커 등록. file:// 에서는 그냥 실행된다.
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
   window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function (e) { console.log('[TG] 서비스워커 등록 실패: ' + e.message); }); });
   // 새 판이 올라와 서비스워커가 바뀌면 **한 번만** 새로고침한다 — 옛 화면을 보면서 「고쳤다는데 안 고쳐졌다」가 되는 것을 막는다.
-  // ⚠ 단, **시작 화면(「눌러서 시작」)이 떠 있을 때만** 한다. 서비스워커는 파일 60여 개를 미리 받은 뒤(수 초) 넘어오는데,
-  //   그때 이미 인트로가 돌고 있으면 새로고침이 인트로를 **처음부터 한 번 더** 틀었다(소유자 신고 「인트로가 두 번 나온다」 — 새 판이 올라올 때마다).
-  //   파일은 서비스워커가 네트워크 우선으로 주므로 새로고침을 안 해도 이미 새 판이다.
+  // ⚠ 단, **시작 화면(「눌러서 시작」)이 떠 있을 때만**(인트로가 두 번 나오지 않게) — 그리고 (v0.10.217) **이 화면이 이미 새 판이면 하지 않는다.**
+  //   쪽은 늘 새것을 먼저 받으므로 대개 이미 새 판인데도 다시 열어, 새 판이 나올 때마다 처음에 두 번 열렸다(무거워 보인 까닭 하나).
   navigator.serviceWorker.addEventListener('controllerchange', function () {
     var g = window.TG && TG.game;
     if (g && g.state !== 'boot') return;
-    try { if (sessionStorage.getItem('tg_swReload')) return; sessionStorage.setItem('tg_swReload', '1'); } catch (e) { }
-    location.reload();
+    if (window.TG_BOOT && TG_BOOT.pressed) return;
+    caches.has('tg-v' + (window.TG && TG.VERSION)).then(function (same) {
+      if (same) return;
+      try { if (sessionStorage.getItem('tg_swReload')) return; sessionStorage.setItem('tg_swReload', '1'); } catch (e) { }
+      location.reload();
+    }).catch(function () { });
   });
 }
 </script>

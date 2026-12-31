@@ -1,13 +1,19 @@
 // 도시 정적 메시. 전부 코드로 생성. 같은 재질끼리 하나의 지오메트리로 합쳐 드로우콜을 아낀다. 도로 폭은 city 가 정한다(왕복 2·4차로).
 (function () {
-  function GeoBuilder() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; this.n = 0; }
+  function GeoBuilder() { this.pos = new TG.Buf(Float32Array); this.nor = new TG.Buf(Float32Array); this.uv = new TG.Buf(Float32Array); this.col = new TG.Buf(Float32Array); this.idx = new TG.Buf(Uint32Array); this.n = 0; }
   function rgb(hex) { return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]; }
+  var UV0 = [[0, 0], [1, 0], [1, 1], [0, 1]];
   GeoBuilder.prototype.quad = function (a, b, c, d, nrm, color, uvs) {
-    var col = rgb(color), base = this.n, P = [a, b, c, d];
-    uvs = uvs || [[0, 0], [1, 0], [1, 1], [0, 1]];
-    for (var i = 0; i < 4; i++) { this.pos.push(P[i][0], P[i][1], P[i][2]); this.nor.push(nrm[0], nrm[1], nrm[2]); this.uv.push(uvs[i][0], uvs[i][1]); this.col.push(col[0], col[1], col[2]); }
-    this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    this.n += 4;
+    var r = ((color >> 16) & 255) / 255, g = ((color >> 8) & 255) / 255, bl = (color & 255) / 255, base = this.n, B = this, i;
+    B.pos.room(12); B.nor.room(12); B.uv.room(8); B.col.room(12); B.idx.room(6);
+    var P = B.pos.a, N = B.nor.a, U = B.uv.a, C = B.col.a, I = B.idx.a, p = B.pos.length, n = B.nor.length, u = B.uv.length, c0 = B.col.length, k = B.idx.length;
+    uvs = uvs || UV0;
+    for (i = 0; i < 4; i++) {
+      var v = i === 0 ? a : i === 1 ? b : i === 2 ? c : d, w = uvs[i], j = i * 3;
+      P[p + j] = v[0]; P[p + j + 1] = v[1]; P[p + j + 2] = v[2]; N[n + j] = nrm[0]; N[n + j + 1] = nrm[1]; N[n + j + 2] = nrm[2]; U[u + i * 2] = w[0]; U[u + i * 2 + 1] = w[1]; C[c0 + j] = r; C[c0 + j + 1] = g; C[c0 + j + 2] = bl;
+    }
+    I[k] = base; I[k + 1] = base + 1; I[k + 2] = base + 2; I[k + 3] = base; I[k + 4] = base + 2; I[k + 5] = base + 3;
+    B.pos.length = p + 12; B.nor.length = n + 12; B.uv.length = u + 8; B.col.length = c0 + 12; B.idx.length = k + 6; B.n += 4;
   };
   GeoBuilder.prototype.rect = function (x, z, w, d, rotY, y, color, uvS) {
     var c = Math.cos(rotY), s = Math.sin(rotY), hw = w / 2, hd = d / 2;
@@ -75,9 +81,8 @@
   };
   GeoBuilder.prototype.build = function () {
     var g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setIndex(this.idx); g.computeBoundingSphere(); return g;
+    g.setAttribute('position', TG.Buf.attr(this.pos, 3)); g.setAttribute('normal', TG.Buf.attr(this.nor, 3)); g.setAttribute('uv', TG.Buf.attr(this.uv, 2)); g.setAttribute('color', TG.Buf.attr(this.col, 3));
+    g.setIndex(TG.Buf.index(this.idx)); g.computeBoundingSphere(); return g;
   };
   GeoBuilder.prototype.empty = function () { return this.n === 0; };
   TG.GeoBuilder = GeoBuilder;
@@ -199,28 +204,24 @@ TG.GeoBuilder.prototype.loft = function (rings, seg, capBottom, capTop) {
       list.push(o);
     });
     list.forEach(function (o) {
-      var g = o.geometry, idx = g.index.array, pos = g.attributes.position.array, names = Object.keys(g.attributes), cells = {};
-      for (var t = 0; t < idx.length; t += 3) {
-        var a = idx[t], b = idx[t + 1], c = idx[t + 2];
-        var cx = (pos[a * 3] + pos[b * 3] + pos[c * 3]) / 3, cz = (pos[a * 3 + 2] + pos[b * 3 + 2] + pos[c * 3 + 2]) / 3;
-        var key = Math.floor(cx / tile) + ',' + Math.floor(cz / tile);
-        (cells[key] = cells[key] || []).push(a, b, c);
+      // (v0.10.217) 칸마다 배열을 늘려 가던 것을 먼저 세고 한 번에 자리를 잡아 옮긴다 — 나뉜 형상·차례는 그대로
+      var g = o.geometry, idx = g.index.array, pos = g.attributes.position.array, names = Object.keys(g.attributes), cells = {}, keys = [], cnt = [], nt = idx.length / 3, own = new Int32Array(nt), t, q;
+      for (t = 0; t < nt; t++) {
+        var a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3, ix = Math.floor((pos[a] + pos[b] + pos[c]) / 3 / tile), iz = Math.floor((pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3 / tile), kn = ix * 65536 + iz, id = cells[kn];
+        if (id === undefined) { id = cells[kn] = keys.length; keys.push(ix + ',' + iz); cnt.push(0); }
+        own[t] = id; cnt[id]++;
       }
-      var keys = Object.keys(cells); if (keys.length < 2) return;
-      keys.forEach(function (key) {
-        var tri = cells[key], remap = {}, n = 0, attrs = {}, newIdx = new Array(tri.length);
-        names.forEach(function (nm) { attrs[nm] = []; });
-        for (var q = 0; q < tri.length; q++) {
-          var v = tri[q], nv = remap[v];
-          if (nv === undefined) {
-            nv = remap[v] = n++;
-            names.forEach(function (nm) { var A = g.attributes[nm], s = A.itemSize, arr = A.array; for (var k = 0; k < s; k++) attrs[nm].push(arr[v * s + k]); });
-          }
-          newIdx[q] = nv;
-        }
+      if (keys.length < 2) return;
+      var at = new Int32Array(keys.length), order = new Uint32Array(idx.length); for (q = 1; q < at.length; q++) at[q] = at[q - 1] + cnt[q - 1] * 3;
+      var end = at.slice(); for (t = 0; t < nt; t++) { q = end[own[t]]; order[q] = idx[t * 3]; order[q + 1] = idx[t * 3 + 1]; order[q + 2] = idx[t * 3 + 2]; end[own[t]] = q + 3; }
+      var remap = new Int32Array(pos.length / 3).fill(-1), from = new Uint32Array(pos.length / 3);
+      keys.forEach(function (key, ki) {
+        var q0 = at[ki], len = cnt[ki] * 3, n = 0, newIdx = new Uint32Array(len), i, k;
+        for (i = 0; i < len; i++) { var v = order[q0 + i], nv = remap[v]; if (nv < 0) { nv = remap[v] = n; from[n++] = v; } newIdx[i] = nv; }
+        for (i = 0; i < n; i++) remap[from[i]] = -1;
         var ng = new THREE.BufferGeometry();
-        names.forEach(function (nm) { var A = g.attributes[nm]; ng.setAttribute(nm, new THREE.Float32BufferAttribute(attrs[nm], A.itemSize, A.normalized)); });
-        ng.setIndex(newIdx); ng.computeBoundingSphere();
+        names.forEach(function (nm) { var A = g.attributes[nm], s = A.itemSize, arr = A.array, out2 = new Float32Array(n * s); for (i = 0; i < n; i++) { var f = from[i] * s, d = i * s; for (k = 0; k < s; k++) out2[d + k] = arr[f + k]; } ng.setAttribute(nm, new THREE.BufferAttribute(out2, s, A.normalized)); });
+        ng.setIndex(new THREE.BufferAttribute(n > 65536 ? newIdx : new Uint16Array(newIdx), 1)); ng.computeBoundingSphere();
         var m = new THREE.Mesh(ng, o.material);
         m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow; m.renderOrder = o.renderOrder; m.name = (o.name || 'static') + '@' + key;
         m.frustumCulled = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.userData.tile = true;

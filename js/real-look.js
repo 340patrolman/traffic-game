@@ -49,14 +49,19 @@ TG.RealLook = (function () {
   function canvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h || w; return c; }
   function tex(c, o) { o = o || {}; var t = new T3.CanvasTexture(c); if (o.rep !== false) t.wrapS = t.wrapT = T3.RepeatWrapping; t.encoding = o.lin ? T3.LinearEncoding : T3.sRGBEncoding; t.anisotropy = o.an || L.aniso || 4; return t; }
   function noiseTile(n, cells, oct, sd) {   // 이어 붙는 값 잡음 0~1
-    var out = new Float32Array(n * n), r = TG.makeRNG(sd || 5), amp = 1, sum = 0, o, x, y;
+    var out = new Float32Array(n * n), r = TG.makeRNG(sd || 5), amp = 1, sum = 0, o, x, y, TW = new Float64Array(n), XA = new Int32Array(n), XB = new Int32Array(n);
     for (o = 0; o < oct; o++) { var c = cells << o, g = new Float32Array(c * c); for (x = 0; x < g.length; x++) g[x] = r();
-      for (y = 0; y < n; y++) { var fy = y / n * c, iy = fy | 0, ty = fy - iy; ty = ty * ty * (3 - 2 * ty); var y0 = iy % c * c, y1 = (iy + 1) % c * c; for (x = 0; x < n; x++) { var fx = x / n * c, ix = fx | 0, tx = fx - ix; tx = tx * tx * (3 - 2 * tx); var x0 = ix % c, x1 = (ix + 1) % c, a = g[y0 + x0] + (g[y0 + x1] - g[y0 + x0]) * tx, b = g[y1 + x0] + (g[y1 + x1] - g[y1 + x0]) * tx; out[y * n + x] += (a + (b - a) * ty) * amp; } }
+      for (x = 0; x < n; x++) { var fx = x / n * c, ix = fx | 0, tx = fx - ix; TW[x] = tx * tx * (3 - 2 * tx); XA[x] = ix % c; XB[x] = (ix + 1) % c; }   // (v0.10.217) 가로 자리 셈은 줄마다 같으니 한 번만
+      for (y = 0; y < n; y++) { var fy = y / n * c, iy = fy | 0, ty = fy - iy; ty = ty * ty * (3 - 2 * ty); var y0 = iy % c * c, y1 = (iy + 1) % c * c, k = y * n; for (x = 0; x < n; x++) { var x0 = XA[x], x1 = XB[x], t2 = TW[x], g0 = g[y0 + x0], g1 = g[y1 + x0], a = g0 + (g[y0 + x1] - g0) * t2, b = g1 + (g[y1 + x1] - g1) * t2; out[k + x] += (a + (b - a) * ty) * amp; } }
       sum += amp; amp *= 0.55; if (c * 2 > n) break; }
     for (x = 0; x < out.length; x++) out[x] /= sum; return out;
   }
-  function put(c, fn) { var g = c.getContext('2d'), d = g.createImageData(c.width, c.height), n = c.width * c.height, i, q = [0, 0, 0, 255]; for (i = 0; i < n; i++) { q[3] = 255; fn(i, q, i % c.width, i / c.width | 0); d.data[i * 4] = q[0]; d.data[i * 4 + 1] = q[1]; d.data[i * 4 + 2] = q[2]; d.data[i * 4 + 3] = q[3]; } g.putImageData(d, 0, 0); return c; }
-  function normalFrom(h, n, k, m) { m = m || n; return put(canvas(n, m), function (i, q, x, y) { var l = h[y * n + (x + n - 1) % n], r = h[y * n + (x + 1) % n], u = h[((y + m - 1) % m) * n + x], d = h[((y + 1) % m) * n + x], nx = (l - r) * k, ny = (d - u) * k, il = 1 / Math.hypot(nx, ny, 1); q[0] = (nx * il * 0.5 + 0.5) * 255; q[1] = (ny * il * 0.5 + 0.5) * 255; q[2] = (il * 0.5 + 0.5) * 255; }); }
+  function put(c, fn) { var g = c.getContext('2d'), w = c.width, h = c.height, m = g.createImageData(w, h), D = m.data, i = 0, j = 0, q = [0, 0, 0, 255]; for (var y = 0; y < h; y++) for (var x = 0; x < w; x++, i++, j += 4) { q[3] = 255; fn(i, q, x, y); D[j] = q[0]; D[j + 1] = q[1]; D[j + 2] = q[2]; D[j + 3] = q[3]; } g.putImageData(m, 0, 0); return c; }
+  function normalFrom(h, n, k, m) {
+    m = m || n; var c = canvas(n, m), g = c.getContext('2d'), M = g.createImageData(n, m), D = M.data, j = 0;
+    for (var y = 0; y < m; y++) { var R = y * n, U = ((y + m - 1) % m) * n, B = ((y + 1) % m) * n; for (var x = 0; x < n; x++, j += 4) { var nx = (h[R + (x ? x - 1 : n - 1)] - h[R + (x < n - 1 ? x + 1 : 0)]) * k, ny = (h[B + x] - h[U + x]) * k, il = 1 / Math.sqrt(nx * nx + ny * ny + 1); D[j] = (nx * il * 0.5 + 0.5) * 255; D[j + 1] = (ny * il * 0.5 + 0.5) * 255; D[j + 2] = (il * 0.5 + 0.5) * 255; D[j + 3] = 255; } }
+    g.putImageData(M, 0, 0); return c;
+  }
   var TX = {};
   function once(k, f) { return TX[k] || (TX[k] = f()); }
   function macro() {   // R 큰 얼룩 · G 금 · B 잔 얼룩(칠이 벗겨진 자리) · A 1
@@ -92,7 +97,7 @@ TG.RealLook = (function () {
     });
   }
   function grass() { return once('gr', function () { var n = 512, a = noiseTile(n, 6, 6, 51), b = noiseTile(n, 96, 3, 53), r = TG.makeRNG(4), c = canvas(n), g = c.getContext('2d'), i; g.fillStyle = '#4c6428'; g.fillRect(0, 0, n, n);
-    for (i = 0; i < 30000; i++) { var x = r() * n, y = r() * n, l = 3 + r() * 6, t = (r() - 0.5) * 1.6, v = r(); g.strokeStyle = 'rgba(' + (62 + v * 74 | 0) + ',' + (92 + v * 74 | 0) + ',' + (30 + v * 36 | 0) + ',0.75)'; g.lineWidth = 1 + r(); [0, n].forEach(function (oy) { g.beginPath(); g.moveTo(x, y - oy + n * 0); g.lineTo(x + Math.sin(t) * l, y - oy - Math.cos(t) * l); g.stroke(); }); }
+    for (i = 0; i < 30000; i++) { var x = r() * n, y = r() * n, l = 3 + r() * 6, t = (r() - 0.5) * 1.6, v = r(); g.strokeStyle = 'rgba(' + (62 + v * 74 | 0) + ',' + (92 + v * 74 | 0) + ',' + (30 + v * 36 | 0) + ',0.75)'; g.lineWidth = 1 + r(); for (var oy = 0; oy <= n; oy += n) { if (oy && y < n - 4) break; g.beginPath(); g.moveTo(x, y - oy); g.lineTo(x + Math.sin(t) * l, y - oy - Math.cos(t) * l); g.stroke(); } }
     var h = new Float32Array(n * n), d = g.getImageData(0, 0, n, n).data; for (i = 0; i < h.length; i++) h[i] = d[i * 4 + 1] / 255;
     return mat({ map: tex(c), normalMap: tex(normalFrom(h, n, 2.2), { lin: 1 }), roughness: 0.95, envMapIntensity: 0.35 }, { ground: true, key: 'grass', un: { rMac: { value: macro() } }, fp: 'uniform sampler2D rMac;\n', fc: 'vec3 gm = texture2D(rMac, vRW.xz / 47.0).rgb; diffuseColor.rgb *= mix(vec3(0.80, 0.86, 0.70), vec3(1.25, 1.16, 1.02), gm.r); diffuseColor.rgb *= 0.8 + 0.4 * texture2D(rMac, vRW.zx / 7.0).r;' }); }); }
   function concrete(c, rough) { var k = 'cc' + c; return once(k, function () { var n = 256, a = noiseTile(n, 4, 6, 61), b = noiseTile(n, 64, 2, 67); return mat({ color: c, map: once('ccT', function () { return tex(put(canvas(n), function (i, q) { var v = 178 + a[i] * 70 + (b[i] - 0.5) * 34; q[0] = v; q[1] = v; q[2] = v * 0.985; })); }), roughness: rough || 0.86, envMapIntensity: 0.6 }, { key: 'std' }); }); }

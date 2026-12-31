@@ -2478,3 +2478,68 @@ body.menu-paused #stopWork{display:none}
   html body.learning:not(.portrait) #target{top:calc(var(--sa-t) + var(--hudh,64px) + 140px)}
   html body.learning:not(.portrait) #hint{top:calc(var(--sa-t) + var(--hudh,64px) + 174px)}
 }
+
+/* v0.10.217 — 첫 화면 줄이기(소유자 2026-12-31 「초기 화면 버튼이 너무 많다. 줄여보자」). 한 번에 한 겹만: home(단추 넷) → menu(일곱 칸) → sec(고른 갈래). 햇빛 아래에서도 읽히게 단추를 밝은 바탕으로 */
+#titleCard[data-view="home"] .t-menu,#titleCard[data-view="home"] .tsecs,#titleCard[data-view="menu"] .t-home,#titleCard[data-view="menu"] .tsecs,#titleCard[data-view="menu"] .t-head,#titleCard[data-view="sec"] .t-home,#titleCard[data-view="sec"] .t-menu,#titleCard[data-view="sec"] .t-head{display:none}
+#titleCard{background:rgba(12,20,40,.95);border-color:rgba(150,185,255,.5)}
+#titleCard[data-view="home"]{padding:26px 22px 18px}
+#title .workbtn{margin:18px auto 0;padding:20px 18px 17px;font-size:30px;color:#10203f;background:linear-gradient(180deg,#ffe066,#ffc928);border:2px solid #fff3bf}
+#title .workbtn small{opacity:1;font-size:13.5px;color:#2b3a5c}
+.drivebtn{display:flex;align-items:center;justify-content:space-between;gap:10px;width:min(100%,360px);min-height:46px;margin:10px auto 0;padding:6px 14px;border-radius:14px;border:1.5px solid rgba(160,190,255,.45);background:transparent;color:#eaf1ff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;pointer-events:auto}
+.drivebtn b{font-weight:900;color:#fff}
+.drivebtn span{font-size:13.5px;font-weight:700;color:#a9c8ff;text-decoration:underline;text-underline-offset:3px}
+.t-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(100%,360px);margin:14px auto 0}
+#title .tbig{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:70px;margin:0;max-width:none;padding:10px 8px;border-radius:16px;font:inherit;font-size:17px;font-weight:900;line-height:1.15;text-decoration:none;color:#fff;cursor:pointer;pointer-events:auto;word-break:keep-all;-webkit-tap-highlight-color:transparent}
+#title .tbig small{margin:0;font-size:12.5px;font-weight:700;color:inherit;opacity:.92}
+#title .todaylink.tbig,#title .allbtn{background:#26437f;border:1.5px solid #9db9f2}   /* 눈에 띄는 색은 「출근하기」 하나만 */
+#title .tbig:active,.drivebtn:active{transform:scale(.98)}
+#title .chaptercard{width:min(100%,360px);box-sizing:border-box;margin-top:12px}
+#chapterDuty .chaptercard{width:100%;max-width:none;margin:0 0 8px}
+#title .best{margin-top:14px;font-size:13.5px}
+#title .vertag{margin-top:6px;font-size:12px}
+.tm-h,.tsec-h{display:flex;align-items:center;justify-content:flex-start;gap:10px;margin:0 0 12px}
+.tm-h b,.tsec-h b{font-size:17px;font-weight:900;color:#fff}
+.tback{flex:none;min-height:44px;padding:8px 14px;border-radius:13px;border:1.5px solid rgba(160,190,255,.55);background:rgba(120,160,255,.16);color:#fff;font:inherit;font-size:14px;font-weight:800;cursor:pointer;pointer-events:auto}
+.t-menu .thub{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:100%;max-width:560px;margin:0 auto}
+.t-menu .thub-t,.t-menu .thub-t[data-sec]{order:0;min-height:88px;flex-direction:column;gap:0;padding:10px 8px;border:1.5px solid rgba(150,185,255,.5);background:rgba(80,125,220,.20);text-decoration:none}
+.t-menu .thub-t.wide{grid-column:1/-1;min-height:66px}
+.t-menu .thub-t i,.t-menu .thub-t[data-sec] i{font-size:23px;margin:0 0 4px}
+.t-menu .thub-t b,.t-menu .thub-t[data-sec] b{font-size:16px;font-weight:900;letter-spacing:0;opacity:1;white-space:normal}
+.t-menu .thub-t small{display:block;font-size:12px;opacity:.88}
+.t-menu .thub-t.last{border-color:#ffd43b;box-shadow:0 0 0 1px #ffd43b}
+#titleCard[data-view="sec"] .tsec{border:0;background:none;padding:0;margin:0 auto;animation:none}
+#titleCard[data-view="sec"] .shpick small,#titleCard[data-view="sec"] .mpick small{font-size:12px;opacity:.88}
+#titleCard .foot{margin-top:10px}
+#title .views .drpick{flex:none;min-height:40px;padding:6px 14px;font-size:14px}
+@media (min-width:640px) and (min-height:521px){#titleCard{width:min(92vw,600px)}.t-menu .thub{grid-template-columns:repeat(3,minmax(0,1fr))}#title .workbtn,.drivebtn,.t-two,#title .chaptercard{width:min(100%,440px);max-width:440px}}
+@media (orientation:portrait) and (max-height:700px){#titleCard[data-view="home"]{padding:16px 16px 12px}#title .workbtn{margin-top:12px;padding:14px 14px 12px;font-size:26px}#title .tbig{min-height:60px}.t-menu .thub-t,.t-menu .thub-t[data-sec]{min-height:72px;padding:7px 6px}.t-menu .thub-t.wide{min-height:56px}}
+@media (max-height:520px) and (min-aspect-ratio:4/3){
+  #title #titleCard{display:block;width:min(96vw,820px);max-height:96vh;padding:12px 18px}
+  #title #titleCard[data-view="home"]{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:26px;align-items:center;padding:14px 22px}
+  #title #titleCard>*{grid-column:auto;grid-row:auto}
+  #title #titleCard h1{font-size:min(4.9vw,40px);letter-spacing:2px}
+  #title .workbtn{margin-top:0;padding:12px 16px 10px;font-size:25px}#title .tbig{min-height:54px;font-size:16px}.t-two{margin-top:9px}#title .best{margin-top:8px}#title .vertag{margin-top:2px}
+  .tm-h,.tsec-h{margin-bottom:8px}
+  .t-menu .thub{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;gap:8px}.t-menu .thub-t,.t-menu .thub-t[data-sec]{min-height:74px;padding:7px 6px}.t-menu .thub-t.wide{grid-column:auto;min-height:74px}.t-menu .thub-t i,.t-menu .thub-t[data-sec] i{font-size:19px}.t-menu .thub-t b,.t-menu .thub-t[data-sec] b{font-size:14.5px}.t-menu .thub-t small{font-size:11.5px}
+}
+/* 시작 화면: 큰 단추 하나 · 나머지는 글자 단추 · 기다리는 동안의 막대 */
+.bootcard{width:min(92vw,420px);box-sizing:border-box}
+.bootcard .em{height:auto;min-height:64px;object-fit:contain}
+.bootcard .primary.big{color:#10203f;background:linear-gradient(180deg,#ffe066,#ffc928);border:2px solid #fff3bf;font-size:22px;font-weight:900}
+.bootlinks{display:flex;justify-content:center;gap:8px;margin-top:12px}
+.blink{min-height:44px;padding:8px 12px;border:0;background:none;color:#bcd4ff;font:inherit;font-size:14px;font-weight:700;text-decoration:underline;text-underline-offset:4px;cursor:pointer;pointer-events:auto}
+.bootwait{display:none;margin-top:22px;color:#fff}.bootwait b{display:block;font-size:19px;font-weight:900}.bootwait small{display:block;margin-top:5px;font-size:13.5px;color:#cfe0ff}
+.boot.wait .bootwait{display:block}.boot.wait #btnBoot,.boot.wait .bootnote,.boot.wait .bootlinks{display:none}
+.bootbar{height:8px;margin-top:16px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}.bootbar i{display:block;width:3%;height:100%;border-radius:4px;background:#ffd43b;transition:width .25s}
+.boot.ready .bootbar{visibility:hidden}
+.bootcard .em:not([src]){visibility:hidden}
+.drivebtn em{font-style:normal}
+#titleCard{color-scheme:dark}
+#chapterDuty .chaptercard{width:100%!important;max-width:none!important}
+#titleCard .tsec .shpicks+.mgroups{margin-top:10px}
+#titleCard .tsec-h{position:sticky;top:-23px;z-index:2;margin:0 -4px 8px;padding:6px 4px;background:rgba(12,20,40,.97)}
+/* 배우기·도감: 여덟 가지를 같은 크기 칸으로 */
+#titleCard .tsec[data-sec="learn"] .mg-more,#titleCard .tsec[data-sec="learn"] .titlelinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 8px;padding:0}
+#titleCard .tsec[data-sec="learn"] .mpick,#titleCard .tsec[data-sec="learn"] .titlelinks a{display:flex;align-items:center;justify-content:center;min-height:54px;margin:0;padding:6px 8px;border:1.5px solid rgba(150,185,255,.5);border-radius:14px;background:rgba(80,125,220,.20);color:#fff;font-size:15px!important;font-weight:800;line-height:1.2;text-align:center;text-decoration:none;word-break:keep-all;opacity:1}
+#titleCard .tsec[data-sec="set"] .views button{min-height:40px}
+#title .titlelinks #lnkFull{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px}

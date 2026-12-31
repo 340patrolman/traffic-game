@@ -1,4 +1,4 @@
-// 사람 모델 — 교통경찰 · 어린이 · 영유아 · 어른 · 어르신. 모양은 전부 우리가 코드로 빚었다(tools/people-bake.py → js/people-data.js).
+// 사람 모델 — 교통경찰 · 어린이 · 영유아 · 어른 · 어르신. 모양은 전부 우리가 코드로 빚었다(tools/people-bake.py → js/people-data.js · 교실 사람은 js/people-kids.js).
 //
 // 규칙(CLAUDE.md)
 //  · 외부 모델·그림 0. 자료는 js 안에 base64 로 심겨 있다 → 네트워크 요청 0 · file:// 실행 그대로. 로더(GLTFLoader)도 쓰지 않는다.
