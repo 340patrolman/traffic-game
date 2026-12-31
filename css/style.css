@@ -2531,3 +2531,10 @@ body.menu-paused #stopWork{display:none}
 .bootwait{display:none;margin-top:22px;color:#fff}.bootwait b{display:block;font-size:19px;font-weight:900}.bootwait small{display:block;margin-top:5px;font-size:13.5px;color:#cfe0ff}
 .boot.wait .bootwait{display:block}.boot.wait #btnBoot,.boot.wait .bootnote,.boot.wait .bootlinks{display:none}
 .bootbar{height:8px;margin-top:16px;border-radius:4px;background:rgba(255,255,255,.16);overflow:hidden}.bootbar i{display:block;width:3%;height:100%;border-radius:4px;background:#ffd43b;transition:width .25s}
+.boot.ready .bootbar{visibility:hidden}
+.bootcard .em:not([src]){visibility:hidden}
+.drivebtn em{font-style:normal}
+#titleCard{color-scheme:dark}
+#chapterDuty .chaptercard{width:100%!important;max-width:none!important}
+#titleCard .tsec .shpicks+.mgroups{margin-top:10px}
+#titleCard .tsec-h{position:sticky;top:-23px;z-index:2;margin:0 -4px 8px;padding:6px 4px;background:rgba(12,20,40,.97)}

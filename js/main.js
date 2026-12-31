@@ -517,7 +517,7 @@
       var at9 = TG.PlaceKey ? TG.PlaceKey.param() : null; if (at9) { hud.showTouch(true); showTitle(); TG.PlaceKey.load(function () { G.startAt(at9); }); return; }   // 🔗 ?at= 로 열면 인트로 없이 그 교차로에서 순찰   // 🏫 ?class= 로 열면 인트로 없이 그 교실(설정의 교실 QR·주소)
       startIntro();
     }
-    BOOT.bar(100, '');
+    BOOT.bar(100, ''); box.classList.add('ready');
     if (early.on) {   // 예고편이 나오는 중에 다 지었다 — 하던 예고편을 그대로 이어 간다
       early.off(); early.on = false; G.bootGated = true; G.state = 'intro'; intro.t = 0; intro.done = false;
       hud.hideTitle(); hud.hideEnd(); hud.showHud(false); hud.showTouch(false); warmUp(); return;
@@ -663,7 +663,7 @@
     if ($('btnClassHub')) input.bindTap($('btnClassHub'), function () { if (G.classLv) G.classLv.hub(); });   // 🎖 교실 성장판(세 교실 레벨 · 남은 미션)
     // 🎬 운전 고르기(v0.10.204) — 소유자 「게임 운전도 되도록이면 조작은 자동운전으로」: 처음 값은 자동. 직접 운전을 고르면 전과 같다(캠페인 지금 장)
     var driveNow = function () { return TG.save.get('drive', 'auto') === 'self' ? 'self' : 'auto'; }, paintDrive = function () { var d = driveNow(); [].forEach.call(document.querySelectorAll('.drpick'), function (b) { b.classList.toggle('sel', b.getAttribute('data-drive') === d); }); var sm = $('btnStart').querySelector('small'); if (d === 'auto' && sm) sm.textContent = '운전은 자동 · 시범 보고 직접 단속과 사고 조치'; else if (G.campaign) G.campaign.paint();
-      var bd = $('btnDrive'); if (bd) bd.innerHTML = (d === 'auto' ? '🤖 운전 <b>자동</b>' : '🕹 운전 <b>직접</b>') + '<span>' + (d === 'auto' ? '직접으로' : '자동으로') + ' 바꾸기</span>';
+      var bd = $('btnDrive'); if (bd) bd.innerHTML = '<em>' + (d === 'auto' ? '🤖 운전 <b>자동</b>' : '🕹 운전 <b>직접</b>') + '</em>' + '<span>' + (d === 'auto' ? '직접으로' : '자동으로') + ' 바꾸기</span>';
       var cc = $('chapterCard'), to = $(d === 'self' ? 'chapterHome' : 'chapterDuty'); if (cc && to && cc.parentNode !== to) to.appendChild(cc); };   // 이번 장 카드: 직접 운전이면 「출근하기」가 여는 장이라 첫 화면에, 자동이면 「근무 고르기」 맨 위에(v0.10.217)
     G.paintDrive = paintDrive;
     [].forEach.call(document.querySelectorAll('.drpick'), function (b) { input.bindTap(b, function () { TG.save.set('drive', b.getAttribute('data-drive')); paintDrive(); TG.audio.ui && TG.audio.ui(); }); });
