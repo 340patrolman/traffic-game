@@ -251,7 +251,19 @@ TG.Inflow = function (G, scene, ox, oz) {
     return false;
   }
   function close(c, o, l) { var de = c.e - o.e, dz = c.z - o.s; return Math.abs(de * o.fe + dz * o.fs) < l && Math.abs(-de * o.fs + dz * o.fe) < 2; }   // 같은 줄에 붙어 있나
+  // 두 줄이 한 자리로 모이는 곳(v0.10.218): 안에 있는 쪽이 다 지나가야 다른 쪽이 들어온다. 오래 기다리면 차례를 넘긴다 → 차끼리 겹치지 않게
+  function zips(X, dt) {
+    X.def.zip.forEach(function (Z, zi) {
+      var T = X.zipS[zi] || (X.zipS[zi] = { w: [0, 0], shut: [false, false], at: {} }), occ = [0, 0], wt = [0, 0];
+      X.cars.forEach(function (c) { var g = Z.a.test(c.k) ? 0 : Z.b.test(c.k) ? 1 : -1; if (g < 0) return; var L = T.at[c.k]; if (L === undefined) { var q = 0, w = X.ways[c.k].w; for (; q < w.len; q += 0.5) { at(w, q, O); if (O.fs < 0.3 && O.s <= Z.z[g] && Math.abs(O.e) < 24) break; } L = T.at[c.k] = q; }
+        var d = L - c.s - c.len / 2; c.zd = c.zd || []; c.zd[zi] = d; if (d < -0.3 && c.z - c.len / 2 < Z.z[g] + 0.5 && c.z + c.len / 2 > Z.end && c.e > Z.e) occ[g]++; else if (d >= -0.3 && d < 2.6) wt[g] = 1; });
+      for (var g = 0; g < 2; g++) { T.w[g] = wt[g] ? T.w[g] + dt : 0; } for (g = 0; g < 2; g++) T.shut[g] = occ[1 - g] > 0 || (T.w[1 - g] > 6 && T.w[1 - g] > T.w[g]);
+      if (X.ph === 1 && X.layT === undefined && zi === 0) { T.shut = [true, occ[0] > 0]; return; }   // 막기 바로 전: 이미 들어와 있던 줄부터 비운다
+      if (!occ[0] && !occ[1] && T.shut[0] && T.shut[1]) T.shut[T.w[0] > T.w[1] ? 0 : 1] = false;
+    });
+  }
   function step(X, dt) {
+    if (X.def.zip) zips(X, dt);
     if (X.wait) { X.waitT += dt; if (X.waitT > (X.def.waitMax || 24) || !X.def.wait(X)) X.wait = false; else X.clock -= dt; }   // 갇힌 차가 빠질 때까지 신호는 그 자리
     var i, c, W; X.clock += dt; var sg = X.def.sig(X.clock, X.ph); X.sg = sg;
     for (i = 0; i < X.cars.length; i++) {
@@ -263,6 +275,8 @@ TG.Inflow = function (G, scene, ox, oz) {
         if (open && X.def.hold && X.def.hold(c, X.ph, W, X)) open = false;
         if (!open && d < g) { g = Math.max(0.05, d); vL = 0; }
       }
+      if (X.def.zip) for (var zi = 0; zi < X.def.zip.length; zi++) { var Z = X.def.zip[zi], zg = Z.a.test(c.k) ? 0 : Z.b.test(c.k) ? 1 : -1; if (zg < 0 || !X.zipS[zi].shut[zg] || !c.zd) continue; var zd = c.zd[zi]; if (zd > -0.3 && zd < g && c.v * c.v / 9 < zd + 0.6) { g = Math.max(0.05, zd); vL = 0; } }
+      if (X.gateOn && W.arm === 'S' && c.e > 6.6 && c.e < 9.9 && c.z > -61) { var gz = c.z + 61 - c.len / 2; if (gz < g) { g = Math.max(0.05, gz); vL = 0; } }   // 셋째 차로를 가로막은 라바콘
       var out = X.ph === 1 && c.s > (W.stop || 0), am = out ? 3.4 : 2.1;   // 막은 뒤 교차로를 비우는 차는 바짝 붙어 빠진다
       var need = 1.7 + Math.max(0, c.v * (out ? 0.7 : W.gapT || 1.05) + c.v * (c.v - vL) / 4.6), acc = am * (1 - Math.pow(c.v / Math.max(0.2, v0), 4) - Math.pow(need / Math.max(0.3, g), 2));
       c.a = clamp(acc, -6.5, am); if (g < 0.5) c.a = -9;
@@ -338,22 +352,29 @@ TG.Inflow = function (G, scene, ox, oz) {
       gap: { Nl0: 2.0, Nl1: 2.0 }, jam: /^Nl/, clock1: 0,
       cones: function () { var l = row([-2.5, -96], [-3.45, -86], 5).concat(row([-3.45, -81], [-3.45, -33], 6)), r = row([-9.9, -96], [-9.2, -86], 5).concat(row([-9.2, -81], [-9.2, -33], 6)), o = []; for (var i = 0; i < l.length; i++) o.push(l[i], r[i]); return o; },
       cop: [[-40, -1.7], [-40, -8]] },
-    // 신세계 앞: 우회전해 나온 차가 빠질 자리를 사선으로 만든다
-    store: { stage: 'sm', T: 50, tc: 12, warm: 60, ways: function () {
+    // 백화점 앞(v0.10.218 · 소유자 2026-12-31): 서초역 쪽(남) 바깥 직진차로를 막고 삼호가든 쪽(동) 우회전부터 보낸다. ph 1 = 직진 2개 차로만 · ph 2 = 가로 라바콘 둘을 걷어 3개 차로
+    store: { stage: 'sm', T: 76, tc: 12, t2: 48, warm: 60, ways: function () {
         var w = {}, k; for (k = 0; k < 3; k++) w['S' + k] = { arm: 'S', w: way([[sLane(k), RUN], [sLane(k), -RUN]]) };
         w.Q4 = { arm: 'S', pr: 1, w: way([[sLane(3), RUN], [sLane(3), -30], ['m', sLane(4), -58], [sLane(4), -128], ['m', sLane(5), -146], [sLane(5), -160], ['q', sLane(5), -172, 34, -172]]) };
         w.Q5 = { arm: 'S', pr: 1, w: way([[sLane(3), RUN], [sLane(3), -34], ['m', sLane(5), -72], [sLane(5), -160], ['q', sLane(5), -172, 34, -172]]) };
-        w.Qn = { arm: 'S', w: way([[sLane(3), RUN], [sLane(3), 24], ['m', sLane(2), -26], [sLane(2), -92], ['m', sLane(5), -128], [sLane(5), -160], ['q', sLane(5), -172, 34, -172]]) };
+        w.Qx = { arm: 'S', pr: 1, w: way([[sLane(3), RUN], [sLane(3), -30], ['m', sLane(4), -58], [sLane(4), -RUN]]) };                          // 막을 때 이미 들어와 있던 줄: 앞 사거리로 곧게 빠진다(그림)
+        w.S3 = { arm: 'S', w: way([[sLane(3), RUN], [sLane(3), -RUN]]) };                                                                      // 맨 바깥 차로: 정지선에서 막혀 기다린다
+        w.Qn = { arm: 'S', pr: 1, w: way([[sLane(2), RUN], [sLane(2), -98], ['m', sLane(5), -134], [sLane(5), -160], ['q', sLane(5), -172, 34, -172]]) };   // 셋째 차로가 열리면 지나가서 백화점으로
         w.R = { arm: 'E', turn: 'r', v: 6, w: way([[RUN, -18.15], [52, -18.15], ['q', 17, -18.15, 14.85, -54], ['m', sLane(3), -76], ['m', sLane(2), -96], [sLane(2), -RUN]]) };
         w.Rn = { arm: 'E', turn: 'r', v: 7.5, pr: 2, w: way([[RUN, -18.15], [52, -18.15], ['q', 17, -18.15, 14.85, -54], [14.85, -RUN]]) };
         for (k = 2; k < 5; k++) w['N' + k] = { arm: 'N', w: way([[-4.65 - LW * k, -RUN], [-4.65 - LW * k, RUN]]) };
         w.E0 = { arm: 'E', w: way([[RUN, -11.55], [-RUN, -11.55]]) }; return stops(w); },
-      feed: [[['S0', 5], ['S1', 5], ['Q4', 3.2], ['Q5', 3.2], ['R', 2.6], ['N2', 6], ['N3', 6]], [['S0', 5], ['S1', 5], ['Qn', 6], ['Rn', 2.7], ['N2', 6], ['N3', 6]]],
+      feed: [[['S0', 5], ['S1', 5], ['Q4', 3.2], ['Q5', 3.2], ['R', 2.6], ['N2', 6], ['N3', 6]], [['S0', 4], ['S1', 4], ['S2', 5], ['S3', 6], ['Rn', 2.7], ['N2', 6], ['N3', 6]], [['S0', 4], ['S1', 4], ['S2', 6], ['Qn', 13], ['S3', 6], ['Rn', 2.7], ['N2', 6], ['N3', 6]]],
       sig: (function () { var a = cyc([[17, { S: 'green', N: 'green' }], [3, { S: 'yellow', N: 'yellow' }], [6, { E: 'green' }], [2, { E: 'yellow' }]]); return function (t) { return a(t); }; })(),
-      cap: function (c, ph) { if (c.k[0] === 'Q' && c.e > 13 && c.z < -40) return ph ? (c.z < -118 ? 3.6 : 0) : c.z < -120 ? 0.35 : 0.8; return 0; },
-      swap: function (c) { return c.k === 'R' && c.w.len && c.z > -52 ? 'Rn' : (c.k === 'Q4' || c.k === 'Q5') && c.z > 24 ? 'Qn' : null; },
-      cones: function () { return row([10.1, -31], [13.1, -60], 4.2).concat(row([13.2, -65], [13.2, -86], 5.2)); },
-      zone: [[10.4, -33], [13.2, -60], [13.2, -33]], cop: [[-52, 11.9], [-52, 20]] },
+      cap: function (c, ph) { if (c.k[0] === 'Q' && c.e > 13 && c.z < -40) return ph ? (c.z < -150 && c.k !== 'Qx' ? 5.5 : 9) : c.z < -120 ? 0.35 : 0.8; return 0; },
+      // 셋째 차로: 가로 라바콘 앞에 세 대까지만 들어와 서고, 나머지는 정지선에서 기다린다(교차로 안에 서지 않게). 맨 바깥 차로는 늘 정지선
+      hold: function (c, ph, W, X) { if (!ph) return false; if (c.k === 'S3' || (c.k === 'Rn' && X.layT === undefined)) return true; if (ph !== 1 || (c.k !== 'S2' && c.k !== 'Qn')) return false; if (!X.done) return true; var n = 0; X.cars.forEach(function (o) { if (Math.abs(o.e - sLane(2)) < 1.6 && o.z < 27 && o.z > -66 && o.fs < 0) n++; }); return n >= 3; },
+      swap: function (c) { return c.k === 'R' && c.z > -52 ? 'Rn' : (c.k === 'Q4' || c.k === 'Q5') && c.z > 31 ? 'S3' : c.k === 'Q4' && c.z > -124 ? 'Qx' : null; },
+      clear: function (X) { return !X.cars.some(function (c) { return ((c.k === 'Qx' || c.k === 'Q5' || c.k === 'S2') && c.z < 28 && c.z > -100 && c.e < 13.8) || (c.k === 'R' && c.z < -50 && c.z > -108); }); },   // 막을 자리에 남은 차가 다 빠진 뒤에 놓는다
+      gate: [8, 9],
+      zip: [{ a: /^R/, b: /^Q[45x]/, z: [-37, -32], end: -62, e: 11.8 }, { a: /^Q4/, b: /^Q5/, z: [-125, -122], end: -150, e: 14 }],   // 우회전해 나온 차와 백화점 줄이 만나는 자리 · 백화점 줄 둘이 한 줄이 되는 자리
+      cones: function () { return row([13.0, -31], [10.1, -57.4], 4.42).concat([[9.95, -60.6], [8.45, -62.2], [6.98, -63]], row([9.9, -65.4], [9.9, -90.6], 4.2)); },
+      zone: [[16.4, -94], [10.2, -94], [10.2, -60], [13.4, -33], [16.4, -50]], cop: [[-60, 11.6], [-60, 20]] },
     // 고속터미널사거리: 차가 폭증하면 고가 밑 좌회전 2개 차로를 막는다
     terminal: { stage: 'gt', T: 54, tc: 12, warm: 34, ways: function () {
         var w = {}, k; for (k = 0; k < 2; k++) { w['Nl' + k] = { arm: 'N', turn: 'l', w: way([[-4.65 - LW * k, -RUN], [-4.65 - LW * k, -18], ['q', -4.65 - LW * k, sLane(k), 24, sLane(k)], [RUN, sLane(k)]]) }; w['Nm' + k] = { arm: 'N', w: way([[-4.65 - LW * k, -RUN], [-4.65 - LW * k, -150 + k * 14], ['m', -4.65 - LW * 2, -112 + k * 14], [-4.65 - LW * 2, RUN]]) }; }
@@ -379,7 +400,7 @@ TG.Inflow = function (G, scene, ox, oz) {
     return m;
   }
   function reset(X) {
-    X.cars.forEach(drop); X.cars = []; X.ft = {}; X.ph = X.def.tc < 0 ? 1 : 0; X.t = 0; X.clock = 0; X.wait = false; serial = 0;
+    X.cars.forEach(drop); X.cars = []; X.ft = {}; X.ph = X.def.tc < 0 ? 1 : 0; X.t = 0; X.clock = 0; X.wait = false; X.layT = undefined; X.zipS = []; X.gateOn = X.done = false; serial = 0;
     X.cone.forEach(function (c) { c.on = X.def.tc < 0; c.a = c.on ? 1 : 0; });
     // 길에 차를 미리 깔고 잠깐 돌려 자리를 잡는다
     X.def.feed[Math.min(X.ph, X.def.feed.length - 1)].forEach(function (f) { var w = X.ways[f[0]].w, gap = 7 + f[1] * 3.4; for (var s1 = 8 + (f[1] * 5) % 9; s1 < w.len - 12; s1 += gap) { at(w, s1, O); var ok = !X.def.jam || X.def.jam.test(f[0]) || Math.abs(O.e) > 30 || Math.abs(O.s) > 30; for (var j = 0; j < X.cars.length && ok; j++) if (close(X.cars[j], O, 7.5)) ok = false; if (ok) addCar(X, f[0], s1, 2); } });
@@ -402,7 +423,7 @@ TG.Inflow = function (G, scene, ox, oz) {
   function sync(X, dt) {
     var i, c, cx = G.camera.position.x - ox, cy = G.camera.position.y, cz = G.camera.position.z - oz; for (i = 0; i < X.cars.length; i++) { c = X.cars[i]; var d2 = (c.e - cx) * (c.e - cx) + (c.z - cz) * (c.z - cz) + cy * cy, gm = d2 < 2600 ? c.m.userData.near : c.m.userData.far; if (c.m.geometry !== gm) c.m.geometry = gm; c.m.castShadow = d2 < 19600; c.m.position.set(c.e, 0, c.z); c.m.rotation.y = Math.atan2(c.fe, c.fs); }
     for (i = 0; i < X.cone.length; i++) { c = X.cone[i]; c.a += ((c.on ? 1 : 0) - c.a) * Math.min(1, dt * 7); c.m.visible = c.on; c.m.position.y = (1 - c.a) * 1.6; }
-    var all = X.cone.every(function (q) { return q.on; }); if (X.zone) X.zone.visible = all;
+    var all = X.cone.every(function (q, i) { return q.on || (X.ph === 2 && X.def.gate.indexOf(i) >= 0); }); if (X.zone) X.zone.visible = all;
     for (var a in X.st.heads) { var s = X.sg ? X.sg[a] : 'red'; X.st.heads[a].forEach(function (m) { if (m.userData.s !== s) { m.userData.s = s; m.material.map = headTex(s); } }); }
   }
   // 한 번에 조금씩. 돌아오는 값: { ph, t, looped }
@@ -410,11 +431,14 @@ TG.Inflow = function (G, scene, ox, oz) {
     var X = now; if (!X) return null; var looped = false; dt *= 1.35; X.t += dt;   // 조금 빠르게 본다(그림)
     if (X.t > X.def.T) { reset(X); looped = true; }
     if (X.def.tc >= 0 && X.t > X.def.tc) {
-      if (!X.ph) { X.ph = 1; X.ft = {}; if (X.def.clock1 !== undefined) X.clock = X.def.clock1; X.wait = !!X.def.wait; X.waitT = 0; if (X.ways.Q4) X.ways.Q4.pr = X.ways.Q5.pr = 3; if (X.def.swap) X.cars.forEach(function (c) { var k = X.def.swap(c); if (k) { var s = near(X.ways[k].w, c.e, c.z); c.k = k; c.w = X.ways[k].w; c.s = s; } }); }
-      X.cone.forEach(function (c, i) { if (c.on || X.t < X.def.tc + 0.4 + i * 0.3) return; for (var j = 0; j < X.cars.length; j++) { var o = X.cars[j], ex = c.p[0] - o.e, ez = c.p[1] - o.z; if (Math.abs(ex * o.fe + ez * o.fs) < o.len / 2 + 1 && Math.abs(-ex * o.fs + ez * o.fe) < 1.12) return; } c.on = true; });
+      if (!X.ph) { X.ph = 1; X.ft = {}; if (X.def.clock1 !== undefined) X.clock = X.def.clock1; X.wait = !!X.def.wait; X.waitT = 0; if (X.ways.Q4) X.ways.Q4.pr = X.ways.Q5.pr = 3; if (X.def.swap) X.cars.forEach(function (c) { var k = X.def.swap(c); if (k) { var s = near(X.ways[k].w, c.e, c.z); c.k = k; c.w = X.ways[k].w; at(c.w, s, O); c.s = s + (c.e - O.e) * O.fe + (c.z - O.s) * O.fs; c.zd = null; } }); }
+      if (X.layT === undefined && (!X.def.clear || X.def.clear(X))) X.layT = X.def.clear ? X.t : X.def.tc;
+      if (X.def.t2 && X.ph === 1 && X.t > X.def.t2) { X.ph = 2; X.ft = {}; }   // 덜 몰리면 셋째 차로를 연다
+      X.cone.forEach(function (c, i) { if (X.ph === 2 && X.def.gate.indexOf(i) >= 0) { if (X.t > X.def.t2 + 0.6 * (1 + X.def.gate.indexOf(i))) c.on = false; return; } if (c.on || X.layT === undefined || X.t < X.layT + 0.4 + i * 0.3) return; for (var j = 0; j < X.cars.length; j++) { var o = X.cars[j], ex = c.p[0] - o.e, ez = c.p[1] - o.z; if (Math.abs(ex * o.fe + ez * o.fs) < o.len / 2 + 1 && Math.abs(-ex * o.fs + ez * o.fe) < 1.12) return; } c.on = true; });
     }
+    X.gateOn = !!(X.def.gate && X.ph && X.def.gate.some(function (i) { return X.cone[i].on; })); X.done = X.cone.every(function (c, i) { return c.on || (X.ph === 2 && X.def.gate.indexOf(i) >= 0); });
     var n = Math.max(1, Math.ceil(dt / 0.05)); for (var q = 0; q < n; q++) step(X, dt / n);
-    sync(X, dt); return { ph: X.ph, t: X.t, looped: looped, done: X.cone.every(function (c) { return c.on; }), sg: X.sg };
+    sync(X, dt); return { ph: X.ph, t: X.t, looped: looped, done: X.done, sg: X.sg };
   };
   self.cop = function () { return now && now.def.cop; };
   self.info = function () { return now && { t: +now.t.toFixed(1), ph: now.ph, cars: now.cars.length, box: self.boxCount(), cones: now.cone.filter(function (c) { return c.on; }).length + '/' + now.cone.length, sg: now.sg && (now.sg.N + ' ' + now.sg.W + ' ' + now.sg.S + ' ' + now.sg.E) }; };
