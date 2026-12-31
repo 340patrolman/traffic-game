@@ -14,8 +14,8 @@ TG.SiteDuty = function (L, ui, site) {
   function W(a, l) { return { x: F[0] * a + R[0] * l, z: F[1] * a + R[1] * l }; }
   function put(o, a, l) { var p = W(a, l); o.x = p.x; o.z = p.z; }
   var I = this.input = { x: 0, y: 0, gas: 0, brk: 0, yaw: 0, pit: 0 }, C = flow.CONES, N = C.length, mineN = C.filter(function (c) { return c.g === 'me'; }).length, CAP = Math.min(8, mineN);
-  var ST0 = SITE.start, NOW = null, lastSig = '', b0 = null, hearts = 3, nearT = 0, safe = true, done = [], placed = 0, carry = 0, act = null, can = '', target = null, room = 0;
-  self.site = site; self.total = N; self.arm = D.arm; self.text = D.text;
+  var ST0 = SITE.start, NOW = null, lastSig = '', b0 = null, hearts = 3, nearT = 0, safe = true, done = [], placed = 0, carry = 0, act = null, can = '', target = null, room = 0, GT = SITE.gate, want = false;   // GT = 덜 몰리면 걷는 가로 라바콘(백화점 앞)
+  self.site = site; self.total = N; self.arm = D.arm; self.text = D.text; self.hands = D.hands;
 
   // ───── 신호 한 바퀴마다 세기 ─────
   function sums() { return D.rows.map(function (r) { var n = 0; for (var k in flow.stat.by) if (r.re.test(k)) n += flow.stat.by[k]; return n; }); }
@@ -97,6 +97,7 @@ TG.SiteDuty = function (L, ui, site) {
 
   // ───── 라바콘 ─────
   function lay(p, i) { done[i] = true; placed++; PP.cones.push({ x: C[i].x, y: 0, z: C[i].z, h: (i * 1.7) % 1.5 }); flow.obstacles.push({ x: C[i].x, z: C[i].z, r: 0.2 }); flow.closed = Math.max(placed, flow.closed); p.n = Math.max(0, p.n - 1); ui.sound('cone'); ui.cones(placed); }
+  function lift1(i) { done[i] = false; placed--; [PP.cones, flow.obstacles].forEach(function (L1) { for (var k = L1.length - 1; k >= 0; k--) if (L1[k].x === C[i].x && L1[k].z === C[i].z) L1.splice(k, 1); }); o3.n++; ui.sound('cone'); ui.cones(placed); }
   function mineLeft() { var n = 0; C.forEach(function (c, i) { if (c.g === 'me' && !done[i]) n++; }); return n; }
   function nextOf(g) { for (var i = 0; i < N; i++) if (C[i].g === g && !done[i]) return i; return -1; }
   function placing() {
@@ -116,11 +117,11 @@ TG.SiteDuty = function (L, ui, site) {
   function enter() {
     st = 'place'; stT = 0; self.fast = false; I.yaw = 0; I.pit = 0; put(me, D.enter[0], D.enter[1]); me.h = HF; me.v = 0; me.y = 0; yaw = HF; put(car2, A(car1) - 7.6, D.bay[1]); car2.hazard = true; car2.show && car2.show(true);
     pal.show(true); put(pal, D.guard[0], D.guard[1]); pal.y = 0; pal.h = HF + Math.PI; pal.n = 0; pal.job = 'guard'; o3.show(true); put(o3, D.o3[0], D.o3[1]); o3.y = 0; o3.h = D.o3h === undefined ? HF : D.o3h; o3.n = C.filter(function (c) { return c.g === 'pal'; }).length; o3.job = 'lay'; o3.k = -1;
-    guard(true); me.show(false); o3.show(false); if (D.late) { flow.closed = 1; pal.show(false); } for (var q = 0; q < (D.late ? 2600 : 1500); q++) { obst(); flow.step(1 / 12); if (q > 24 && !flow.cars.some(function (c) { return !c.w.ramp && D.busy(c, A(c), Lt(c)); })) break; } self.drained = q; [me, pal, o3].forEach(function (p) { p.show(true); });
+    guard(true); me.show(false); o3.show(false); if (GT) flow.closed = 1; if (D.late) { flow.closed = 1; pal.show(false); } for (var q = 0; q < (D.late ? 2600 : 1500); q++) { obst(); flow.step(1 / 12); if (q > 24 && !flow.cars.some(function (c) { return !c.w.ramp && D.busy(c, A(c), Lt(c)); })) break; } self.drained = q; [me, pal, o3].forEach(function (p) { p.show(true); });
     var e = W(D.enter[0] - 4, D.enter[1]), g = W(D.enter[0] + 6, D.enter[1]); CP.set(e.x, 2, e.z); CL.set(g.x, 1.1, g.z); ui.mode('walk'); ui.toast(D.text.guard);
   }
-  function guard(on) { self.guarding = on; if (D.useHold) flow.hold = on ? 'hand' : null; }
-  function begin() { st = 'signal'; stT = 0; NOW = { n: 0, stuck: 0, rows: D.rows.map(function () { return 0; }) }; b0 = null; lastSig = flow.sig[D.mark]; me.v = 0; ring.visible = false; target = null; I.yaw = wrap(yaw + I.yaw - D.view); yaw = D.view; I.back = 1; flow.hold = null; ui.mode('signal'); ui.toast('이제 손으로 차를 세우고 보내요'); }
+  function guard(on) { self.guarding = on; if (D.useHold) flow.hold = on || GT ? 'hand' : null; }
+  function begin() { st = 'signal'; stT = 0; NOW = { n: 0, stuck: 0, rows: D.rows.map(function () { return 0; }) }; b0 = null; lastSig = flow.sig[D.mark]; me.v = 0; ring.visible = false; target = null; I.yaw = wrap(yaw + I.yaw - D.view); yaw = D.view; I.back = 1; want = false; flow.hold = GT ? 'hand' : null; ui.mode('signal'); ui.toast(GT ? '지금은 직진 2개 차로만 보내요. 덜 몰리면 하나 더 열어요' : '이제 손으로 차를 세우고 보내요'); }
   this.act = function () {
     if (st === 'drive') { if (!(self.okPark && car1.v < 0.5)) return; car1.v = 0; car1.brake = false; car1.hazard = true; car1.ind = 0; car1.steer = 0; car1.pitch = car1.roll = 0; ui.fade(function () { st = 'trunk'; stT = 0; bay.visible = false; me.show(true); put(me, A(car1) - 0.4, D.curb + 0.7); me.h = HF + Math.PI; me.v = 0; ground(me); yaw = HF + Math.PI; I.yaw = 0; I.pit = 0; var p = W(A(car1) + 3.4, D.curb + 1.4), g = W(A(car1) - 5, D.curb + 0.2); CP.set(p.x, 2, p.z); CL.set(g.x, 1.1, g.z); ui.mode('walk'); }); return; }
     if (st === 'signal') { if (!D.live(flow.sig)) self.fast = !self.fast; return; }
@@ -142,15 +143,25 @@ TG.SiteDuty = function (L, ui, site) {
     if (o3.job === 'lay') {
       var i = nextOf('pal'); if (o3.k >= 0) { o3.at0 += dt; turn(o3, Math.atan2(C[o3.k].x - o3.x, C[o3.k].z - o3.z), dt); o3.crouch = Math.sin(Math.PI * cl(o3.at0 / 1.1, 0, 1)); if (o3.at0 > 0.55 && !done[o3.k]) lay(o3, o3.k); if (o3.at0 >= 1.1) { o3.crouch = 0; o3.k = -1; } return; }
       if (i < 0) { o3.job = 'rest'; return; } var c = C[i], al = [A(c) - 0.55, Lt(c) + (D.o3side || 0)]; o3.set('carry'); if (walkTo(o3, al[0], al[1], 1.6, dt)) { turn(o3, HF, dt); if (!flow.canPlace(i)) { o3.k = i; o3.at0 = 0; } }
-    } else if (o3.job === 'rest') { if (walkTo(o3, D.o3rest[0], D.o3rest[1], 1.6, dt)) { turn(o3, HF + Math.PI, dt); o3.set(D.o3act || 'idle'); } else o3.set('idle'); }
+    } else if (GT && o3.job === 'rest' && st === 'signal') gate(dt);
+    else if (o3.job === 'rest') { if (walkTo(o3, D.o3rest[0], D.o3rest[1], 1.6, dt)) { turn(o3, HF + Math.PI, dt); o3.set(D.o3act || 'idle'); } else o3.set('idle'); }
   }
 
+  // 셋째 차로 여닫기(소유자 2026-12-31 「3개차로나 2개차로만」): 신호를 받으면 2호차 경찰관이 가로 라바콘 두 개를 걷거나 다시 놓는다. 차는 그동안 정지선에서 기다린다
+  function gate(dt) {
+    var q = -1, a = D.gate; if (want) { if (done[GT[1]]) q = GT[1]; else if (done[GT[0]]) q = GT[0]; } else if (!done[GT[0]]) q = GT[0]; else if (!done[GT[1]]) q = GT[1];
+    if (o3.k >= 0) { o3.at0 += dt; o3.v = 0; turn(o3, Math.atan2(C[o3.k].x - o3.x, C[o3.k].z - o3.z), dt); o3.crouch = Math.sin(Math.PI * cl(o3.at0 / 1.1, 0, 1)); if (o3.at0 > 0.55 && !o3.did) { o3.did = true; if (o3.up) lift1(o3.k); else lay(o3, o3.k); } if (o3.at0 >= 1.1) { o3.crouch = 0; o3.k = -1; } return; }
+    if (q >= 0 && !want && GT.some(function (i) { return !done[i] && flow.canPlace(i); })) q = -1;   // 셋째 차로에 남은 차가 빠질 때까지 안쪽에서 기다린다
+    if (q >= 0) { o3.set(o3.n ? 'carry' : 'idle'); if (walkTo(o3, A(C[q]) + a.off, Lt(C[q]) + 0.35, 1.7, dt)) { o3.k = q; o3.at0 = 0; o3.up = want; o3.did = false; } }
+    else if (walkTo(o3, a.at, a.l, 1.7, dt)) { turn(o3, HF + Math.PI, dt); o3.set(want ? 'go' : 'stop'); } else o3.set(o3.n ? 'carry' : 'idle');
+    flow.hold = want && !done[GT[0]] && !done[GT[1]] && Lt(o3) > 10.2 ? null : 'hand';
+  }
   // ───── 손 신호 ─────
-  this.hand = function (go) { if (st !== 'signal') return; flow.hold = go ? null : 'hand'; me.set(go ? 'go' : 'stop'); ui.sound('whistle' + (go ? 2 : 1)); ui.hand(go); };
+  this.hand = function (go) { if (st !== 'signal') return; if (GT) want = go; else flow.hold = go ? null : 'hand'; me.set(go ? 'go' : 'stop'); ui.sound('whistle' + (go ? 2 : 1)); ui.hand(go); };
   function signal(dt) {
-    turn(me, D.face, dt); me.v = 0; if (me.act === 'idle' || me.act === 'carry') me.set(flow.hold ? 'stop' : 'go'); room += (SITE.room(flow) - room) * Math.min(1, dt * 2); ui.room(room); var g = D.live(flow.sig);
+    turn(me, D.face, dt); me.v = 0; var shut = GT ? !want : flow.hold; if (me.act === 'idle' || me.act === 'carry') me.set(shut ? 'stop' : 'go'); room += (SITE.room(flow) - room) * Math.min(1, dt * 2); ui.room(room); var g = D.live(flow.sig);
     if (tally()) { if (NOW.n >= 2) return self.finish(); ui.toast(NOW.n ? '좋아요. 신호 한 바퀴만 더 해요.' : '지금부터 신호 두 바퀴를 맡아요'); }
-    var X = D.text; ui.hint(!g ? X.red : room < 0.8 ? (flow.hold ? X.fullOk : X.full) : flow.hold ? X.free : X.flow); if (g) self.fast = false; ui.action(g ? '' : self.fast ? '보통 빠르기' : '시간 빨리 넘기기');
+    var X = D.text; ui.hint(!g ? X.red : room < 0.8 ? (shut ? X.fullOk : X.full) : shut ? X.free : X.flow); if (g) self.fast = false; ui.action(g ? '' : self.fast ? '보통 빠르기' : '시간 빨리 넘기기');
   }
   this.finish = function () {
     st = 'end'; stT = 0; self.fast = false; flow.hold = null; me.set('idle'); target = null; var n = NOW.n || 1, s1 = NOW.stuck / n, rows = D.rows.map(function (r, i) { return { name: r.name, a: ST0.rows[i], b: NOW.rows[i] / n }; }), okS = s1 < ST0.stuck * 0.6 || s1 < 0.6, okR = rows[0].b >= rows[0].a * (D.keep || 0.55), star = Math.max(1, (okS ? 1 : 0) + (okR ? 1 : 0) + (safe ? 1 : 0));
