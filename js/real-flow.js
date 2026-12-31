@@ -147,7 +147,7 @@ TG.RealFlow = function (o) {
   self.obstacles = [];
   self.walkers = [];      // 횡단보도 위의 사람 {x,z,r,person}
   function exitCap(c) { if (HW) return 99;   // 교차로를 나가 동쪽으로 갈 때: 앞 신호에 걸려 밀렸다 풀렸다 한다
-    if (c.x < 46 || c.fx < 0.7 || c.w.ramp) return 99; var q = (self.clock + 6) % 36; return q < 36 * self.jam ? (c.x > 58 ? 0.12 : 1.0) : 6.5;
+    if (c.x < 46 || c.fx < 0.7 || c.w.ramp || (self.closed && SITE && SITE.entry && c.z < -150)) return 99; var q = (self.clock + 6) % 36; return q < 36 * self.jam ? (c.x > 58 ? 0.12 : 1.0) : 6.5;
   }
   function think(c, dt) {
     var g = ahead(c), w = c.w, v0 = Math.min(w.v0 * c.vk, w.vm[clamp((c.s + c.v * 0.4) * 2 | 0, 0, w.N)]), gap = g.gap, lv = g.v, who = g.who, st = w.stop; if (c.sh && !HW) v0 = Math.min(v0, 9);
@@ -235,7 +235,7 @@ TG.RealFlow = function (o) {
   // i 번째 라바콘을 놓아도 되나: 그 자리와, 뒤에 갇힐 자리에 차가 없어야 한다('car' = 자리에 차 · 'trap' = 막는 차로에 남은 차가 있음)
   self.canPlace = function (i) {
     var q = self.CONES[i], k, c; for (k = 0; k < cars.length; k++) { c = cars[k]; if (c.w.ramp) continue; var dx = q.x - c.x, dz = q.z - c.z; if (Math.abs(dx * c.fx + dz * c.fz) < c.len / 2 + 0.5 + c.v * 1.2 && Math.abs(-dx * c.fz + dz * c.fx) < c.wid / 2 + 0.35) return 'car'; }
-    if (SITE) { for (k = 0; k < cars.length; k++) if (!cars[k].w.ramp && SITE.trap && SITE.trap(i, q, cars[k])) return 'trap'; return ''; }
+    if (SITE) { for (k = 0; k < cars.length; k++) if (!cars[k].w.ramp && SITE.trap && SITE.trap(i, q, cars[k], self)) return 'trap'; return ''; }
     if (q.g !== 'side') for (k = 0; k < cars.length; k++) { c = cars[k]; if (c.w.ramp || c.fx < 0.5) continue; var x1 = c.x + c.len / 2; if (x1 > -76 && c.x - c.len / 2 < q.x && c.z + c.wid / 2 > 13.3 && c.z - c.wid / 2 < 15.9 && (q.g !== 'diag' || i > 2)) return 'trap'; } return '';
   };
   // 라바콘 17개: 사선 10 · 사선 끝과 정지선 사이 1(경찰관 왼쪽 차선 위) · 정지선 앞 가로 3 · 우회전 차로 쪽 3 (소유자 2026-12-26 확정 모양)

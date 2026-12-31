@@ -846,7 +846,7 @@ TG.Show = function (G) {
     west: [[24, -92, 2, BLU], [3, 3, 5, RED, 0], [17, -56, 3, YEL, 1], [3, 3, 5, GRN, 'N:green']],
     signal: [[4, -22, 5.2, GRN, 'go'], [4, -22, 5.2, RED, 'cut']],
     north: [[-96, -6, 3, BLU], [6, 4, 5, RED, 0], [-60, 3, 3, YEL, 1], [6, 6, 5, GRN, 'N:greenLeft']],
-    store: [[-132, 22, 3, BLU], [-58, 14, 5, RED, 0], [-19, 48, 3, BLU], [-54, 8, 3, YEL, 1], [-88, 18, 3, GRN, 1]],
+    store: [[-150, 22, 3, BLU, 0], [-58, 14, 5, RED, 0], [-19, 48, 3, BLU, 0], [-36, 17, 0.6, YEL, 'two'], [-92, 20, 4, GRN, 1], [-34, -4, 0.6, BLU, 1], [-26, 27, 4, GRN, 1], [-58, -2, 1, YEL, 'two'], [-58, -2, 1, GRN, 'three']],
     terminal: [[-110, -14, 3, BLU], [2, -4, 4, RED, 0], [-58, -12, 3, YEL, 1], [2, -8, 4, GRN, 'W:green']],
     end: [[17, -56, 3, YEL, 1]]
   };
@@ -860,9 +860,9 @@ TG.Show = function (G) {
     S.icop = false; inflowLabels({ ph: 0, t: 0, done: false, sg: { W: 'red' } });
   }
   function inflowLabels(R) {
-    S.il.forEach(function (q) { q.m.visible = q.ph === undefined ? true : q.ph === 'go' ? /^green/.test(R.sg.W) : q.ph === 'cut' ? R.sg.W === 'redLeft' || R.sg.W === 'yellowLeft' : q.ph === 0 ? !R.ph : typeof q.ph === 'string' ? !!(R.ph && R.done && R.sg[q.ph.split(':')[0]] === q.ph.split(':')[1]) : !!(R.ph && R.done); });
+    S.il.forEach(function (q) { q.m.visible = q.ph === undefined ? true : q.ph === 'go' ? /^green/.test(R.sg.W) : q.ph === 'cut' ? R.sg.W === 'redLeft' || R.sg.W === 'yellowLeft' : q.ph === 0 ? !R.ph : q.ph === 'two' ? R.ph === 1 && R.done : q.ph === 'three' ? R.ph === 2 && R.done : typeof q.ph === 'string' ? !!(R.ph && R.done && R.sg[q.ph.split(':')[0]] === q.ph.split(':')[1]) : !!(R.ph && R.done); });
     var ph = el && el.querySelector('.sh-phase'); if (!ph) return; var on = S.id !== 'signal' && S.id !== 'end'; ph.hidden = !on;
-    var tx = !R.ph ? '막기 전' : R.done ? '막은 뒤' : '라바콘 놓는 중'; if (on && ph.textContent !== tx) { ph.textContent = tx; ph.className = 'sh-phase ' + (!R.ph ? 'a' : R.done ? 'c' : 'b'); }
+    var tx = !R.ph ? '막기 전' : R.done ? '막은 뒤' : R.lay ? '라바콘 놓는 중' : '막을 차로를 비우는 중'; if (on && ph.textContent !== tx) { ph.textContent = tx; ph.className = 'sh-phase ' + (!R.ph ? 'a' : R.done ? 'c' : 'b'); }
   }
   function updateInflow(dt) {
     if (!S.L.inflow || !S.inflow) return;
@@ -946,7 +946,7 @@ TG.Show = function (G) {
   // 유입 조절 편(교차로 편과 같은 축)
   var ISHOTS = {
     rule: [[34, -60, 13], [13, -41, 0], 'abs'], shape: [[45, -76, 30], [15, -49, 0], 'abs'], west: [[66, -84, 44], [6, -30, 0], 'abs'], signal: [[20, -74, 13], [6, -18, 3.4], 'abs'],
-    north: [[-98, -40, 36], [-32, 0, 0], 'abs'], store: [[-2, -30, 36], [-66, 14, 0], 'abs'], terminal: [[-2, -70, 22], [-32, -4, 0], 'abs'], end: [[70, -70, 60], [4, -20, 0], 'abs']
+    north: [[-98, -40, 36], [-32, 0, 0], 'abs'], store: [[-6, -20, 27], [-56, 12, 0], 'abs'], terminal: [[-2, -70, 22], [-32, -4, 0], 'abs'], end: [[70, -70, 60], [4, -20, 0], 'abs']
   };
   function shot(snap) {
     var tbl = S.topic === 'winter' ? WSHOTS : S.topic === 'tow' ? TSHOTS : S.topic === 'crash' ? CSHOTS : S.topic === 'junction' ? JSHOTS : S.topic === 'inflow' ? ISHOTS : SHOTS, s = tbl[S.id] || tbl.end, portrait = window.innerHeight > window.innerWidth, k = portrait ? 1.12 : (s[2] === 'near' ? 0.85 : 1.3);   // 가로 화면은 낮아서 더 물러선다
