@@ -2517,7 +2517,7 @@ body.menu-paused #stopWork{display:none}
   #title #titleCard{display:block;width:min(96vw,820px);max-height:96vh;padding:12px 18px}
   #title #titleCard[data-view="home"]{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);column-gap:26px;align-items:center;padding:14px 22px}
   #title #titleCard>*{grid-column:auto;grid-row:auto}
-  #title #titleCard h1{font-size:min(6.2vw,46px)}
+  #title #titleCard h1{font-size:min(4.9vw,40px);letter-spacing:2px}
   #title .workbtn{margin-top:0;padding:12px 16px 10px;font-size:25px}#title .tbig{min-height:54px;font-size:16px}.t-two{margin-top:9px}#title .best{margin-top:8px}#title .vertag{margin-top:2px}
   .tm-h,.tsec-h{margin-bottom:8px}
   .t-menu .thub{grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;gap:8px}.t-menu .thub-t,.t-menu .thub-t[data-sec]{min-height:74px;padding:7px 6px}.t-menu .thub-t.wide{grid-column:auto;min-height:74px}.t-menu .thub-t i,.t-menu .thub-t[data-sec] i{font-size:19px}.t-menu .thub-t b,.t-menu .thub-t[data-sec] b{font-size:14.5px}.t-menu .thub-t small{font-size:11.5px}
@@ -2538,3 +2538,6 @@ body.menu-paused #stopWork{display:none}
 #chapterDuty .chaptercard{width:100%!important;max-width:none!important}
 #titleCard .tsec .shpicks+.mgroups{margin-top:10px}
 #titleCard .tsec-h{position:sticky;top:-23px;z-index:2;margin:0 -4px 8px;padding:6px 4px;background:rgba(12,20,40,.97)}
+/* 배우기·도감: 여덟 가지를 같은 크기 칸으로 */
+#titleCard .tsec[data-sec="learn"] .mg-more,#titleCard .tsec[data-sec="learn"] .titlelinks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 8px;padding:0}
+#titleCard .tsec[data-sec="learn"] .mpick,#titleCard .tsec[data-sec="learn"] .titlelinks a{display:flex;align-items:center;justify-content:center;min-height:54px;margin:0;padding:6px 8px;border:1.5px solid rgba(150,185,255,.5);border-radius:14px;background:rgba(80,125,220,.20);color:#fff;font-size:15px;font-weight:800;line-height:1.2;text-align:center;text-decoration:none;word-break:keep-all}
