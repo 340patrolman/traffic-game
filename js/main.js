@@ -472,8 +472,9 @@
     var on = kind === 'on', box = document.getElementById('boot');
     settings.sound = on; TG.save.set('settings', settings); TG.audio.setMuted(!on); if (on) { TG.audio.resume(); buzz(14); }
     if (directLink() || !TG.Trailer || !TG.Trailer.ok()) return;
-    hud.init(settings); early.on = true; box.style.display = 'none';
-    cine = new TG.Trailer(G); G.cine = cine; cine.start(); TG.audio.setSiren(false);
+    try { hud.init(settings); G.hud = hud; cine = new TG.Trailer(G); G.cine = cine; cine.start(); }
+    catch (e) { console.warn('[TG] 예고편을 먼저 틀지 못했다', e && e.message); if (cine) { try { cine.dispose(); } catch (e2) { } } cine = null; G.cine = null; hud.showIntro(false); return; }   // 못 틀면 전처럼 다 지은 뒤에
+    early.on = true; box.style.display = 'none';
     var sk = document.getElementById('introSkip'), last = performance.now();
     function skip(e) { if (e && e.preventDefault) { e.preventDefault(); e.stopPropagation(); } if (!early.on || G.state !== 'boot') return; stop(); if (e) goFull(); }
     function stop() { early.on = false; early.done = true; TG.audio.stopIntro(0.6); if (cine) { cine.dispose(); cine = null; G.cine = null; } hud.showIntro(false); box.style.display = 'flex'; box.classList.add('wait'); off(); }
