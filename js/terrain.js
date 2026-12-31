@@ -826,12 +826,15 @@ TG.buildTerrain = function (scene, city, cfg) {
   var road = new G(), mark = new G(), props = new G(), busTextGeo = new G(), signFaces = {};
   var YEL = 0xf0c000, WHT = 0xf2f2ee, BLU = 0x2f6fd6;
   function Pt(p, off, lift) { var b9 = p.bk ? p.bk * Math.max(-p.half, Math.min(p.half, off)) : 0; return [p.x + p.rx * off, p.y + b9 + (lift || 0), p.z + p.rz * off]; }   /* (v0.10.155) 옆 기울기(p.bk) — 포장 폭 밖(난간·도류대 메움)은 가장자리 높이 그대로 */
-  function ribbon(gb, a, b, oa, ob, lift, color, uvS) {
-    var A0 = Pt(a, oa, lift), B0 = Pt(a, ob, lift), A1 = Pt(b, oa, lift), B1 = Pt(b, ob, lift);
-    gb.quad(A0, B0, B1, A1, [0, 1, 0], color, uvS ? [[oa / uvS, a.s / uvS], [ob / uvS, a.s / uvS], [ob / uvS, b.s / uvS], [oa / uvS, b.s / uvS]] : null);
+  // dw = 다음 표본의 반폭 − 이 표본의 반폭. 길 폭이 달라지는 구간에서 **가장자리에 붙는 것**(포장·가장자리선·난간)은 이 값을 넘겨 다음 토막과 이어지게 한다
+  //  — 종전에는 토막마다 제 폭으로만 그려, 다리 난간이 판자처럼 한 장씩 벌어지고 흰 선도 계단으로 끊겼다(v0.10.216 · 반포대교)
+  function endOff(off, dw) { return dw ? off + (off < 0 ? -dw : dw) : off; }
+  function ribbon(gb, a, b, oa, ob, lift, color, uvS, dw) {
+    var pa = endOff(oa, dw), pb = endOff(ob, dw), A0 = Pt(a, oa, lift), B0 = Pt(a, ob, lift), A1 = Pt(b, pa, lift), B1 = Pt(b, pb, lift);
+    gb.quad(A0, B0, B1, A1, [0, 1, 0], color, uvS ? [[oa / uvS, a.s / uvS], [ob / uvS, a.s / uvS], [pb / uvS, b.s / uvS], [pa / uvS, b.s / uvS]] : null);
   }
-  function wallQuad(gb, a, b, off, h0, h1, color) {
-    var A0 = Pt(a, off, h0), A1 = Pt(a, off, h1), B0 = Pt(b, off, h0), B1 = Pt(b, off, h1);
+  function wallQuad(gb, a, b, off, h0, h1, color, dw) {
+    var ofb = endOff(off, dw), A0 = Pt(a, off, h0), A1 = Pt(a, off, h1), B0 = Pt(b, ofb, h0), B1 = Pt(b, ofb, h1);
     gb.quad(A0, B0, B1, A1, [a.rx, 0, a.rz], color, null); gb.quad(B0, A0, A1, B1, [-a.rx, 0, -a.rz], color, null);
   }
   function face(kind, x, y, z, rot, w, h) { (signFaces[kind] = signFaces[kind] || new G()).vquad(x, y, z, w, h, rot, 0xffffff, null); }
@@ -889,13 +892,13 @@ TG.buildTerrain = function (scene, city, cfg) {
   links.forEach(function (L) {
     var segs = L.closed ? L.N : L.N - 1;
     for (var i = 0; i < segs; i++) {
-      var p = L.P(i), q = L.P(i + 1), half = p.half, hw = p.f > 0.5, ramp = L.oneWay;
+      var p = L.P(i), q = L.P(i + 1), half = p.half, hw = p.f > 0.5, ramp = L.oneWay, dw = Math.abs(q.half - half) < 1.5 ? q.half - half : 0;
       var noseZone = L.splitEnd && (L.total - p.s) < 46;   // 램프 분기점 앞: 난간·방호벽을 세우지 않는다(램프가 이 선을 가로지른다)
       // `inMain`(본선 포장 안)은 **차선·옆치마에만** 쓴다 — 포장은 언제나 그린다.
       // 전에는 포장까지 건너뛰어서, 본선 중심선 연장 위에 있는 램프 구간이 통째로 안 그려졌다(가로 거리만 보는 판정 탓).
       // 겹쳐 그려도 램프 노면은 2cm 위라 어른거리지 않는다. 「도로가 중간에 끊긴다」의 진짜 원인이 이 건너뛰기였다.
       var overMain = ramp && p.inMain;                     // 본선 포장 안 = 본선이 이미 깔았다
-      ribbon(road, p, q, -half, half, (ramp || L.id === 'gate') ? 0.04 : 0.02, 0xffffff, 8);   // 포장은 언제나 그린다(겹쳐도 2cm 위 · 관문 길은 v0.10.154 부터 본선 높이에 맞춰지므로 램프처럼 4cm — 같은 평면이면 깜빡인다)
+      ribbon(road, p, q, -half, half, (ramp || L.id === 'gate') ? 0.04 : 0.02, 0xffffff, 8, dw);   // 포장은 언제나 그린다(겹쳐도 2cm 위 · 관문 길은 v0.10.154 부터 본선 높이에 맞춰지므로 램프처럼 4cm — 같은 평면이면 깜빡인다)
       // 분기점 뒤 **도류대(gore)** 를 포장으로 메운다 — 소유자(2026-09-16): 「아직도 중간에 끊어져 있어」.
       // 두 갈래가 갈라지자마자 가운데가 잔디로 드러나 운전석에서는 길이 끊긴 것처럼 보였다(실측: S IC 는 분기 20m 뒤부터 포장 없음).
       if (ramp && L.id.indexOf('on') === 0 && p.s < 70) {
@@ -912,7 +915,7 @@ TG.buildTerrain = function (scene, city, cfg) {
             var latA = (mA.x - p.x) * p.rx + (mA.z - p.z) * p.rz, latB = (mB.x - q.x) * q.rx + (mB.z - q.z) * q.rz;
             var sgG = latA >= 0 ? 1 : -1;
             var fill = Math.min(Math.abs(latA) - mA.half, Math.abs(latB) - mB.half);
-            if (fill > half + 0.2 && fill < half + 26 && Math.abs(p.y - mA.y) < 1.2) ribbon(road, p, q, sgG * half, sgG * fill, 0.04, 0xffffff, 8);
+            if (fill > half + 0.2 && fill < half + 26 && Math.abs(p.y - mA.y) < 1.2) ribbon(road, p, q, sgG * (half + Math.min(0, dw)), sgG * fill, 0.04, 0xffffff, 8);
           }
         }
       }
@@ -924,14 +927,14 @@ TG.buildTerrain = function (scene, city, cfg) {
         var wox = p.x + p.rx * ws * (half + 7), woz = p.z + p.rz * ws * (half + 7);
         var wq = nearest(wex, wez, true);
         var covered = wq && wq.link !== L && wq.dist <= wq.p.half + 1 && Math.abs(wq.p.y - p.y) < 1.5;   // 다른 도로 포장 위
-        if (!covered && p.y + (p.bk || 0) * ws * half - groundAt(wox, woz) > 0.5) wallQuad(props, p, q, ws * half, -4, 0.02, 0x6b6a5e);   /* 기운 램프는 그 가장자리 높이로(v0.10.155) */
+        if (!covered && p.y + (p.bk || 0) * ws * half - groundAt(wox, woz) > 0.5) wallQuad(props, p, q, ws * half, -4, 0.02, 0x6b6a5e, dw);   /* 기운 램프는 그 가장자리 높이로(v0.10.155) */
       }
       var LIFT = (ramp || L.id === 'gate') ? 0.07 : 0.05;
       if (ramp) {
         var ru = (i + 0.5) / L.N, inMerge = L.mergeFrom > 0 ? ru > L.mergeFrom : ru < 0.42, dsh = (i % 2) === 0;
         // 넓어진 이음부(taperHalf 구간)에서는 램프 가장자리선을 긋지 않는다 —
         // 선이 노면을 대각으로 가로질러 「V」 자로 보였다(소유자: 「차선이 대각으로 그려져 있는 부분 전부 없애고」).
-        if (!p.inMain && p.half < 6.4 && (!inMerge || dsh)) { ribbon(mark, p, q, half - 0.3, half - 0.16, LIFT, WHT); ribbon(mark, p, q, -half + 0.16, -half + 0.3, LIFT, WHT); }
+        if (!p.inMain && p.half < 6.4 && (!inMerge || dsh)) { ribbon(mark, p, q, half - 0.3, half - 0.16, LIFT, WHT, null, dw); ribbon(mark, p, q, -half + 0.16, -half + 0.3, LIFT, WHT, null, dw); }
       }
       else if (L.kind === 'circuit') {   // 서킷: 흰 가장자리선, 코너 연석(적·백), 출발선(체크), 코너 앞 러버콘
         ribbon(mark, p, q, half - 0.5, half - 0.32, LIFT, WHT); ribbon(mark, p, q, -half + 0.32, -half + 0.5, LIFT, WHT);
@@ -944,7 +947,7 @@ TG.buildTerrain = function (scene, city, cfg) {
       }
       else if (!hw) {
         ribbon(mark, p, q, -0.3, -0.15, LIFT, YEL); ribbon(mark, p, q, 0.15, 0.3, LIFT, YEL);
-        ribbon(mark, p, q, half - 2.37, half - 2.23, LIFT, WHT); ribbon(mark, p, q, -half + 2.23, -half + 2.37, LIFT, WHT);
+        ribbon(mark, p, q, half - 2.37, half - 2.23, LIFT, WHT, null, dw); ribbon(mark, p, q, -half + 2.23, -half + 2.37, LIFT, WHT, null, dw);
       } else {
         var dash = (i % 2) === 0, nHW = cfg.HW_LANES.length;
         for (var side = -1; side <= 1; side += 2) {
@@ -986,13 +989,13 @@ TG.buildTerrain = function (scene, city, cfg) {
       }
       if (p.bridge) {   // 다리: 램프는 난간 없이 상판만(합류부에서 본선 위에 난간이 서지 않게)
         for (var s3 = -1; s3 <= 1; s3 += 2) { if (L.oneWay) break;
-          if (!noseZone) wallQuad(props, p, q, s3 * (half + 0.2), 0, 1.1, 0xc9cdd2);
-          var bp = Pt(p, s3 * (half + 0.2), 0), bq = Pt(q, s3 * (half + 0.2), 0);
+          if (!noseZone) { wallQuad(props, p, q, s3 * (half + 0.2), 0, 1.1, 0xc9cdd2, dw); ribbon(props, p, q, Math.min(s3 * (half - 0.05), s3 * (half + 0.2)), Math.max(s3 * (half - 0.05), s3 * (half + 0.2)), 0.015, 0xa9a59c, null, dw); }   // 포장 끝과 난간 사이 턱 — 물이 비치던 20cm
+          var bp = Pt(p, s3 * (half + 0.2), 0), bq = Pt(q, s3 * (half + dw + 0.2), 0);
           var railOk = !L.oneWay && !noseZone && !rampGap(L, p, s3);
           if (railOk) props.box(bp[0], bp[1] + 0.55, bp[2], 0.16, 1.1, 0.16, 0x8f959c, {});
           if (railOk) walls.push({ x1: bp[0], z1: bp[2], x2: bq[0], z2: bq[2], lk: L.id, y: p.y, kind: 'bridge' });   // 램프 난간·램프 합류부 난간은 충돌 없음(시각만)
         }
-        ribbon(props, p, q, -half - 0.3, half + 0.3, -0.9, 0xa9a59c);
+        ribbon(props, p, q, -half - 0.3, half + 0.3, -0.9, 0xa9a59c, null, dw);
         if (i % 5 === 0) { var pc = Pt(p, 0, 0); props.box(pc[0], pc[1] - 5, pc[2], half * 1.2, 8, 1.6, 0x9d9a91, { rotY: Math.atan2(p.tx, p.tz) }); }
       }
       // (v0.10.153) 물가 가드레일 — 포장 바로 밖이 물(한강·하천)인데 방호벽·난간이 없던 가장자리. 전에는 고속도로 본선(램프 옆은 비움)과 양방향 다리에만 벽이 있어,
@@ -1001,9 +1004,9 @@ TG.buildTerrain = function (scene, city, cfg) {
       if (!noseZone) for (var sw = -1; sw <= 1; sw += 2) {
         if ((hw || (p.bridge && !L.oneWay)) && !rampGap(L, p, sw)) continue;
         if (!shoreEdge(p, sw) || !shoreEdge(q, sw)) continue;
-        var sp0 = Pt(p, sw * (half + 0.3), 0), sp1 = Pt(q, sw * (half + 0.3), 0);   /* 포장 가장자리 바로 밖 — 안쪽(반폭 −0.4)에 세우면 충돌 원(반지름 1.7m)이 커브에서 걸렸다(트윈 offNE·onNW 실측) */
+        var sp0 = Pt(p, sw * (half + 0.3), 0), sp1 = Pt(q, sw * (half + dw + 0.3), 0);   /* 포장 가장자리 바로 밖 — 안쪽(반폭 −0.4)에 세우면 충돌 원(반지름 1.7m)이 커브에서 걸렸다(트윈 offNE·onNW 실측) */
         if (!shoreClear(L, i, sp0[0], sp0[2]) || !shoreClear(L, i, sp1[0], sp1[2]) || !shoreClear(L, i, (sp0[0] + sp1[0]) / 2, (sp0[2] + sp1[2]) / 2)) continue;
-        wallQuad(props, p, q, sw * (half + 0.3), 0.5, 0.82, 0xd9dde2);
+        wallQuad(props, p, q, sw * (half + 0.3), 0.5, 0.82, 0xd9dde2, dw);
         if (i % 2 === 0) props.box(sp0[0], sp0[1] + 0.4, sp0[2], 0.12, 0.8, 0.12, 0x8f959c, {});
         walls.push({ x1: sp0[0], z1: sp0[2], x2: sp1[0], z2: sp1[2], lk: L.id, y: p.y, kind: 'shore' });
       }
