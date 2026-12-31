@@ -161,7 +161,7 @@ TG.SiteDuty = function (L, ui, site) {
   function signal(dt) {
     turn(me, D.face, dt); me.v = 0; var shut = GT ? !want : flow.hold; if (me.act === 'idle' || me.act === 'carry') me.set(shut ? 'stop' : 'go'); room += (SITE.room(flow) - room) * Math.min(1, dt * 2); ui.room(room); var g = D.live(flow.sig);
     if (tally()) { if (NOW.n >= 2) return self.finish(); ui.toast(NOW.n ? '좋아요. 신호 한 바퀴만 더 해요.' : '지금부터 신호 두 바퀴를 맡아요'); }
-    var X = D.text; ui.hint(!g ? X.red : room < 0.8 ? (shut ? X.fullOk : X.full) : shut ? X.free : X.flow); if (g) self.fast = false; ui.action(g ? '' : self.fast ? '보통 빠르기' : '시간 빨리 넘기기');
+    var X = D.text; ui.hint(GT && shut && !(done[GT[0]] && done[GT[1]]) ? X.shutting : !g ? X.red : room < 0.8 ? (shut ? X.fullOk : X.full) : shut ? X.free : X.flow); if (g) self.fast = false; ui.action(g ? '' : self.fast ? '보통 빠르기' : '시간 빨리 넘기기');
   }
   this.finish = function () {
     st = 'end'; stT = 0; self.fast = false; flow.hold = null; me.set('idle'); target = null; var n = NOW.n || 1, s1 = NOW.stuck / n, rows = D.rows.map(function (r, i) { return { name: r.name, a: ST0.rows[i], b: NOW.rows[i] / n }; }), okS = s1 < ST0.stuck * 0.6 || s1 < 0.6, okR = rows[0].b >= rows[0].a * (D.keep || 0.55), star = Math.max(1, (okS ? 1 : 0) + (okR ? 1 : 0) + (safe ? 1 : 0));
