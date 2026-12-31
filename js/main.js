@@ -462,7 +462,7 @@
     } catch (e) { }
     return false;
   }
-  function bootEmblem() { var em = document.getElementById('bootEmblem'); if (em && !em.src && TG.tex && TG.tex.emblemPNG) em.src = TG.tex.emblemPNG(function (u) { em.src = u; }); }
+  function bootEmblem() { var em = document.getElementById('bootEmblem'); if (em && !em.src && TG.tex && TG.tex.emblemPNG) TG.tex.emblemPNG(function (u) { em.src = u; }); }
   // 🎬 (v0.10.217) 거리를 짓는 동안 「눌러서 시작」을 먼저 받는다 — 누르면 바로 소리가 열리고 예고편이 나온다. 그 뒤에서 거리를 마저 짓는다.
   //  예고편을 건너뛰면 남은 만큼만 「준비하고 있어요」를 보이고, 다 되면 첫 화면으로 간다. 바로 열기 주소(교실·연습·보여주기 …)는 예고편 없이 기다린다.
   var early = { done: false };
@@ -499,7 +499,7 @@
     if (at0) TG.PlaceKey.load();
     var dr0 = cl0 ? null : drillParam();
     if (vr) vr.textContent = (cl0 ? CLASS_KO[cl0] + ' 바로 열기 · ' : '') + (dr0 ? DRILL_KO[dr0] + ' 바로 열기 · ' : '') + (at0 && !cl0 && !dr0 ? '🚓 ' + (at0.nm || '고른 자리') + '에서 근무 · ' : '') + 'v' + TG.VERSION + ' · 지도: ' + (city.mapName || '서울 서초구') + (city.mapBeta ? ' (베타)' : '');
-    box.style.display = 'flex';
+    if (!early.on) box.style.display = 'flex';
     function go(sound) {
       box.style.display = 'none';
       G.bootGated = true;

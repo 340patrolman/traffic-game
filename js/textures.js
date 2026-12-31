@@ -556,9 +556,9 @@ TG.tex = (function () {
   function emblemPNG(cb) {
     if (cache.emblemCut && cb) { cb(cache.emblemCut); return cache.emblemCut; }
     if (TG.EMBLEM && TG.EMBLEM.shield) {
-      if (cb && !cache.emblemCutPending) {
-        cache.emblemCutPending = 1;
-        urlTexture(TG.EMBLEM.shield, function (oc) { cache.emblemCut = oc.toDataURL('image/png'); cb(cache.emblemCut); });
+      if (cb) {   // 여럿이 한꺼번에 물어도 다 받는다(v0.10.217 — 둘째부터는 흰 네모가 남았다)
+        if (cache.emblemCutWait) cache.emblemCutWait.push(cb);
+        else { cache.emblemCutWait = [cb]; urlTexture(TG.EMBLEM.shield, function (oc) { cache.emblemCut = oc.toDataURL('image/png'); cache.emblemCutWait.splice(0).forEach(function (f) { f(cache.emblemCut); }); }); }
       }
       return (cache.emblemPNG = TG.EMBLEM.shield);
     }
