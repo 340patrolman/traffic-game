@@ -190,7 +190,7 @@ TG.PatrolCar = (function () {
     var C = document.createElement('canvas'), R = document.createElement('canvas'); C.width = AW; C.height = AH; R.width = AW / 2; R.height = AH / 2;
     var em0 = TG.tex && TG.tex.emblem ? TG.tex.emblem().image : null; draw(kind, C, R, em0);
     var t = new THREE.CanvasTexture(C), tr = new THREE.CanvasTexture(R); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; tr.anisotropy = 2;
-    var m = mats[kind] = new THREE.MeshStandardMaterial({ map: t, roughness: 1, roughnessMap: tr, metalness: 0.0, envMapIntensity: 0.55 });
+    var m = mats[kind] = new THREE.MeshStandardMaterial({ map: t, roughness: 1, roughnessMap: tr, metalness: 0.0, envMapIntensity: 0.55 }); if (m.defines && m.defines.R_LOOK !== undefined) m.defines.R_COAT = '1.0';   // 투명 코팅(v0.10.219 · js/real-look.js COAT) — 도색 무늬와 색은 그대로
     if ((!em0 || em0.width < 9) && TG.tex && TG.tex.onEmblem) TG.tex.onEmblem(function (oc) { draw(kind, C, R, oc); t.needsUpdate = true; tr.needsUpdate = true; });   // 방패 그림은 조금 늦게 풀린다
     return m;
   }

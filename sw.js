@@ -4,13 +4,13 @@
 //  · 판 번호(?v=)가 붙은 파일은 저장해 둔 것을 바로 쓴다 — 전엔 열 때마다 백여 개를 하나하나 새것인지 물었다. 새 판은 번호가 달라져 저절로 새로 받는다.
 //  · 설치할 때는 첫 화면에 꼭 드는 것만 받고, 나머지는 게임이 다 열린 뒤에 채운다(js/main.js 가 'fill' 을 보낸다) — 전엔 여는 동안 같은 파일을 한 번 더 받았다.
 //  · 잘 안 바뀌는 큰 파일(KEEP)은 번호를 따로 쓴다(?v=k1). 판이 올라도 다시 받지 않는다. **내용을 바꾸면 모든 html 과 여기의 k 번호를 하나 올린다.**
-var CACHE = 'tg-v0.10.218';
+var CACHE = 'tg-v0.10.219';
 var V = '?v=' + CACHE.slice(4);   // 저장 목록의 판 번호는 CACHE 에서 뽑는다(전엔 0.9.7 에 멈춰 있었고, 그 뒤로는 slice(5) 라 앞의 0 이 빠져 「?v=.10.216」 — 아무도 안 쓰는 주소로 모든 파일을 한 번 더 받고 있었다)
 var CORE = ['./', './index.html', './manifest.json', './css/style.css' + V, './icon-192.png'];
 var KEEP = ['./lib/three.min.js?v=k1', './js/people-data.js?v=k1', './js/people-kids.js?v=k1', './js/emblem.js?v=k1'];
 var FILES = [
   './data/laws.json', './data/units.js' + V, './js/config.js' + V, './js/rng.js' + V, './js/save.js' + V, './js/simmode.js' + V, './js/perf.js' + V, './js/kid-face.js' + V, './js/humans.js' + V, './js/textures.js' + V, './js/skid.js' + V, './js/voice-pack.js' + V,
-  './js/audio.js' + V, './js/city.js' + V, './js/real-look.js' + V, './js/real-kit.js' + V, './js/skin.js' + V, './js/world.js' + V, './js/terrain.js' + V, './js/envmap.js' + V, './js/weather.js' + V, './js/signals.js' + V, './js/carbody.js' + V, './js/vehmesh.js' + V,
+  './js/audio.js' + V, './js/city.js' + V, './js/real-look.js' + V, './js/real-kit.js' + V, './js/skin.js' + V, './js/night-fx.js' + V, './js/world.js' + V, './js/terrain.js' + V, './js/envmap.js' + V, './js/weather.js' + V, './js/signals.js' + V, './js/carbody.js' + V, './js/vehmesh.js' + V,
   './js/patrolcar.js' + V, './js/cockpit.js' + V, './js/vehicle.js' + V, './js/traffic.js' + V, './js/peds.js' + V, './js/gait.js' + V, './js/character.js' + V, './js/vfx.js' + V, './js/response.js' + V, './js/junction.js' + V, './js/chase.js' + V, './js/cone-rule.js' + V,
   './js/incident.js' + V, './js/auto.js' + V, './js/inflow.js' + V, './js/show.js' + V, './js/talk.js' + V, './js/dispatch.js' + V, './js/intro.js' + V, './js/trailer.js' + V, './js/walker.js' + V, './js/qr.js' + V, './promo.html' + V, './js/promo.js' + V,
   './promo5.html' + V, './js/near.js' + V, './js/safe-stage.js' + V, './js/safe-film.js' + V, './js/safe-play.js' + V, './js/safe-stories.js' + V, './js/safe-ui.js' + V, './today.html' + V, './patrol.html' + V, './js/today.js' + V, './js/patrol.js' + V, './js/rail.js' + V,

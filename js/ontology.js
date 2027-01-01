@@ -65,7 +65,7 @@ TG.Ontology = function (G) {
     if (a != null && m < a) return false; if (b != null && m >= b) return false;
     return true;
   };
-  function wetOrWindy() { var w = G.weather && G.weather.name; return w === 'rain' || w === 'snow' || w === 'windy'; }
+  function wetOrWindy() { var w = G.weather && G.weather.name; return w === 'rain' || w === 'rainnight' || w === 'snow' || w === 'windy'; }
   self.activeAt = function (date) {
     if (!D) return [];
     return (D.cases || []).filter(function (c) {

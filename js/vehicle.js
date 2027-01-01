@@ -305,7 +305,7 @@
       var ph = this.sirenPhase % 4, redOn = ph < 1 || (ph >= 2 && ph < 2.5), blueOn = (ph >= 1 && ph < 2) || ph >= 3;   // 더블 플래시 스트로브
       if (this.pc) TG.PatrolCar.flash(this, this.sirenPhase / 12, true); else { this.barR.material.color.setHex(redOn ? 0xff2a1a : 0x7a1010); this.barB.material.color.setHex(blueOn ? 0x3a78ff : 0x102270); }
       if (this.sirenLight) {   // 밤·비·눈에 또렷하게, 낮에는 살짝(게임 설계값)
-        var dim = TG.nightNow ? 3.2 : (TG.wetNow ? 1.6 : 0.5);
+        var fx = TG.NightFx && TG.NightFx.on, dim = TG.nightNow ? (fx ? 1.7 : 3.2) : (TG.wetNow ? (fx ? 1.1 : 1.6) : 0.5);   // (v0.10.219) 번짐과 젖은 길에 비친 빛이 따로 그려지므로 길 전체를 물들이던 빛은 줄인다
         this.sirenLight.color.setHex(redOn ? 0xff2a1a : 0x3a78ff); this.sirenLight.intensity = (redOn || blueOn) ? (this.view === 'cockpit' ? dim * 0.09 : dim) : 0;   // 차 안에서는 지붕이 가려 준다
       }
     } else if (this.sirenPhase !== 0) { this.sirenPhase = 0; if (this.pc) TG.PatrolCar.flash(this, 0, false); else { this.barR.material.color.setHex(0x7a1010); this.barB.material.color.setHex(0x102270); } if (this.sirenLight) this.sirenLight.intensity = 0; }
