@@ -59,7 +59,7 @@ TG.RealUI = (function () {
   // ───── 크기 · 빠르기 ─────
   var PR = 1, PRmax = 1, ft = 0, fn = 0, slow = 0, fast = 0; function size() { var w = innerWidth, h = innerHeight; if (!w || !h) return; L.renderer.setPixelRatio(PR); L.renderer.setSize(w, h, false); L.camera.aspect = w / h; L.camera.updateProjectionMatrix(); }
   function tune(ms) { ft += ms; fn++; if (fn < 45) return; var a = ft / fn; ft = fn = 0; Q.fps = 1000 / a; if (a > 30 && PR > 0.6) { if (++slow >= 2) { PR = Math.max(0.6, PR * 0.86); slow = 0; size(); if (PR < 0.8 && D.RC.nearDist > 22) D.RC.nearDist = 22; } } else slow = 0; if (a < 18.5 && PR < PRmax) { if (++fast >= 8) { PR = Math.min(PRmax, PR * 1.1); fast = 0; size(); } } else fast = 0; }
-  function frame(now) { raf = requestAnimationFrame(frame); var ms = Math.min(100, now - last); last = now; if (document.hidden) return; var dt = Math.min(0.05, ms / 1000); if (ms < 99) tune(ms); if (D.fast) { D.step(dt); D.step(dt); } D.step(dt); glow(); L.render(dt); arrow(); if ((Q.hm = (Q.hm || 0) + 1) % 6 === 0) hum(); }
+  function frame(now) { raf = requestAnimationFrame(frame); var ms = Math.max(0, Math.min(100, now - last)); last = now; if (document.hidden) return; var dt = Math.min(0.05, ms / 1000); if (ms < 99) tune(ms); if (D.fast) { D.step(dt); D.step(dt); } D.step(dt); glow(); L.render(dt); arrow(); if ((Q.hm = (Q.hm || 0) + 1) % 6 === 0) hum(); }
 
   // ───── 어느 자리인가(v0.10.198): real.html = 이수교차로 쪽 · ?site=north 반포대교 쪽 · store 백화점 앞 · terminal 고속터미널사거리 ─────
   var SITE = (/[?&]site=(north|store|terminal|highway|chase|drive)/.exec(location.search) || [])[1] || null;

@@ -7,7 +7,7 @@
    게임 설계값: 차로마다 0.8초 보기 · 본 것이 유효한 시간 5초 · 정지선 시속 10km(5마일에 여유) · 차 대수 · 신호 시간 · 사고 현장 · 버스 앞에서 나오는 사람. */
 TG.DrillRoad = function (o) {
   o = o || {}; var P = TG.DrillPhys, X = Math, HP = X.PI / 2, self = this, cl = P.cl, wrap = P.wrap, MY = 14.85;
-  var F = self.flow = new TG.RealFlow({ seed: o.seed || 7, max: o.max || 84 }), F0 = {}, k0, SNAP = {}; for (k0 in F.feed) F0[k0] = F.feed[k0];
+  var F, F0 = {}, k0, SNAP = {}; function fresh() { F = self.flow = new TG.RealFlow({ seed: o.seed || 7, max: o.max || 84 }); } fresh(); for (k0 in F.feed) F0[k0] = F.feed[k0];   // 시작할 때마다 새로 만들어 같은 장면이 되게 한다
   var me = self.me = P.make({ len: o.len || 4.64, wid: o.wid || 1.89, m: 1950, a: 1.42, b: 1.58, mu: 0.98 }), solo = self.solo = [], ped = self.ped = { on: false, x: 0, z: 0, h: 0, v: 0 };
   me.type = 'patrol'; me.spin = 0;
   var kind = 'cross', J = null, t = 0, ph = '', pt = 0, rec = null, claims = [], round = 0, br = 0;
@@ -29,7 +29,7 @@ TG.DrillRoad = function (o) {
   // ───── 시작 ─────
   self.ROUNDS = [{ light: 'red', name: '빨간불' }, { light: 'red', name: '버스에 가린 차' }, { light: 'green', name: '녹색불' }];
   self.begin = function (k, r) {
-    kind = k; round = r || 0;
+    kind = k; round = r || 0; fresh();
     if (k === 'cross') {
       base(JE); feeds(/^(W|Nl|Sr|E)/, 1); var c, i; if (round < 2) { ['N2', 'N3', 'N4', 'S0', 'S1', 'S2', 'S3'].forEach(function (q) { F.feed[q] = F0[q] * (round ? 1.1 : 1.7); }); F.load(SNAP.ns, 54); } else { feeds(/./); F.load(SNAP.w, 3); }
       drop(function (c) { return c.w.arm === 'W' || c.w.arm === 'E' && X.abs(c.x) < 26 || c.x > 14 && X.abs(c.z - MY) < 5 || round === 2 && (c.w.arm === 'N' || c.w.arm === 'S') && X.abs(c.z) < 27; });
@@ -99,7 +99,8 @@ TG.DrillRoad = function (o) {
   function obst(dt) {
     var O = [], i, L, f = front(); [-1.6, 0, 1.6].forEach(function (q) { var p = P.world(me, q, 0); O.push({ x: p[0], z: p[1], r: 0.95, v: X.max(0, P.fwd(me)), me: true }); }); solo.forEach(function (c) { [-1.6, 0, 1.6].forEach(function (q) { var p = P.world(c, q * c.len / 4.6, 0); O.push({ x: p[0], z: p[1], r: 0.95, v: c.v }); }); }); if (ped.on && ped.st) O.push({ x: ped.x, z: ped.z, r: 0.35, v: 0, person: true });
     // 사이렌을 듣고 비켜 준다: 멈출 수 있는 차는 내 길 앞에서 선다
-    if (S.siren) { if (f > J.stop - 9) self.hear = (self.hear || 0) + dt; for (i = 0; i < S.lanes.length; i++) { L = S.lanes[i]; if (L.done) continue; if (i === 0 && J.hold) { pushHold(O, L); continue; } if (!L.claim) { if ((self.hear || 0) < 0.5 + (i * 7 % 5) * 0.45 && f < L.u - 9) continue; if (i === J.skip && passed(L) < J.need) continue; ease(L); if (foe(L)) continue; L.claim = true; } pushHold(O, L); } } F.obstacles = O;
+    var w = S.who, lim = w && !w.solo && !w.person && f > J.stop && S.ahead < 18 ? f + S.ahead : 1e9;   // 돌아 나가는 차가 앞에 있으면 그 너머는 막지 않는다(그 차가 먼저 빠져나가게)
+    if (S.siren) { if (f > J.stop - 9) self.hear = (self.hear || 0) + dt; for (i = 0; i < S.lanes.length; i++) { L = S.lanes[i]; if (L.done || L.u > lim) continue; if (i === 0 && J.hold) { pushHold(O, L); continue; } if (!L.claim) { if ((self.hear || 0) < 0.5 + (i * 7 % 5) * 0.45 && f < L.u - 9) continue; if (i === J.skip && passed(L) < J.need) continue; ease(L); if (foe(L)) continue; L.claim = true; } pushHold(O, L); } } F.obstacles = O;
   }
   function ease(L) { var p = at(L.u, J.dir === 'E' ? me.z : me.x); F.cars.forEach(function (c) { if (c.fx * L.fx + c.fz * L.fz < 0.8) return; var dx = p[0] - c.x, dz = p[1] - c.z; if (X.abs(dx * L.fz - dz * L.fx) < 1.7 && dx * L.fx + dz * L.fz - c.len / 2 > 11) c.vk = X.min(c.vk, 0.42); }); }   // 사이렌을 들은 차는 먼저 늦춘다
   function pushHold(O, L) { var b = L === S.lanes[0] && J.hold ? J.s - J.hold : 3.1, p = at(L.u, J.dir === 'E' ? me.z : me.x); if (L === S.lanes[0] && J.hold) p[1] = J.hold + 0.8; O.push(L === S.lanes[0] && J.hold ? { x: p[0], z: p[1], r: 1.2, v: 0 } : { x: p[0] - L.fx * b, z: p[1] - L.fz * b, r: 1.25, v: 0 }); }
@@ -129,7 +130,7 @@ TG.DrillRoad = function (o) {
     L.push(['경광등과 사이렌을 켜고 출발', S.siren, '사이렌을 켜야 다른 차가 비켜 줄 수 있어요']);
     if (kind === 'run') { L.push(['멈출 수 있는 만큼만 달림', r.close < 0.9 && r.top <= 84, r.top > 84 ? '너무 빨랐어요. 시속 80km 안쪽으로 달려요' : '앞차와 가까웠어요. 파란 선 안에 차가 들어오면 늦춰요']); L.push(['비켜 준 차는 왼쪽으로 앞지름', !r.right, '비켜 주는 차는 오른쪽으로 가요. 왼쪽으로 지나가요']); L.push(['버스 앞에서 나온 사람을 지킴', !(r.hit && r.hit.type === 'person') && !r.pedNear, '앞이 가리면 미리 늦춰요. 사람이 나올 수 있어요']); }
     if (red) L.push(['정지선에서 멈추거나 시속 10km까지 늦춤', r.line !== null && (r.line <= 10.5 || !!r.atLine), '시속 ' + X.round(r.line || 0) + 'km로 들어갔어요. 정지선에서는 멈출 만큼 늦춰요']);
-    L.push(['차로마다 보고 들어감', r.line !== null && !r.lanesBad.length, bad ? (bad[0] + 1) + '번째 차로는 ' + (bad[1] === 2 ? '차가 오는데 들어갔어요' : bad[1] === 3 ? '가려서 안 보이는데 들어갔어요' : '보지 않고 들어갔어요') : '교차로까지 가지 못했어요']);
+    L.push(['차로마다 보고 들어감', r.line !== null && !r.lanesBad.length, bad ? ['첫', '두', '세', '네', '다섯', '여섯', '일곱'][bad[0]] + ' 번째 차로는 ' + (bad[1] === 2 ? '차가 오는데 들어갔어요' : bad[1] === 3 ? '가려서 안 보이는데 들어갔어요' : '보지 않고 들어갔어요') : '교차로까지 가지 못했어요']);
     L.push(['다 볼 때까지 시속 24km 이하', r.line !== null && !r.fast, '시속 ' + X.round(r.fast) + 'km였어요. 안 본 차로가 남았으면 천천히 가요']);
     L.push(['다른 차를 놀라게 하지 않음', safe, r.hit ? (r.hit.type === 'person' ? '사람과 닿았어요' : '다른 차와 닿았어요') : r.near.some(function (n) { return n[0] === 'close'; }) ? '다른 차와 아주 가까웠어요. 지나간 다음에 가요' : '다른 차가 급히 섰어요. 선 것을 보고 가요']);
     if (kind === 'run') L.push(['사고 현장 뒤에 세움', r.end === 'ok', r.end === 'past' ? '현장을 지나쳤어요. 사고차 뒤에 서서 뒤차를 막아요' : '현장까지 가지 못했어요']);
@@ -146,6 +147,7 @@ TG.DrillRoad = function (o) {
       L = S.lanes[n]; var ph2 = (t % 2.6), nx = L.from, od = S.lanes.some(function (q) { return !q.done && q.from === -nx; }); I.look = f > J.stop - 26 ? (L.st !== 1 || !od || ph2 < 1.5 ? nx : -nx) : 0;
       if (round < 2 || kind === 'run') { if (f < J.stop + 0.05 && !self.as) { stopAt(J.stop - 0.5, 2.0); if (v < 0.1 && f > J.stop - 2.2) self.as = (self.as || 0) + 1; } } if (f > J.stop - 3 || round === 2 && kind === 'cross') { tv = X.min(tv, f > J.stop - 8 ? 4.2 : 7); for (i = n; i < S.lanes.length; i++) { L = S.lanes[i]; if (L.st !== 1) { stopAt(L.u - (L.st === 3 ? 1.6 : 2.7), 2.6); if (L.st === 3) tv = X.min(tv, 1.2); break; } } } else if (round === 2) tv = X.min(tv, 9);
     }
+    if (S.who && !S.who.solo && !S.who.person && f > J.stop - 3) { tv = X.min(tv, X.max(S.who.v, 0) + 0.6, X.sqrt(2 * 2.0 * X.max(0, S.ahead - 2.6))); }   // 앞을 막 돌아 나가는 차 뒤에서 기다린다
     if (kind === 'run') {
       solo.forEach(function (c) { if (c.act === 'wreck' || c.act === 'park') return; var g = U(c.x, c.z) - U(me.x, me.z) - (c.len + me.len) / 2; if (g > -6 && g < 60 && X.abs(c.x - me.x) < 2.3 && g > 0) { tv = X.min(tv, X.max(c.v, X.sqrt(c.v * c.v + 2 * 1.9 * X.max(0, g - 9)))); if (c.act === 'freeze' && c.yes) d = 1; } if (c.act === 'freeze' && g > -8 && g < 34 && c.yes) ts = 1.75; });
       if (ped.on || front() > -205 && front() < -140) { var du = -ped.z - f; if (du > -3 && du < 60) { tv = X.min(tv, X.max(7.5, X.sqrt(56 + 3.4 * X.max(0, du - 14)))); if (ped.st === 1 && ped.x > me.x - 2.4) tv = X.min(tv, X.sqrt(2 * 3.6 * X.max(0, du - 3.2))); } }
