@@ -95,7 +95,7 @@ TG.StopWork = function (game) {
   function next() {
     if (!S) return; var i = S.i + 1;
     while (i < SHOW.length && skip(SHOW[i])) i++;
-    if (S.id === 'approach' && !S.reach) { settle(S.path[S.path.length - 1]); S.reach = true; }
+    if ((S.id === 'approach' || S.id === 'back') && S.way && S.way.length && !S.reach) { settle(S.way[S.way.length - 1]); S.reach = true; }   // 걷는 걸음을 넘기면 그 자리로 옮긴다 — 돌아오는 걸음을 안 옮겨 「승차」가 안 되고 자동운전이 꺼지던 것(v0.10.229)
     if (i >= SHOW.length) { end(); return; }
     begin(SHOW[i]);
   }
