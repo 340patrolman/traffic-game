@@ -63,7 +63,7 @@ TG.RealUI = (function () {
 
   // ───── 어느 자리인가(v0.10.198): real.html = 이수교차로 쪽 · ?site=north 반포대교 쪽 · store 백화점 앞 · terminal 고속터미널사거리 ─────
   var SITE = (/[?&]site=(north|store|terminal|highway|chase|drive)/.exec(location.search) || [])[1] || null;
-  // 긴급출동 운전 연습(v0.10.222): ?site=drive&d=cross 교차로 통과 · run 신속출동 · pit 피트
+  // 긴급출동 운전 연습(v0.10.223): ?site=drive&d=cross 교차로 통과 · run 신속출동 · pit 피트
   var DRILL = SITE === 'drive' ? (/[?&]d=(cross|run|pit)/.exec(location.search) || [])[1] || 'cross' : null;
   var NIGHT = SITE === 'highway' && /[?&]t=night/.test(location.search);
   // 시간(v0.10.220): 낮 · 노을 · 밤. 퇴근길 교차로라 아무 말이 없으면 노을로 연다. 고속도로는 종전 그대로(낮 · 밤)

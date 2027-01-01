@@ -1,4 +1,4 @@
-// 긴급출동 운전 연습 점검(v0.10.222) — 그리지 않고 셈만 돌린다. node tools/drill-audit.js [cross|cross3|run|pit|all] [씨앗] [차 대수]  (한 번에 1분 안쪽)
+// 긴급출동 운전 연습 점검(v0.10.223) — 그리지 않고 셈만 돌린다. node tools/drill-audit.js [cross|cross3|run|pit|all] [씨앗] [차 대수]  (한 번에 1분 안쪽)
 //  ① 시범(바른 운전)은 모두 합격해야 하고 ② 잘못된 운전(안 보고 달림 · 너무 빠름 · 많이 꺾음)은 떨어져야 한다.
 //  ③ 움직임: 차끼리 겹침 · 뒤로 감 · 순간이동 · 차도 밖. 하나라도 나오면 끝에 「고칠 것」으로 적는다.
 var fs = require('fs'), path = require('path'), vm = require('vm'), WHAT = process.argv[2] || 'all', SEED = +process.argv[3] || 7, MAX = +process.argv[4] || 84;
