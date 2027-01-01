@@ -3,7 +3,7 @@
    적색 교차로의 가로 차들은 정해진 대로 비켜 주지 않는다: 그 운전자의 자리에서 순찰차가 보이고(가리는 차·건물 셈), 알아채는 시간이 지나야 브레이크를 밟는다.
    그래서 머리를 조금 내밀고 기다리면 서고, 그냥 내달리면 못 선다. 알아채는 시간·빠르기·차 사이는 게임 값이다. */
 TG.RunSim = (function () {
-  var LW = 3.3, LZ = 4.95, CAR = { sedan: [4.7, 1.85], hatch: [4.1, 1.78], suv: [4.7, 1.9], van: [5.0, 1.95], bus: [10.9, 2.49], gbus: [10.9, 2.49], taxi: [4.7, 1.85] };
+  var LW = 3.3, LZ = 4.95, CAR = { sedan: [4.7, 1.85], hatch: [4.1, 1.78], suv: [4.7, 1.9], van: [5.0, 1.95], bus: [10.9, 2.49], gbus: [10.9, 2.49], taxi: [4.7, 1.85], amb: [5.9, 2.02] };
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; }
   // 출발·도착은 소유자가 고른 두 길(2027-01-01). 사이의 길은 지도에서 찾은 것이다.
   // 교차로 이름 · 가로 길 · 가로 길 한쪽 차로 수 = 국가교통정보센터(ITS) 전국 표준노드링크 2026-09-14판(데이터 압축지도 data/nav-six.json). 사이 거리 · 모퉁이 모습 · 내 길 차로 수(실제는 편도 네 차로쯤, 여기서는 셋)는 그림이다.
@@ -18,25 +18,27 @@ TG.RunSim = (function () {
     { name: '밤비', from: '서초역', to: '삼성서울병원', mood: 'rainnight', xs: XG, gap: [2.1, 4.6], v: [10.5, 13], tr: [0.55, 1.1], ear: 0.25, grip: 6.1, par: 86 }
   ];
   function S(level, seed) {
-    var self = this, r = TG.makeRNG((seed || 1) * 7919 + level * 131), L = Object.assign({}, LV[Math.min(level, LV.length - 1)]), k = Math.max(0, level - LV.length + 1); if (k) { if (k % 2) { L.from = '양재IC'; L.to = '서울성모병원'; L.xs = XS; } L.name = { rainnight: '밤비', dusk: '노을', night: '밤', day: '낮' }[['rainnight', 'dusk', 'night', 'day'][k % 4]]; L.ear = Math.min(0.5, 0.28 + k * 0.05); L.gap = [Math.max(1.7, 2.1 - k * 0.1), Math.max(3.4, 4.6 - k * 0.2)]; L.par = L.xs.length * 13.4; L.mood = ['rainnight', 'dusk', 'night', 'day'][k % 4]; L.grip = L.mood === 'rainnight' ? 5.8 : 7.5; }
+    var self = this, r = TG.makeRNG((seed || 1) * 7919 + level * 131), tale = level >= 100 && TG.RunStory ? TG.RunStory.ST[level - 100] : null, L = Object.assign({}, tale || LV[Math.min(level, LV.length - 1)]), k = tale ? 0 : Math.max(0, level - LV.length + 1); if (k) { if (k % 2) { L.from = '양재IC'; L.to = '서울성모병원'; L.xs = XS; } L.name = { rainnight: '밤비', dusk: '노을', night: '밤', day: '낮' }[['rainnight', 'dusk', 'night', 'day'][k % 4]]; L.ear = Math.min(0.5, 0.28 + k * 0.05); L.gap = [Math.max(1.7, 2.1 - k * 0.1), Math.max(3.4, 4.6 - k * 0.2)]; L.par = L.xs.length * 13.4; L.mood = ['rainnight', 'dusk', 'night', 'day'][k % 4]; L.grip = L.mood === 'rainnight' ? 5.8 : 7.5; }
     L.n = L.xs.length; L.my = function () { var o = []; L.xs.forEach(function (w) { if (o.indexOf(w[3]) < 0) o.push(w[3]); }); return o.join(', '); }; this.L = L; this.level = level; this.seed = seed; this.t = 0; this.left = L.par; this.state = 'run'; this.ev = []; this.X = []; this.cars = []; this.checks = 0; this.hard = 0;
-    var x = 62, i, j; for (i = 0; i < L.n; i++) { var w = L.xs[i], n = w[2], hw = n * LW, c = { nm: w[0], rd: w[1], my: w[3], i: i, x: x + hw, n: n, hw: hw, sl: x - 6.4, lanes: [], occ: [], done: false }; for (j = n - 1; j >= 0; j--) c.lanes.push({ x: c.x - LW / 2 - LW * j, dir: 1, next: r() * L.gap[0], cars: [], ok: false }); for (j = 0; j < n; j++) c.lanes.push({ x: c.x + LW / 2 + LW * j, dir: -1, next: r() * L.gap[0], cars: [], ok: false }); this.X.push(c); x = c.x + hw + 46 + r() * 34; }
-    this.goal = x + 16; var me = this.me = { x: 0, v: 9, a: 0, z: LZ, len: 4.64, wid: 1.89 };
+    var x = L.start || 62, i, j; for (i = 0; i < L.n; i++) { var w = L.xs[i], n = w[2], hw = n * LW, c = { nm: w[0], rd: w[1], my: w[3], i: i, x: x + hw, n: n, hw: hw, sl: x - 6.4, lanes: [], occ: [], done: false }; for (j = n - 1; j >= 0; j--) c.lanes.push({ x: c.x - LW / 2 - LW * j, dir: 1, next: r() * L.gap[0], cars: [], ok: false }); for (j = 0; j < n; j++) c.lanes.push({ x: c.x + LW / 2 + LW * j, dir: -1, next: r() * L.gap[0], cars: [], ok: false }); this.X.push(c); x = c.x + hw + (L.seg ? L.seg[i] : 46 + r() * 34); if (L.held && L.held.indexOf(i) >= 0) c.held = true; }
+    this.goal = x + 16; var me = this.me = { x: 0, v: L.v0 || 9, a: 0, z: LZ, len: (L.me || [4.64])[0], wid: L.me ? L.me[1] : 1.89, vmax: L.vmax || 23.5, acc: L.acc || 5.4 };
     function pick(big) { var q = r(); return big ? (q < 0.42 ? 'bus' : q < 0.62 ? 'gbus' : q < 0.9 ? 'van' : 'suv') : q < 0.42 ? 'sedan' : q < 0.56 ? 'taxi' : q < 0.72 ? 'hatch' : q < 0.9 ? 'suv' : 'van'; }
     function mk(ty, x, z, h, v) { var c = { type: ty, x: x, y: 0, z: z, h: h, len: CAR[ty][0], wid: CAR[ty][1], v: v || 0, hue: r(), spin: 0, steer: 0, brake: !v, ind: 0, pitch: 0, roll: 0 }; self.cars.push(c); return c; }
     // 신호에 걸려 선 차: 1·3차로(2차로는 비워 준다) + 맞은편. 맨 앞은 큰 차가 많아 옆을 가린다
     this.X.forEach(function (c) {
-      [1.65, 8.25].forEach(function (z, s) { var e = c.sl - 0.4, m = 2 + (r() * 3 | 0), q; for (q = 0; q < m; q++) { var ty = pick(q === 0 && r() < 0.78), o = mk(ty, e - CAR[ty][0] / 2, z + (s ? 0.35 : -0.3), Math.PI / 2, 0); if (q === 0 && !/sedan|hatch|taxi/.test(ty)) c.occ.push(o); e -= CAR[ty][0] + 1.6 + r(); } });
+      if (!L.green) [1.65, 8.25].forEach(function (z, s) { var e = c.sl - 0.4, m = 2 + (r() * 3 | 0), q; for (q = 0; q < m; q++) { var ty = pick(q === 0 && r() < 0.78), o = mk(ty, e - CAR[ty][0] / 2, z + (s ? 0.35 : -0.3), Math.PI / 2, 0); if (q === 0 && !/sedan|hatch|taxi/.test(ty)) c.occ.push(o); e -= CAR[ty][0] + 1.6 + r(); } });
       [-1.65, -4.95, -8.25].forEach(function (z) { var e = c.x + c.hw + 7, m = r() * 3 | 0, q; for (q = 0; q < m; q++) { var ty = pick(q === 0 && r() < 0.25); mk(ty, e + CAR[ty][0] / 2, z, -Math.PI / 2, 0); e += CAR[ty][0] + 1.6 + r(); } });
       // 모퉁이 건물(가로 길 쪽 벽): 길가 보도 4.6m 뒤. 오른쪽 앞 모퉁이는 쌈지공원이라 트여 있다
       c.box = [[c.x - c.hw - 60, c.x - c.hw - 4.6, -60, -14.6], [c.x - c.hw - 60, c.x - c.hw - 30, 14.6, 60], [c.x + c.hw + 4.6, c.x + c.hw + 60, 14.6, 60], [c.x + c.hw + 4.6, c.x + c.hw + 60, -60, -14.6]];
-      c.lanes.forEach(function (ln) { var u = -66 + r() * 20; while (u < 60) { if (Math.abs(u) > 0) add(ln, u); u += (L.gap[0] + r() * (L.gap[1] - L.gap[0])) * 11; } });
+      c.lanes.forEach(function (ln) { var u = -66 + r() * 20; while (u < 60) { if (c.held ? u < holdU(ln, 2.5) - 1 : Math.abs(u) > 0) add(ln, u); u += (L.gap[0] + r() * (L.gap[1] - L.gap[0])) * 11; } });
     });
     // 달리는 길의 차: 2차로 차는 다가가면 옆 차로로 비킨다
-    this.road = []; for (i = 0; i <= this.X.length; i++) { var a = i ? this.X[i - 1].x + this.X[i - 1].hw + 12 : 14, b = (i < this.X.length ? this.X[i].sl - 26 : this.goal + 30), q; for (q = a + r() * 12; q < b; q += 15 + r() * 16) { var z = [1.65, LZ, 8.25][r() * 3 | 0], o = mk(pick(false), q, z, Math.PI / 2, 0); o.road = { to: z === LZ ? (r() < 0.5 ? 1.65 : 8.25) : z, end: b, v0: 4 + r() * 2.5 }; o.brake = false; this.road.push(o); } }
+    this.road = []; for (i = 0; i <= this.X.length; i++) { if (L.clear && L.clear.indexOf(i) >= 0) continue; var a = i ? this.X[i - 1].x + this.X[i - 1].hw + 12 : 14, b = (i < this.X.length ? this.X[i].sl - 26 : this.goal + 30), q; for (q = a + r() * 12; q < b; q += 15 + r() * 16) { var z = [1.65, LZ, 8.25][r() * 3 | 0], o = mk(pick(false), q, z, Math.PI / 2, 0); o.road = { to: z === LZ ? (r() < 0.5 ? 1.65 : 8.25) : z, end: b, v0: 4 + r() * 2.5 }; o.brake = false; this.road.push(o); } }
     function add(ln, u) { var ty = pick(r() < 0.10), v = L.v[0] + r() * (L.v[1] - L.v[0]), ear = r() < L.ear, c = mk(ty, ln.x, LZ + ln.dir * u, ln.dir > 0 ? 0 : Math.PI, v); c.ln = ln; c.u = u; c.v0 = v; c.aw = 0; c.tr = L.tr[0] + r() * (L.tr[1] - L.tr[0]) + (ear ? 0.8 : 0); c.ear = ear; c.seen = null; c.brake = false; ln.cars.push(c); return c; }
-    this.add = add; this.r = r; this.mk = mk;
+    this.add = add; this.r = r; this.mk = mk; this.holdU = holdU; if (tale) { this.tale = tale; TG.RunStory.attach(this); }
   }
+  // 막아 준 교차로: 가로 차가 제 정지선 앞에 서는 자리
+  function holdU(ln, hl) { return ln.dir > 0 ? -(LZ + 16.4) - hl : -(16.4 - LZ) - hl; }
   // 선분 (ax,az)-(bx,bz) 가 네모를 지나는가
   function hitBox(ax, az, bx, bz, x0, x1, z0, z1) { var t0 = 0, t1 = 1, dx = bx - ax, dz = bz - az, p, q, i, P = [-dx, dx, -dz, dz], Q = [ax - x0, x1 - ax, az - z0, z1 - az]; for (i = 0; i < 4; i++) { p = P[i]; q = Q[i]; if (p === 0) { if (q < 0) return false; } else { q /= p; if (p < 0) { if (q > t1) return false; if (q > t0) t0 = q; } else { if (q < t0) return false; if (q < t1) t1 = q; } } } return t1 > t0; }
   S.hitBox = hitBox; S.LV = LV; S.LZ = LZ; S.LW = LW;
@@ -44,16 +46,17 @@ TG.RunSim = (function () {
   S.prototype.blocks = function (c) { var B = c.box.slice(), i; c.occ.forEach(function (o) { B.push([o.x - o.len / 2, o.x + o.len / 2, o.z - o.wid / 2, o.z + o.wid / 2, o]); }); c.lanes.forEach(function (ln) { ln.cars.forEach(function (q) { if (Math.abs(q.u) < 34 && q.v < 3 && q.type !== 'sedan' && q.type !== 'hatch' && q.type !== 'taxi') B.push([q.x - q.wid / 2, q.x + q.wid / 2, q.z - q.len / 2, q.z + q.len / 2, q]); }); }); return B; };
   S.prototype.sees = function (B, ax, az, bx, bz, s1, s2) { for (var i = 0; i < B.length; i++) { var b = B[i]; if (b[4] && (b[4] === s1 || b[4] === s2)) continue; if (hitBox(ax, az, bx, bz, b[0], b[1], b[2], b[3])) return false; } return true; };
   // 순찰차 운전자의 눈에 이 차가 보이는가(앞·가운데·뒤 세 점)
-  S.prototype.visible = function (B, q) { var ex = this.me.x + 0.35, ez = LZ - 0.38, d = q.ln.dir, i; for (i = -1; i <= 1; i++) if (this.sees(B, ex, ez, q.x, q.z + d * i * q.len * 0.45, q)) return true; return false; };
-  S.prototype.cur = function () { for (var i = 0; i < this.X.length; i++) if (this.me.x - 2.4 < this.X[i].x + this.X[i].hw + 1) return this.X[i]; return null; };
+  S.prototype.visible = function (B, q) { var ex = this.eyeX(), ez = this.me.z - 0.38, d = q.ln.dir, i; for (i = -1; i <= 1; i++) if (this.sees(B, ex, ez, q.x, q.z + d * i * q.len * 0.45, q)) return true; return false; };
+  S.prototype.eyeX = function () { var m = this.me; return m.len > 6 ? m.x + m.len / 2 - 1.1 : m.x + 0.35; };
+  S.prototype.cur = function () { for (var i = 0; i < this.X.length; i++) if (this.me.x - this.me.len / 2 - 0.1 < this.X[i].x + this.X[i].hw + 1) return this.X[i]; return null; };
   S.prototype.step = function (dt, hold) {
-    if (this.state !== 'run') return; var s = this, me = s.me, L = s.L, i, c; s.t += dt; s.left -= dt; s.hold = hold;
+    if (this.state !== 'run') return; var s = this, me = s.me, L = s.L, i, c; s.t += dt; s.left -= dt; if (s.tale) hold = TG.RunStory.step(s, dt, hold); s.hold = hold;
     // ── 내 차: 누르면 달리고 떼면 선다 ──
-    var vmax = 23.5, a = hold ? 5.4 * (1 - Math.pow(me.v / vmax, 2)) : -L.grip; me.a += (a - me.a) * Math.min(1, dt * (hold ? 9 : 14)); me.v = cl(me.v + me.a * dt, 0, vmax); if (!hold && me.v < 0.12) { me.v = 0; me.a = 0; } me.x += me.v * dt;
+    var vmax = me.vmax, a = hold ? me.acc * (1 - Math.pow(me.v / vmax, 2)) : -L.grip; me.a += (a - me.a) * Math.min(1, dt * (hold ? 9 : 14)); me.v = cl(me.v + me.a * dt, 0, vmax); if (!hold && me.v < 0.12) { me.v = 0; me.a = 0; } me.x += me.v * dt;
     // ── 길 위의 차: 사이렌이 가까워지면 2차로를 비운다 ──
     s.road.forEach(function (q) { var R = q.road, d = q.x - me.x; if (d > 90 || d < -60) return; if (d < 46 && !R.go && Math.abs(q.z - R.to) > 0.1) { R.go = 1; q.ind = R.to < q.z ? -1 : 1; } var want = R.v0; if (q.x > R.end - 8) want = 0; if (R.go) { var k = cl((R.to - q.z) * 1.5, -2.4, 2.4); q.z += k * dt; q.steer = 0; q.h = Math.PI / 2 - k * 0.07; want = Math.max(want, 5); if (Math.abs(q.z - R.to) < 0.12) { q.ind = 0; q.h = Math.PI / 2; } } else if (d > 0 && d < 30) want = 2.5;
       s.road.forEach(function (o) { if (o !== q && Math.abs(o.z - q.z) < 1.9 && o.x > q.x && o.x - q.x < 11) want = Math.min(want, (o.x - q.x - (o.len + q.len) / 2 - 1.2) * 0.8); }); want = Math.max(0, want); q.brake = want < q.v - 0.3 || (q.v < 0.2 && want < 0.2); q.v += cl(want - q.v, -5 * dt, 2.5 * dt); q.x += q.v * dt; q.spin += q.v * dt;
-      if (Math.abs(q.z - LZ) < 1.75 && d > 0 && d < (q.len + me.len) / 2 + 0.6) { me.v = Math.min(me.v, q.v); me.x = q.x - (q.len + me.len) / 2 - 0.6; } });
+      if (Math.abs(q.z - me.z) < 1.75 && d > 0 && d < (q.len + me.len) / 2 + 0.6) { me.v = Math.min(me.v, q.v); me.x = q.x - (q.len + me.len) / 2 - 0.6; } });
     // ── 가로 차 ──
     for (i = 0; i < s.X.length; i++) {
       c = s.X[i]; if (c.x - me.x > 120 || me.x - c.x > 60) continue; var B = s.blocks(c), nose = me.x + me.len / 2; c.B = B;
@@ -61,19 +64,20 @@ TG.RunSim = (function () {
         var ln = c.lanes[j], D = ln.dir, cars = ln.cars, lead = null, past = me.x - me.len / 2 > ln.x + 1.5; cars.sort(function (p, q) { return q.u - p.u; }); ln.next -= dt;
         if (ln.next <= 0 && (!cars.length || cars[cars.length - 1].u > -56)) { s.add(ln, -68); ln.next = L.gap[0] + s.r() * (L.gap[1] - L.gap[0]); }
         for (var n = 0; n < cars.length; n++) {
-          var q = cars[n], stopU = -(me.wid / 2 + 2.0 + q.len / 2), tgt = q.v0, acc = 2.2, ey = q.u < stopU + 0.5 && !past && nose > c.sl - 1.5;
-          if (ey) { var ez2 = q.z + D * 0.4, see = false, px = [nose - 0.3, me.x, me.x - 1.8]; for (var w = 0; w < 3 && !see; w++) see = Math.abs(q.u) < 62 && s.sees(B, q.x, ez2, px[w], LZ, q); if (see) { if (q.seen === null) q.seen = s.t; q.aw += dt; } else q.aw = Math.max(0, q.aw - dt * 0.5); }
+          var q = cars[n], mu = D * (me.z - LZ), stopU = mu - (me.wid / 2 + 2.0 + q.len / 2), tgt = q.v0, acc = 2.2, ey = q.u < stopU + 0.5 && !past && nose > c.sl + (q.free ? 1.8 : -1.5);
+          if (ey) { var ez2 = q.z + D * 0.4, see = false, px = [nose - 0.3, me.x, me.x - 1.8]; for (var w = 0; w < 3 && !see; w++) see = Math.abs(q.u) < 62 && s.sees(B, q.x, ez2, px[w], me.z, q); if (see) { if (q.seen === null) q.seen = s.t; q.aw += dt; } else q.aw = Math.max(0, q.aw - dt * 0.5); }
           if (past) { q.yield = false; }
           if (ey && q.aw > q.tr) { var dd = stopU - q.u, need = q.v * q.v / (2 * Math.max(0.3, dd)); if (q.yield || need < 7.2) { q.yield = true; } else if (q.u > -14) q.late = true; }
           if (q.yield && !past) { var d2 = Math.max(0.02, stopU - q.u); tgt = Math.min(tgt, Math.sqrt(2 * 5.0 * d2)); acc = 7.4; if (d2 < 0.3) tgt = 0; } else if (q.late && !past && nose > ln.x - 1.3 && q.u < stopU + 1.6) { tgt = 0; acc = 7.6; }
+          if (c.held && !q.free) { var hU = s.holdU(ln, q.len / 2); tgt = q.u > hU + 0.6 ? q.v0 : Math.min(q.v0, Math.sqrt(2 * 3.2 * Math.max(0, hU - q.u))); if (hU - q.u < 0.15 && q.u <= hU + 0.6) tgt = 0; acc = 7; q.yield = true; } if (q.cap !== undefined) { tgt = Math.min(tgt, q.cap); acc = Math.max(acc, 5); }
           if (lead) { var gp = lead.u - q.u - (lead.len + q.len) / 2 - 1.8; var sv = Math.sqrt(Math.max(0, lead.v * lead.v + 2 * 5.0 * gp)); if (gp < 0) sv = 0; if (sv < tgt) { tgt = sv; acc = 8; } }
           var dv = cl(tgt - q.v, -acc * dt, 2.4 * dt); q.v = Math.max(0, q.v + dv); q.brake = dv < -0.5 * dt || q.v < 0.05; q.pitch += (cl(-dv / dt * 0.006, -0.02, 0.04) - q.pitch) * Math.min(1, dt * 7); q.ind = q.yield && q.v < 5 && !past ? 2 : 0; q.u += q.v * dt; q.spin += q.v * dt; q.z = LZ + D * q.u; lead = q;
           // 부딪힘: 네모끼리(앞뒤 3cm 봐준다)
-          if (s.state === 'run' && Math.abs(me.x - q.x) < (me.len + q.wid) / 2 - 0.10 && Math.abs(q.u) < (me.wid + q.len) / 2 - 0.10 && (q.v > 0.6 || me.v > 0.6)) { s.state = 'crash'; s.hit = { car: q, lane: j, x: c, v: q.v * 3.6, mv: me.v * 3.6, seen: q.seen === null ? 0 : s.t - q.seen, tr: q.tr, ear: q.ear }; s.ev.push('crash'); }
+          if (s.state === 'run' && Math.abs(me.x - q.x) < (me.len + q.wid) / 2 - 0.10 && Math.abs(q.u - mu) < (me.wid + q.len) / 2 - 0.10 && (q.v > 0.6 || me.v > 0.6)) { s.state = 'crash'; s.hit = { car: q, lane: j, x: c, v: q.v * 3.6, mv: me.v * 3.6, seen: q.seen === null ? 0 : s.t - q.seen, tr: q.tr, ear: q.ear }; s.ev.push('crash'); }
         }
         for (n = cars.length - 1; n >= 0; n--) if (cars[n].u > 64) { var z = s.cars.indexOf(cars[n]); if (z >= 0) s.cars.splice(z, 1); cars.splice(n, 1); }
         // 확인: 차로에 들어설 때 그 차로의 다가오는 차가 모두 멈췄거나 멀다
-        if (!ln.ok && nose > ln.x - LW / 2) { ln.ok = true; var bad = cars.some(function (q) { return q.u < 0 && !(q.yield && q.v < 6) && (-q.u - q.len / 2 - 0.9) / Math.max(0.1, q.v) < 1.15 && q.v > 1.5; }); if (!bad && me.v < 9) { s.checks++; s.ev.push('check'); } else if (bad || me.v > 13) { s.hard++; s.ev.push('near'); } }
+        if (!ln.ok && nose > ln.x - LW / 2) { ln.ok = true; var bad = cars.some(function (q) { return q.u < 0 && !(q.yield && q.v < 6) && (-q.u - q.len / 2 - 0.9) / Math.max(0.1, q.v) < 1.15 && q.v > 1.5; }); if (c.held) { } else if (!bad && me.v < 9) { s.checks++; s.ev.push('check'); } else if (bad || me.v > 13) { s.hard++; s.ev.push('near'); } }
       }
       if (!c.done && me.x - me.len / 2 > c.x + c.hw) { c.done = true; s.ev.push('pass'); }
     }

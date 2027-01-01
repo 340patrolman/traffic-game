@@ -21,7 +21,7 @@ TG.RealPeople = function (L) {
     if (TG.FaceKR && TG.FaceKR.auto && o.krFace !== false && !o.helmet && TG.FaceKR.kinds[(TG.Humans.kinds[G.kind] || {}).data]) TG.FaceKR.dress(this, { seed: list.length - 1, preset: o.face });   // 어른 얼굴(2027-01-01)
   }
   // 걸음(발 자리·엉덩이 높이·두 마디 역운동학)은 js/gait.js — 게임·교실 사람과 같은 것(2026-12-26)
-  var HOLD = { up: 1, sit: 1, phone: 1, talk: 1, photo: 1, push: 1, worry: 1, look: 1 };
+  var HOLD = { up: 1, sit: 1, phone: 1, talk: 1, photo: 1, push: 1, worry: 1, look: 1, salute: 1 };
   var ARM = {   // 팔·몸통 자세: [어깨x, 어깨y, 어깨z, 팔꿈치x] 왼쪽 · 오른쪽, 허리x
     idle: { L: [0.02, 0, 0.07, -0.16], R: [0.02, 0, -0.07, -0.16], t: 0 },
     carry: { L: [-0.62, 0.32, 0.06, -1.02], R: [-0.62, -0.32, -0.06, -1.02], t: -0.05 },
@@ -32,6 +32,7 @@ TG.RealPeople = function (L) {
     photo: { L: [-1.18, 0.34, 0.05, -0.95], R: [-1.18, -0.34, -0.05, -0.95], t: 0 }, look: { L: [-0.75, 0.1, 0.06, -0.9], R: [-1.05, -0.1, -0.06, -0.55], t: 0.34 },
     push: { L: [-1.20, 0.12, 0.05, -0.18], R: [-1.20, -0.12, -0.05, -0.18], t: 0.42 }, point: { L: [0.02, 0, 0.07, -0.16], R: [-1.35, 0.35, -0.10, -0.08], t: 0 }, worry: { L: [-0.62, 0.55, 0.05, -1.75], R: [-0.62, -0.55, -0.05, -1.75], t: 0.03 },
     up: { L: [-2.55, 0, 0.42, -0.28], R: [-2.55, 0, -0.42, -0.28], t: -0.04 }, sit: { L: [-0.62, 0.05, 0.10, -0.75], R: [-0.62, -0.05, -0.10, -0.75], t: 0.16 }, phone: { L: [0.02, 0, 0.07, -0.16], R: [-0.95, 0.10, -0.42, -2.25], t: 0.02 }, talk: { L: [-0.30, 0.10, 0.10, -1.05], R: [-0.55, -0.15, -0.12, -1.15], t: 0.03 },
+    salute: { L: [0.02, 0, 0.07, -0.10], R: [-1.52, 0, -0.86, -2.18], t: 0 },   // 거수경례(js/character.js 와 같은 값)
     drive: { L: [-0.9, 0, 0.05, -0.7], R: [-0.9, 0, -0.05, -0.7], t: 0 }
   };
   Man.prototype.set = function (a) { if (this.act !== a) { this.act = a; this.at = 0; } };
@@ -41,7 +42,7 @@ TG.RealPeople = function (L) {
     if (this.sit) { H = (this.a + this.b) * 0.56; GT.pose(J, H, this.a * 0.96, this.a * 0.96); GT.f[0].ft = GT.f[0].hp - GT.f[0].kn; GT.f[1].ft = GT.f[1].hp - GT.f[1].kn; }   // 걸터앉기(v0.10.200)
     else if (cr > 0) { GT.pose(J, H, GT.f[0].oz + cr * 0.20, GT.f[1].oz - cr * 0.24, 1); GT.f[1].ft += cr * 0.75; } else GT.pose(J, H);
     this.ftL = GT.f[0].ft; this.ftR = GT.f[1].ft;
-    var P = ARM[this.act] || ARM.idle, k = 1 - Math.exp(-dt * 10), q = this.pose, sw = (this.act === 'carry' ? 0.05 : 0.34 + sp * 0.10) * w * Math.cos(this.ph * 6.2832), i, tr = [P.L[0] + (HOLD[this.act] ? 0 : sw), P.L[1], P.L[2], P.L[3] - (0.12 + 0.98 * run) * w - Math.max(0, -sw) * 0.35, P.R[0] - (this.act === 'stop' || this.act === 'radio' ? 0 : sw), P.R[1], P.R[2], P.R[3] - (this.act === 'stop' || this.act === 'radio' ? 0 : (0.12 + 0.98 * run) * w + Math.max(0, sw) * 0.35), P.t + (0.03 + 0.09 * run) * w + cr * 0.72];
+    var P = ARM[this.act] || ARM.idle, k = 1 - Math.exp(-dt * 10), q = this.pose, sw = (this.act === 'carry' ? 0.05 : 0.34 + sp * 0.10) * w * Math.cos(this.ph * 6.2832), i, tr = [P.L[0] + (HOLD[this.act] ? 0 : sw), P.L[1], P.L[2], P.L[3] - (0.12 + 0.98 * run) * w - Math.max(0, -sw) * 0.35, P.R[0] - (this.act === 'stop' || this.act === 'radio' || this.act === 'salute' ? 0 : sw), P.R[1], P.R[2], P.R[3] - (this.act === 'stop' || this.act === 'radio' || this.act === 'salute' ? 0 : (0.12 + 0.98 * run) * w + Math.max(0, sw) * 0.35), P.t + (0.03 + 0.09 * run) * w + cr * 0.72];
     if (this.act === 'go') { var g = t * 1.5 % 1, s = g < 0.5 ? sm(g * 2) : 1 - sm(g * 2 - 1); tr[4] = -1.30 + s * 0.25; tr[5] = -0.75 + s * 0.35; tr[6] = -0.35; tr[7] = -0.25 - s * 1.55; tr[0] = 0.02; }
     if (this.act === 'slow') { tr[0] = -0.34; tr[2] = 1.18 + 0.42 * Math.sin(t * 4.4); tr[3] = -0.08; }   // 경광봉을 위아래로 크게 저어 천천히 오라고 한다
     if (cr > 0) { tr[4] = -0.95 * cr + tr[4] * (1 - cr); tr[5] = 0; tr[7] = -0.18 * cr + tr[7] * (1 - cr); if (this.act !== 'carry') { tr[0] = -0.35 * cr; tr[3] = -0.8 * cr; } }
