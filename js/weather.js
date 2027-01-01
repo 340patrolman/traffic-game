@@ -54,7 +54,7 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
     var names = ['clear', 'sunset', 'night', 'rain', 'rainnight', 'snow', 'windy'];
     if (mode === 'random') return names[Math.floor(Math.random() * names.length)];
     var ph = phaseNow(TG.LiveWx ? TG.LiveWx.date() : new Date());
-    if (TG.LiveWx) return (self.autoPick = TG.LiveWx.pick(ph));   // 🌦 지금 날씨까지(v0.10.222) — 못 받았으면 시계만
+    if (TG.LiveWx) return (self.autoPick = TG.LiveWx.pick(ph));   // 🌦 지금 날씨까지(v0.10.224) — 못 받았으면 시계만
     return ph === 'night' ? 'night' : ph === 'sunset' ? 'sunset' : 'clear';
   };
   // 바람이 차에 주는 옆 방향 힘(m/s²): 진행 방향 오른쪽 성분. 돌풍은 시간에 따라 출렁인다.

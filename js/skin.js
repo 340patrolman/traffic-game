@@ -110,7 +110,7 @@ TG.Skin = (function () {
   function m1(k, f) { return S.mats[k] || (S.mats[k] = f()); }
   var MAC = 'uniform sampler2D rMac;\n';
   // 게임 땅(정점색): 풀밭·흙·바위 무늬를 색에 얹는다
-  // 계절(v0.10.222): 풀빛 변수 하나를 겨울 누런 빛·가을 빛으로 바꾸는 셰이더 한 줄
+  // 계절(v0.10.224): 풀빛 변수 하나를 겨울 누런 빛·가을 빛으로 바꾸는 셰이더 한 줄
   function sea(v) { var c = { winter: 'vec3(1.72, 1.42, 0.90)', autumn: 'vec3(1.50, 1.30, 0.66)' }[TG.season]; return c ? ' ' + v + ' = mix(' + v + ', dot(' + v + ', vec3(0.4, 0.5, 0.1)) * ' + c + ', ' + (TG.season === 'winter' ? '0.92' : '0.5') + ');' : ''; }
   S.earth = function () { return m1('earth', function () { return wear(new SM0({ vertexColors: true, roughness: 0.96, envMapIntensity: 0.4 }), false, { key: 'earth', sn: '1.0', un: { rMac: { value: L.macro() }, rGr: { value: L.grass().map } }, fp: MAC + 'uniform sampler2D rGr;\n', fc: 'vec3 g0 = pow(texture2D(rGr, vRW.xz / 2.6).rgb, vec3(2.2)) * 1.25, g1 = texture2D(rMac, vRW.xz / 53.0).rgb; float gk = smoothstep(0.0, 0.05, diffuseColor.g - max(diffuseColor.r, diffuseColor.b)), hl = smoothstep(5.0, 22.0, vRW.y) * gk; float ca = texture2D(rMac, vRW.xz / 37.0).b, cb = texture2D(rMac, vRW.zx / 90.0 + 0.4).b; vec3 gd = diffuseColor.rgb * (0.62 + 0.7 * g1.r); vec3 gl = mix(vec3(dot(gd, vec3(0.33))) * vec3(0.42, 0.48, 0.30), g0 * vec3(0.66, 0.66, 0.66), 0.74) * (0.68 + 0.5 * g1.r); vec3 fo = vec3(0.026, 0.042, 0.016) * (0.35 + 2.1 * smoothstep(0.30, 0.68, ca) * (0.6 + 0.8 * cb)); ' + sea('gl') + sea('fo') + (TG.season === 'winter' ? ' fo *= 1.5;' : '') + ' diffuseColor.rgb = mix(gd, mix(gl, fo, hl), gk);' }); }); };
   // 연결로·순환도로 포장: 세계 좌표 무늬

@@ -63,7 +63,7 @@ TG.NightFx = (function () {
   // ───────── 켜고 끄기(날씨가 바뀔 때) ─────────
   F.set = function (sc, look, w) {   // w = skin.js 의 날씨 값
     L = look; scene = sc; low = L.q === 'low'; F.w = w; F.on = !!(w.fx || w.rain); F.rain = !!w.rain; if (F.on && !mx) { mx = {}; build(); }
-    if (!mx) return; [mx.refl, mx.cone, mx.pool, mx.halo].forEach(function (m) { m.visible = false; }); mx.rain.visible = mx.splash.visible = F.rain; if (F.rain) { var rk = Math.min(1, (w.rainK || 1) / 1.9 * 1.25); mx.rain.geometry.setDrawRange(0, Math.round(mx.rainN * rk) * 2); mx.sg.instanceCount = Math.round(mx.splashN * rk); }   // 비의 세기(v0.10.222)
+    if (!mx) return; [mx.refl, mx.cone, mx.pool, mx.halo].forEach(function (m) { m.visible = false; }); mx.rain.visible = mx.splash.visible = F.rain; if (F.rain) { var rk = Math.min(1, (w.rainK || 1) / 1.9 * 1.25); mx.rain.geometry.setDrawRange(0, Math.round(mx.rainN * rk) * 2); mx.sg.instanceCount = Math.round(mx.splashN * rk); }   // 비의 세기(v0.10.224)
     mx.ru.wet.value = w.wet || w.damp || 0; mx.ru.far.value = low ? 80 : 120; mx.wu.nt.value = w.night || 0; F.fx = w.fx || 0; if (L.U.rTime.value > 900) L.U.rTime.value = 0;
   };
 

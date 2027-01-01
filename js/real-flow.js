@@ -11,7 +11,7 @@ TG.RealFlow = function (o) {
   var SITE = o.def || (o.site ? TG.RealSites[o.site] : null), HW = !!(SITE && SITE.hw);   // HW = 신호 없는 곧은 고속도로(js/real-hw-flow.js)
     // 다른 자리(js/real-sites.js): 길·신호·차 대수·라바콘을 자리마다 바꿔 끼운다
   var self = this, LW = 3.3, STOP = 28, STOPS = (SITE && SITE.stops) || {}, RUN = 182, W = {}, cars = [], ids = 0, seed = o.seed || 7, t = 0;
-  var s2 = 20270101; function rnd2() { s2 = (s2 * 1103515245 + 12345) & 0x7fffffff; return s2 / 0x7fffffff; }   // 모습만 정하는 난수(v0.10.222) — 교통 흐름의 난수와 섞이지 않게 따로
+  var s2 = 20270101; function rnd2() { s2 = (s2 * 1103515245 + 12345) & 0x7fffffff; return s2 / 0x7fffffff; }   // 모습만 정하는 난수(v0.10.224) — 교통 흐름의 난수와 섞이지 않게 따로
   function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var q = Math.imul(seed ^ seed >>> 15, 1 | seed); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lane(k) { return LW / 2 + LW * k; }
@@ -221,7 +221,7 @@ TG.RealFlow = function (o) {
       if (c.past && !c.cnt && c.s > c.w.stop + 52) { c.cnt = true; self.stat.out[c.w.arm]++; self.stat.by[c.k] = (self.stat.by[c.k] || 0) + 1; }
       if (c.s >= c.w.len - 1) { cars.splice(i, 1); continue; }
       place(c); 
-      c.spin += ds; var big = c.len > 8 ? 0.5 : 1; c.pv += ((clamp(-c.a * 0.0066, -0.022, 0.032) * big - c.pitch) * 72 - c.pv * 5.2) * dt; c.pitch += c.pv * dt;   // 설 때 앞이 숙었다가 한 번 되튄다(v0.10.222)
+      c.spin += ds; var big = c.len > 8 ? 0.5 : 1; c.pv += ((clamp(-c.a * 0.0066, -0.022, 0.032) * big - c.pitch) * 72 - c.pv * 5.2) * dt; c.pitch += c.pv * dt;   // 설 때 앞이 숙었다가 한 번 되튄다(v0.10.224)
       var dh = wrap(c.h - c.h0) / dt; c.h0 = c.h; c.roll += (clamp(-dh * c.v * 0.0075, -0.03, 0.03) - c.roll) * Math.min(1, dt * 4);
       c.brake = (c.v < 0.05 && c.wait > Math.max(0.04, c.lag - 0.45)) || (c.v < 0.9 && c.a > 0.10) ? 0 : c.v < 0.3 ? 1 : c.a < -0.55 ? 1 : c.brake && c.a < -0.2 ? 1 : 0;   // 출발하기 한 박자 앞서 발을 뗀다 → 빨간 등이 앞에서부터 차례로 꺼진다
       c.bl += ((c.brake ? (c.v < 0.3 ? 0.80 : clamp(0.72 - c.a * 0.07, 0.72, 1)) : 0) - c.bl) * Math.min(1, dt * (c.brake ? 22 : 14));

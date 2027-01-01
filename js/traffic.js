@@ -412,7 +412,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     if (!twoW) {   // 제동등 둘(한 묶음 — 켜고 끄기는 visible 하나로)
       var bg = new THREE.Group();
       for (var bs2 = -1; bs2 <= 1; bs2 += 2) { var bl = new THREE.Mesh(brakeGeo, brakeLampMat); if (patrol || (TG.CarBody && TG.CarBody.has(type))) { var BLP = (patrol ? TG.PatrolCar : TG.CarBody).lamps(type).tail; bl.position.set(bs2 * BLP[0], BLP[1], BLP[2] - 0.01); } else bl.position.set(bs2 * T.w * 0.36, 0.80, -T.l / 2 - 0.03); bl.rotation.y = Math.PI; bg.add(bl); }
-      if (!patrol && TG.CarBody && TG.CarBody.has(type) && TG.CarBody.top) { var tq = TG.CarBody.top(type), tp = new THREE.Mesh(brakeGeo, brakeLampMat); tp.scale.set(0.76, 0.22, 1); tp.position.set(0, tq[0], tq[1]); tp.rotation.set(tq[2], Math.PI, 0, 'YXZ'); bg.add(tp); }   // 뒷유리 위 가운데 제동등(v0.10.222)
+      if (!patrol && TG.CarBody && TG.CarBody.has(type) && TG.CarBody.top) { var tq = TG.CarBody.top(type), tp = new THREE.Mesh(brakeGeo, brakeLampMat); tp.scale.set(0.76, 0.22, 1); tp.position.set(0, tq[0], tq[1]); tp.rotation.set(tq[2], Math.PI, 0, 'YXZ'); bg.add(tp); }   // 뒷유리 위 가운데 제동등(v0.10.224)
       bg.visible = false; g.add(bg); car.brakeGroup = bg;
     }
     if (see) {

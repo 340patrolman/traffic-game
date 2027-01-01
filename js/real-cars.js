@@ -18,7 +18,7 @@ TG.RealCars = function (L, max) {
   var carM = L.mat({ vertexColors: true, roughness: 0.6, metalness: 0, envMapIntensity: 1.0 }, { key: 'car', vp: VP, vn: 'objectNormal = wspin(objectNormal, false);', vb: 'transformed = wspin(transformed, true);', ve: 'vK = aK; vP = iCol; vS = iSt; vL = position; vG = aW.y < 0.01 ? aW.xz : vec2(0.0);', fp: FP,
     fc: 'float kP = step(0.5, vK) * step(vK, 1.5), kG = step(1.5, vK) * step(vK, 2.5), kT = step(2.5, vK) * step(vK, 3.5), kB = step(3.5, vK) * step(vK, 4.5), kF = step(4.5, vK) * step(vK, 5.5), kM = step(5.5, vK) * step(vK, 6.5), kH = step(6.5, vK);\n' +
       'float grime = 0.90 + 0.10 * smoothstep(0.2, 0.75, vL.y); diffuseColor.rgb = mix(diffuseColor.rgb, vP * vColor.r * grime, kP); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.235, 0.25), kG);\n' +
-      // 유리 안에 앉은 사람과 머리받침(v0.10.222): 지붕·벨트 높이를 기준으로 그늘 그림만 그린다
+      // 유리 안에 앉은 사람과 머리받침(v0.10.224): 지붕·벨트 높이를 기준으로 그늘 그림만 그린다
       'float sil = 0.0; if (kG > 0.5 && vG.x > 0.5 && abs(vL.x) < 0.66) { float gu = (vL.y - vG.y) / max(0.1, vG.x - vG.y), two = step(0.52, fract(vP.r * 7.3 + vP.b * 13.1 + vS.x * 0.0)), gs = vL.x > 0.0 ? 1.0 : two, gx = abs(vL.x) - 0.36; float gm = (gu - 0.56) * (vG.x - vG.y), hd = 1.0 - smoothstep(0.85, 1.10, length(vec2(gx / 0.095, gm / 0.125))), sh = max(1.0 - smoothstep(0.90, 1.06, length(vec2(gx / 0.235, (gm + 0.38) / 0.22))), (1.0 - smoothstep(0.045, 0.06, abs(gx))) * step(gm, 0.0) * step(-0.25, gm)), hr = 1.0 - smoothstep(0.88, 1.08, max(abs(gx) / 0.135, abs(gu - 0.44) / 0.17)); sil = vL.z > 0.1 ? max(hd, sh) * gs * 0.9 : hr * 0.55 * (1.0 - step(vL.z, -2.2) * 0.4); sil *= step(0.1, abs(vL.z)); diffuseColor.rgb *= 1.0 - 0.85 * sil; }',
     fr: 'roughnessFactor = mix(roughnessFactor, 0.24, kP); roughnessFactor = mix(roughnessFactor, 0.045, kG); roughnessFactor = mix(roughnessFactor, 0.16, max(max(kT, kB), kF)); roughnessFactor = mix(roughnessFactor, 0.30, kM); metalnessFactor = kG * (0.90 - 0.25 * sil) + kM * 0.75 + kP * 0.10;',
     fe: 'float bl = step(0.5, fract(rTime * 1.45)), sd = vL.x > 0.0 ? -1.0 : 1.0, on = bl * step(0.5, abs(vS.w)) * max(step(1.5, abs(vS.w)), step(0.0, vS.w * sd + 0.01)) * step(0.25, abs(vL.x));\n' +
@@ -47,7 +47,7 @@ TG.RealCars = function (L, max) {
     var Q = TG.CarBody.SPEC[type], gb = new TG.GeoBuilder(); TG.CarBody.wheels(gb, type); var g = dress(gb, {}), P = g.attributes.position, W = g.attributes.aW, cx = Q.w / 2 - 0.135, i; for (i = 0; i < P.count; i++) { var f = P.getZ(i) > 0; W.setXYZW(i, P.getX(i) > 0 ? cx : -cx, Q.r, f ? Q.ax[0] : Q.ax[1], f ? 1 : 0); } return g;
   }
   function near(type) { var Q = TG.CarBody.SPEC[type], gb = new TG.GeoBuilder(); TG.CarBody.body(gb, type, MARK, {}); stopTop(gb, type); return join([dress(gb, { roof: Q.roof[4][1], belt: curve(Q.shoulder, 0), midT: Q.tail[0] + (Q.tail[1] - Q.tail[0]) * 0.48 }), wheelsOf(type)]); }
-  // 뒷유리 위 가운데 제동등(v0.10.222) — 밀린 줄에서 앞차들 너머로 줄지어 보이는 작은 빨간 등
+  // 뒷유리 위 가운데 제동등(v0.10.224) — 밀린 줄에서 앞차들 너머로 줄지어 보이는 작은 빨간 등
   function stopTop(gb, type) { var Q = TG.CarBody.SPEC[type], z = Q.back[0] - 0.02, yy = curve(Q.roof, z - 0.05), g = (curve(Q.roof, z) - yy) / 0.05, l = Math.hypot(1, g), dz = 0.030 / l, y = curve(Q.roof, z), y2 = y - dz * g, w = 0.13, n = [0, 1 / l, -g / l], e = 0.018, a = [w, y2 + n[1] * e, z - dz + n[2] * e], b = [-w, y2 + n[1] * e, z - dz + n[2] * e], c = [-w, y + n[1] * e, z + n[2] * e], d = [w, y + n[1] * e, z + n[2] * e]; gb.quad(a, b, c, d, n, 0xa01216, null); }
   function curve(a, z) { if (z >= a[0][0]) return a[0][1]; for (var i = 0; i < a.length - 1; i++) if (z >= a[i + 1][0]) return a[i][1] + (a[i + 1][1] - a[i][1]) * (a[i][0] - z) / (a[i][0] - a[i + 1][0]); return a[a.length - 1][1]; }
   function far(type) {   // 옆모습 + 지붕 모서리만 남긴 차
@@ -60,7 +60,7 @@ TG.RealCars = function (L, max) {
     [1, -1].forEach(function (s) { Q.ax.forEach(function (az) { gb.wheel(s * (W - 0.11), Q.r, az, Q.r, 0.24, 10, 0x1a1c1f); gb.wheel(s * (W - 0.02), Q.r, az, Q.r * 0.64, 0.075, 8, HEX.rim); }); });
     stopTop(gb, type); return dress(gb, { roof: Q.roof[4][1], belt: curve(Q.shoulder, 0) });
   }
-  // 1톤 트럭(v0.10.222): 우리 길에서 정체 때 꼭 섞여 있는 차. 승합차 자리(길이·폭이 같다)에 모양만 바꿔 그린다. box = 짐칸을 덮은 탑차
+  // 1톤 트럭(v0.10.224): 우리 길에서 정체 때 꼭 섞여 있는 차. 승합차 자리(길이·폭이 같다)에 모양만 바꿔 그린다. box = 짐칸을 덮은 탑차
   function truck(boxed) {
     var gb = new TG.GeoBuilder(), PF = [[2.52, 0.36, 0.84], [2.55, 0.62, 0.85], [2.53, 1.02, 0.85], [2.46, 1.12, 0.83], [2.02, 1.80, 0.76], [1.88, 1.90, 0.73], [1.60, 1.95, 0.71], [0.98, 1.95, 0.71], [0.90, 1.88, 0.73], [0.88, 0.50, 0.85]], i, s, w = PF.length, CM = MARK, N = PF.map(function (p, i) { var a = PF[Math.max(0, i - 1)], b = PF[Math.min(w - 1, i + 1)], dz = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dz, dy) || 1; return [0, -dz / l, dy / l]; });
     for (i = 0; i < w - 1; i++) { var a = PF[i], b = PF[i + 1], col = i === 0 ? 0x1c1f23 : i === 3 ? HEX.glass : i === 8 ? 0x22262a : CM; gb.quadN([[-a[2], a[1], a[0]], [a[2], a[1], a[0]], [b[2], b[1], b[0]], [-b[2], b[1], b[0]]], [N[i], N[i], N[i + 1], N[i + 1]], col); }

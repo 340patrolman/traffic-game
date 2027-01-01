@@ -268,7 +268,7 @@ TG.CarBody = (function () {
     var M = model(type), S = M.S, n = M.P.length, y = (S.lamp[0] + S.lamp[1]) / 2, ty = (S.tail[0] + S.tail[1]) / 2, a = lerpP(M.P, 4), b = lerpP(M.P, n - 1 - 4), h = M.at(a, M.tOf(a, y), 0.03), t = M.at(b, M.tOf(b, ty), 0.03);
     return { head: h, tail: t };
   }
-  // 뒷유리 위 가운데 제동등 자리(v0.10.222): [높이, 앞뒤, 기울기]
+  // 뒷유리 위 가운데 제동등 자리(v0.10.224): [높이, 앞뒤, 기울기]
   function top(type) { var S = SPEC[type], m = mono(S.roof), z = S.back[0] - 0.045, y = m(z), g = (m(z + 0.03) - m(z - 0.03)) / 0.06; return [y + 0.02, z - 0.02, -(Math.PI / 2 - Math.atan(g)) ]; }
   // 💺 좌석(v0.10.214) — 풍선 같던 타원체를 어깨가 좁아지는 등받이 · 옆 볼스터 · 두 기둥 머리받침으로. x = 좌우 · z = 등받이 자리 · belt~tp = 보이는 높이
   function pillow(gb, rows, cx, cz, col) { var e = rows[rows.length - 1]; rows = [[rows[0][0], 0.0004, 0.0004, rows[0][3]]].concat(rows, [[e[0], 0.0004, 0.0004, e[3]]]);   // 위아래를 막는다 · rows: [높이, 반폭, 반두께, 앞뒤 밀림] — 모서리가 둥근 네모 단면을 쌓는다
