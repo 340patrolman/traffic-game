@@ -62,7 +62,7 @@ TG.DrillDuty = function (L, ui, kind) {
   // ───── 차례 ─────
   var DEMO = kind === 'cross' ? 1 : 0, STEP = kind === 'cross' ? ['빨간불', '버스에 가린 차', '녹색불'] : PIT ? ['왼쪽에서 시속 40km', '오른쪽에서 시속 40km', '왼쪽에서 시속 54km', '중단 신호', '오른쪽에서 시속 54km'] : ['신고에서 도착까지'];
   function begin(k) {
-    n = k; slow = 1; acc = 0; last = {}; if (PIT) sim.begin(k); else { sim.again(); sim.begin(kind, k); flow = self.flow = sim.flow; } st = 'drive'; stT = 0; camK = 0; I.look = A.look = 0; I.yaw = I.pit = 0; button(''); [car2, car3].forEach(function (q) { if (q) { q.dx = 0; q.ar = false; } }); ui.mode('drive'); ui.steps(PIT && !demo ? STEP.map(function (s, i) { return i === 3 ? '무전을 들으며' : s; }) : demo ? [STEP[k]] : STEP, demo ? 0 : k, demo); H.sk.style.display = demo ? '' : 'none'; if (H.ad) H.ad.style.display = demo ? 'none' : '';
+    n = k; slow = 1; acc = 0; last = {}; if (PIT) sim.begin(k); else { sim.again(); sim.begin(kind, k); flow = self.flow = sim.flow; } st = 'drive'; stT = 0; camK = 0; I.look = A.look = 0; I.yaw = I.pit = 0; button(''); if (PIT) sync(0); ui.mode('drive'); ui.steps(PIT && !demo ? STEP.map(function (s, i) { return i === 3 ? '무전을 들으며' : s; }) : demo ? [STEP[k]] : STEP, demo ? 0 : k, demo); H.sk.style.display = demo ? '' : 'none'; if (H.ad) H.ad.style.display = demo ? 'none' : '';
     if (demo) ui.toast('먼저 시범을 보세요. 누르는 단추가 밝아져요'); else if (k === 0) ui.toast(PIT ? '이제 직접 해 보세요. 핸들은 조금만 움직여도 돼요' : '이제 직접 해 보세요. 파란 선은 지금 멈추면 서는 자리예요');
   }
   this.reset = function () {
