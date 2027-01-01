@@ -2,7 +2,7 @@
    소유자 2027-01-01 「재미있는 게임도 되고 멋진 홍보도 되게」.
    부딪히면 상대 운전석에서 다시 본다. 부서지는 장면·다친 모습은 없다(닿기 직전에 멈춘다). 초·빠르기는 게임 값이고 법 글은 data/laws.json 에서 읽는다. */
 TG.RunUI = (function () {
-  var $ = function (i) { return document.getElementById(i); }, X = Math, HP = X.PI / 2, T3 = window.THREE, Sim = TG.RunSim, L, RC, me3, stage, sim, mood, LT, fall, hold = false, st = 'title', stT = 0, t = 0, last = 0, k = 0, rec = [], rep = null, crashes = 0, level = 0, seed = 1, seen = TG.save.get('run_seen', 0), best = TG.save.get('run_best', {}), laws = window.TG_LAWS || null, mute = TG.save.get('run_mute', false), stat = { c: 0, h: 0 }, combo = 0, V = new T3.Vector3(), cp = new T3.Vector3(), cl3 = new T3.Vector3(), q0 = /[?&]q=(low|mid|high)/.exec(location.search), shakeT = 0, tries = 0, tip = '', bank = 0, TALE = TG.RunStory ? TG.RunStory.ST : [], fleet = null, mods = {}, PP = null, men = [], sum = null, hi = 0, endT = 0, endN = 0;
+  var $ = function (i) { return document.getElementById(i); }, X = Math, HP = X.PI / 2, T3 = window.THREE, Sim = TG.RunSim, L, RC, me3, stage, sim, mood, LT, fall, hold = false, st = 'title', stT = 0, t = 0, last = 0, k = 0, rec = [], rep = null, crashes = 0, level = 0, seed = 1, seen = TG.save.get('run_seen', 0), best = TG.save.get('run_best', {}), laws = window.TG_LAWS || null, mute = TG.save.get('run_mute', false), stat = { c: 0, h: 0 }, combo = 0, V = new T3.Vector3(), cp = new T3.Vector3(), cl3 = new T3.Vector3(), q0 = /[?&]q=(low|mid|high)/.exec(location.search), shakeT = 0, tries = 0, tip = '', bank = 0, TALE = TG.RunStory ? TG.RunStory.ST : [], fleet = null, mods = {}, PP = null, men = [], sum = null, hi = 0, endT = 0, endN = 0, endK = 0;
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; } function sm(v) { v = cl(v, 0, 1); return v * v * (3 - 2 * v); } function mix(a, b, u) { return a + (b - a) * u; }
 
   // ───── 소리(전부 코드) ─────
@@ -111,12 +111,12 @@ TG.RunUI = (function () {
   }
   var LAST = [['경찰관', '저희는 길만 열었어요. 사람은 소방관이 구했죠.', 3.2, 0], ['소방관', '길이 열려서 닿을 수 있었어요.', 2.8, 2], ['나', '저는 잠깐 비켰을 뿐인데요.', 2.8, 3], ['경찰관', '그 잠깐이 모여서 한 사람이 살았어요.', 3.2, 1]];
   function ending() {
-    state('end'); endT = 0; endN = 0; say(''); sim.st.hint = ''; var gx = sim.goal + 4; sim.cars.length = 0; Object.keys(mods).forEach(function (k) { mods[k].g.visible = false; }); RC.extra.length = 0;
+    state('end'); endT = 0; endN = 0; endK = 0; say(''); sim.st.hint = ''; var gx = sim.goal + 4; sim.cars.length = 0; Object.keys(mods).forEach(function (k) { mods[k].g.visible = false; }); RC.extra.length = 0;
     [['fire', gx, 8.3], ['ioniq', gx - 9.5, 7.9], ['pal', gx - 15.5, 8.3]].forEach(function (q) { var m = mods[q[0]]; if (!m) return; m.g.visible = true; m.x = q[1]; m.y = 0; m.z = q[2]; m.h = HP; m.v = 0; m.brake = false; m.bar_on = true; }); me3.x = gx + 9.5; me3.z = 8.4; me3.v = 0; me3.brake = false;
     men.forEach(function (m, i) { m.show(true); m.x = gx + [-1.1, 1.9, 0.0, 0.95][i]; m.y = 0; m.z = [4.6, 4.7, 4.3, 4.35][i]; m.h = X.PI + [0.25, -0.35, 0.1, -0.15][i]; m.v = 0; m.set('idle'); });
   }
   function endStep(dt) {
-    endT += dt; var C = L.camera, gx = sim.goal + 4, tall = C.aspect < 0.9, u = sm(endT / 13), a = mix(-0.55, 0.12, u), R = tall ? mix(9.5, 7.2, u) : mix(8.5, 6.0, u); C.position.set(gx + 0.4 + X.sin(a) * R, mix(2.5, 1.65, u), 4.5 - X.cos(a) * R); C.up.set(0, 1, 0); C.lookAt(gx + 0.4, tall ? 1.15 : 1.35, 5.2); var f = tall ? 48 : 40; if (C.fov !== f) { C.fov = f; C.updateProjectionMatrix(); }
+    endT += dt; var C = L.camera, gx = sim.goal + 4, tall = C.aspect < 0.9, u = sm(endT / 13), a = mix(-0.55, 0.12, u), R = tall ? mix(9.5, 7.2, u) : mix(8.5, 6.0, u); C.position.set(gx + 0.4 + X.sin(a) * R, mix(2.5, 1.65, u), 4.5 - X.cos(a) * R); C.up.set(0, 1, 0); if (endT > 900) endK = X.min(1, endK + dt / 1.6); var ek = sm(endK); if (tall) { C.position.z -= ek * 2.2; C.position.y += ek * 0.5; } C.lookAt(gx + 0.4 - (tall ? 0 : ek * 2.6), mix(tall ? 1.15 : 1.35, tall ? -1.75 : 1.35, ek), 5.2); var f = tall ? 48 : 40; if (C.fov !== f) { C.fov = f; C.updateProjectionMatrix(); }
     ['fire', 'ioniq', 'pal'].forEach(function (k) { if (mods[k]) mods[k].sync(t); });
     var want = 0.8, i; for (i = 0; i < endN; i++) want += LAST[i][2] + 0.25; if (endN < LAST.length && endT > want) { var q = LAST[endN++]; mind(q); men.forEach(function (m, j) { m.set(j === q[3] ? 'talk' : 'idle'); }); tone([392, 440, 494, 587][endN - 1], 0, 1.6, 0.05, 'sine'); tone([587, 659, 740, 880][endN - 1], 0.1, 1.6, 0.03, 'sine'); } else if (endN >= LAST.length && endT > want + 0.5 && endT < 900) { endT = 1000; mind(null); thanks(); }
   }

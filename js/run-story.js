@@ -84,6 +84,7 @@ TG.RunStory = (function () {
     if (!S.h1 && back < 96) { S.h1 = 1; say(s, '나', '사이렌이네. 어느 쪽이지?', 2.4); } if (!S.h2 && back < 62) { S.h2 = 1; say(s, '나', '뒤에 소방차다! 오른쪽으로 비켜야지.', 2.8); }
     if (S.cars.length) S.cars.forEach(function (q) { if (q !== S.lead && q.z > 7) q.want = S.p >= 3 && q.x > me.x ? 15 : 6; else if (q !== S.lead) q.want = S.p >= 4 && q.x > me.x - 4 ? 12 : 6.3; });
     if (F.x + F.len / 2 > S.lead.x - 46 && S.p >= 2) { S.lead.zt = 1.65; S.lead.ind = -1; S.lead.want = 9; } 
+    if (S.p === 0) S.hint = s.t < 1.5 ? '' : s.t < 5 ? '앞차를 따라 천천히 가요' : S.h1 ? '뒤에서 사이렌이 들려요' : '';
     if (S.p === 0 && S.h2) { S.p = 1; S.T = 0; }
     if (S.p === 1) {
       var off = gx - me.x, ok = Math.abs(off) < hg - me.len / 2 - 0.45; if (back < 9) S.lost += dt; S.al = ok ? (S.al || 0) + dt : 0; S.hint = ok ? 'g빈자리예요. 그대로!' : off > 0 ? '앞쪽 빈자리까지 눌러서 달려요' : 'r지나쳤어요. 손을 떼고 기다려요';
