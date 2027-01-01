@@ -25,7 +25,7 @@ var FILES = [
   './data/maps/sadang-1to1-roads.json', './data/maps/sadang-1to1-buildings.json', './data/maps/seocho-1to1-buildings.json', './data/maps/seoul-districts.json', './data/pop-seocho.json', './data/dong-seocho.json', './data/dong-near.json', './data/intersections-seocho.json', './data/schoolzone-seocho.json', './map2d.html', './data/incidents-seocho.json', './data/schooltime.json',
   './js/hud.js' + V, './js/hudpos.js' + V, './js/minimap.js' + V, './js/input.js' + V, './js/main.js' + V, './js/guide.js' + V, './real.html' + V, './js/real-data.js' + V, './js/real-start.js' + V, './js/real-stage.js' + V, './js/real-flow.js' + V, './js/real-cars.js' + V,
   './js/real-people.js' + V, './js/real-duty.js' + V, './js/real-data-gt.js' + V, './js/real-sites.js' + V, './js/real-starts.js' + V, './js/real-site-duty.js' + V, './js/real-hw-flow.js' + V, './js/real-highway-stage.js' + V, './js/real-highway.js' + V, './js/real-chase.js' + V, './js/drill-phys.js' + V, './js/drill-pit.js' + V, './js/drill-road.js' + V, './js/drill-pad.js' + V, './js/real-drill.js' + V, './js/real-heart.js' + V, './js/real-ui.js' + V, './js/real-mood.js' + V,
-  './run.html' + V, './js/run-sim.js' + V, './js/run-stage.js' + V, './js/run-story.js' + V, './js/run-fleet.js' + V, './js/run-ui.js' + V, './js/today3d.js' + V, './js/patrol3d.js' + V, './icon-512.png'
+  './run.html' + V, './js/run-sim.js' + V, './js/run-stage.js' + V, './js/run-story.js' + V, './js/run-seat.js' + V, './js/run-fleet.js' + V, './js/run-ui.js' + V, './js/today3d.js' + V, './js/patrol3d.js' + V, './icon-512.png'
 ];
 function keepOld(c) {   // 큰 파일은 옛 판 보관함에 있으면 옮겨 담는다
   return Promise.all(KEEP.map(function (u) { return caches.match(u).then(function (r) { return r ? c.put(u, r) : null; }); }));
