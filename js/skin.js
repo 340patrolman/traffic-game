@@ -36,8 +36,11 @@ TG.Skin = (function () {
     windy: { az: 252, el: 44, sun: [1.0, 0.95, 0.86], si: 2.1, top: [0.14, 0.27, 0.52], mid: [0.38, 0.54, 0.74], low: [0.74, 0.80, 0.86], glow: [0.7, 0.65, 0.55], cl: [0.94, 0.95, 0.97], cd: [0.48, 0.53, 0.61], cloud: 1.5, ground: [0.19, 0.19, 0.19], city: [0.9, 0.9, 0.92], ex: 0.95, fog: [110, 900] },
     cloudy: { az: 246, el: 50, sun: [0.98, 0.98, 1.0], si: 0.75, top: [0.36, 0.41, 0.48], mid: [0.48, 0.53, 0.60], low: [0.64, 0.69, 0.74], glow: [0.25, 0.25, 0.24], cl: [0.70, 0.73, 0.77], cd: [0.40, 0.44, 0.50], cloud: 1.9, ground: [0.17, 0.17, 0.175], city: [0.78, 0.79, 0.82], ex: 0.95, fog: [90, 800] } };
   // (v0.10.219) 밤·비·노을에만: fx = 불빛(비친 빛·빛줄기·번짐) 세기 · neon = 반사 그림에 든 도시 불빛 · grade = 영화 같은 색 · rain = 빗줄기 · fogMix = 먼 산이 밤하늘보다 밝게 떠 보이지 않게 안개색을 하늘 쪽으로
-  Object.assign(W.night, { fx: 1, neon: 0.55, grade: 1, fogMix: 0.6 }); Object.assign(W.rain, { fx: 0.5, neon: 0.25, grade: 0.55, rain: 1 }); Object.assign(W.sunset, { grade: 0.5 });
-  W.rainnight = Object.assign({}, W.night, { wet: 1, rain: 1, cloud: 1.7, si: 0.12, mid: [0.020, 0.027, 0.055], low: [0.080, 0.078, 0.098], ground: [0.02, 0.02, 0.024], ex: 1.62, fog: [60, 520], fx: 1.05, neon: 0.8 });
+  Object.assign(W.night, { fx: 1, neon: 0.55, grade: 1, fogMix: 0.6 }); Object.assign(W.rain, { fx: 0.5, neon: 0.25, grade: 0.55, rain: 1 }); 
+  // 🌇 노을·마른 밤의 공기(v0.10.220): 값은 여러 화면이 같이 쓴다 — js/real-look.js `AIR`
+  var DUSK = L.AIR.dusk, NIGHT = L.AIR.night;
+  Object.assign(W.sunset, DUSK); Object.assign(W.night, NIGHT);
+  W.rainnight = Object.assign({}, W.night, { wet: 1, rain: 1, cloud: 1.7, si: 0.12, mid: [0.020, 0.027, 0.055], low: [0.080, 0.078, 0.098], ground: [0.02, 0.02, 0.024], ex: 1.62, fog: [60, 520], fx: 1.05, neon: 0.9, damp: 0 });
   // 해질녘(실제 도로망의 사고처리) · 자율주행 화면(어두운 도면)
   W.dusk = Object.assign({}, W.sunset, { el: 7, si: 0.9, sun: [1.0, 0.55, 0.36], top: [0.045, 0.070, 0.16], mid: [0.12, 0.13, 0.23], low: [0.34, 0.24, 0.26], glow: [0.7, 0.35, 0.18], cl: [0.42, 0.30, 0.33], cd: [0.12, 0.12, 0.19], city: [0.3, 0.27, 0.28], ground: [0.06, 0.055, 0.055], ex: 1.25, lamp: 0.8, night: 0.8 });
   W.fsd = Object.assign({}, W.night, { si: 0.5, ex: 1.5, top: [0.004, 0.006, 0.012], mid: [0.004, 0.006, 0.012], low: [0.004, 0.006, 0.012], cl: [0.004, 0.006, 0.012], cd: [0.004, 0.006, 0.012], city: [0.3, 0.34, 0.42], ground: [0.02, 0.024, 0.03], fog: [90, 430], lamp: 0, night: 0 });
@@ -49,7 +52,7 @@ TG.Skin = (function () {
   S.look = function (name) {
     var w = W[name] || W.clear, U = L.U, R = S.R, sc = S.scene; S.cur = w; L.setSun(w.az * D2, w.el * D2); L.sun.color.setRGB(w.sun[0], w.sun[1], w.sun[2]); L.sun.intensity = w.si; S.lookName = name;
     L.setSky(w); R.toneMappingExposure = w.ex; var f = disp(w.fogMix ? w.low.map(function (v, i) { return v + (w.mid[i] - v) * w.fogMix; }) : w.low, w.ex, w.grade); sc.fog.color.setRGB(f[0], f[1], f[2]); sc.fog.near = w.fog[0]; sc.fog.far = w.fog[1];
-    U.rSnow.value = w.snow || 0; U.rWet.value = w.wet || 0; U.rLamp.value = w.lamp || 0; U.rNight.value = w.night || 0; U.rGrade.value = w.grade || 0; if (TG.NightFx) TG.NightFx.set(sc, L, w); S.dirty = true; return w;
+    U.rSnow.value = w.snow || 0; U.rWet.value = w.wet || (w.damp || 0) * 0.55; U.rLamp.value = w.lamp || 0; U.rNight.value = w.night || 0; U.rGrade.value = w.grade || 0; if (TG.NightFx) TG.NightFx.set(sc, L, w); S.dirty = true; return w;
   };
   S.weather = function (name, P, world, terrain) {
     world.hemi.visible = false; world.hemi.intensity = 0; S.look(name);
@@ -71,7 +74,7 @@ TG.Skin = (function () {
   S.focus = function (x, z) { L.focus(x, z); L.sun.target.updateMatrixWorld(); S.fx = x; S.fz = z; if (S.area && Math.max(Math.abs(x - S.area[0]), Math.abs(z - S.area[1])) > S.area[2] - (S.roam ? 95 : 20)) S.moved = true; };
   var t0 = 0, lodT = 0, V = new T3.Vector3();
   S.frame = function (cam) {
-    var t = performance.now(), dt = Math.min(0.1, (t - t0) / 1000); t0 = t; L.U.rTime.value += dt; cam.getWorldPosition(V); L.dome.position.copy(V); if (!S.city && !S.net) return; if (S.moved && !S.dirty && !JOB) { var far0 = S.area && Math.max(Math.abs(S.fx - S.area[0]), Math.abs(S.fz - S.area[1])) > S.area[2] - 10; S.bake(S.fx, S.fz, !far0); } S.moved = false; if (S.dirty) S.bake(S.fx, S.fz); if (JOB) { JOB.shift()(); if (!JOB.length) JOB = null; }
+    var t = performance.now(), dt = Math.min(0.1, (t - t0) / 1000); t0 = t; L.U.rTime.value += dt; cam.getWorldPosition(V); L.dome.position.copy(V); if (L.flare) L.flare(); if (!S.city && !S.net) return; if (S.moved && !S.dirty && !JOB) { var far0 = S.area && Math.max(Math.abs(S.fx - S.area[0]), Math.abs(S.fz - S.area[1])) > S.area[2] - 10; S.bake(S.fx, S.fz, !far0); } S.moved = false; if (S.dirty) S.bake(S.fx, S.fz); if (JOB) { JOB.shift()(); if (!JOB.length) JOB = null; }
     lod(V, cam);
   };
 

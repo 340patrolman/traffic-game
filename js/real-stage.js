@@ -207,7 +207,8 @@ TG.RealStage = function (L, kind, entry) {
     // 보행 신호등: [x, z, 바라보는 쪽, 어느 횡단보도]
     (GT ? [[-37, -14.8, 0, 'W'], [-37, 14.8, PI, 'W'], [37, -14.8, 0, 'E'], [37, 14.8, PI, 'E'], [-24.4, -27, PI / 2, 'N'], [24.4, -27, -PI / 2, 'N'], [-24.4, 27, PI / 2, 'S'], [24.4, 27, -PI / 2, 'S']] : [[-22.4, -18.4, 0, 'W'], [-26.6, 26.4, PI, 'W'], [26.6, -25.2, 0, 'E'], [22.4, 19.2, PI, 'E'], [-21.4, -26.6, PI / 2, 'N'], [21.6, -22.6, -PI / 2, 'N'], [-26.2, 27.0, PI / 2, 'S'], [19.4, 26.6, -PI / 2, 'S']]).forEach(function (q) { var qc = curb(q[0], q[1], 0.6); q[0] = qc[0]; q[1] = qc[1]; st.tube([q[0], 0.1, q[1]], [q[0], 3.3, q[1]], 0.06, 0.06, 8, GR); var h = pedHead(); h.g.position.set(q[0] + Math.sin(q[2]) * 0.24, 2.75, q[1] + Math.cos(q[2]) * 0.24); h.g.rotation.y = q[2]; S.add(h.g); h.k = q[3]; peds.push(h); });
     // 가로등
-    function lamp(x, z, dx, dz) { if (kind === 'chase' && x > 44 && x < 64 && z > 17 && z < 20) return; var qc = curb(x, z, 0.6); x = qc[0]; z = qc[1]; if (inEntry(x, z)) return; st.tube([x, 0.1, z], [x, 8.6, z], 0.095, 0.06, 8, GR); st.tube([x, 8.6, z], [x + dx * 2.3, 9.15, z + dz * 2.3], 0.05, 0.035, 6, GR); var a = x + dx * 2.6, b = z + dz * 2.6; lp.box(a - 0.18 - Math.abs(dx) * 0.22, a + 0.18 + Math.abs(dx) * 0.22, 9.08, 9.2, b - 0.18 - Math.abs(dz) * 0.22, b + 0.18 + Math.abs(dz) * 0.22, [0.7, 0.72, 0.73], 1); }
+    L.lamps = [];
+    function lamp(x, z, dx, dz) { if (kind === 'chase' && x > 44 && x < 64 && z > 17 && z < 20) return; var qc = curb(x, z, 0.6); x = qc[0]; z = qc[1]; if (inEntry(x, z)) return; st.tube([x, 0.1, z], [x, 8.6, z], 0.095, 0.06, 8, GR); st.tube([x, 8.6, z], [x + dx * 2.3, 9.15, z + dz * 2.3], 0.05, 0.035, 6, GR); var a = x + dx * 2.6, b = z + dz * 2.6; L.lamps.push([a, b]); lp.box(a - 0.18 - Math.abs(dx) * 0.22, a + 0.18 + Math.abs(dx) * 0.22, 9.08, 9.2, b - 0.18 - Math.abs(dz) * 0.22, b + 0.18 + Math.abs(dz) * 0.22, [0.7, 0.72, 0.73], 1); }
     if (GT) for (i = 50; i < 330; i += 34) { lamp(-i, 14.6, 0, -1); lamp(-i - 17, -14.6, 0, 1); lamp(i, 14.6, 0, -1); lamp(i + 17, -14.6, 0, 1); lamp(-24.3, i, 1, 0); lamp(24.3, i + 17, -1, 0); lamp(-24.3, -i - 8, 1, 0); lamp(24.3, -i - 20, -1, 0); }
     else for (i = 48; i < 330; i += 34) { lamp(-i, 21.2, 0, -1); lamp(-i - 17, -17.8, 0, 1); lamp(i + 6, 17.9, 0, -1); lamp(i + 23, -21.2, 0, 1); lamp(-21.1, i + 4, 1, 0); lamp(17.8, i + 18, -1, 0); lamp(-21.1, -i, 1, 0); lamp(21.3, -i - 20, -1, 0); }
     // 보행자 울타리(이수교차로 쪽·서초역 쪽 길가)
@@ -241,6 +242,8 @@ TG.RealStage = function (L, kind, entry) {
     peds.forEach(function (h) { var w = sig.walk.indexOf(h.k) >= 0, left = sig.walkLeft || 0, bl = w && left < 14 && (t % 1) > 0.5; sgSetMap(h.f, w ? TG.tex.pedHead(true, Math.max(0, Math.min(99, Math.ceil(left))), bl) : TG.tex.pedHead(false)); });
   };
   self.heads = heads;
+  // 켜진 등 자리(밤·노을에 길에 비칠 빛): [x, y, z, 색, 바라보는 x, z]
+  self.sigs = function (sig) { var o = []; for (var k in heads) { var s = sig[k], c = s[0] === 'r' ? 'r' : s[0] === 'y' ? 'y' : 'g', i = c === 'r' ? -0.61 : c === 'y' ? -0.2 : 0.61; heads[k].forEach(function (h) { var q = h.g.position, r = h.g.rotation.y; o.push([q.x + Math.cos(r) * i, q.y, q.z - Math.sin(r) * i, c, Math.sin(r), Math.cos(r)]); }); } return o; };
   // 보이지 않는 모퉁이의 나무는 그리지 않는다
   var fr = new T3.Frustum(), mm = new T3.Matrix4(), cl = S.children.filter(function (m) { return m.userData.cull; });
   self.cull = function (cam) { cam.updateMatrixWorld(); fr.setFromProjectionMatrix(mm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); cl.forEach(function (m) { m.visible = fr.intersectsSphere(m.userData.cull); }); };
