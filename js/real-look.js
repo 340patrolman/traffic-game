@@ -29,7 +29,7 @@ TG.RealLook = (function () {
   U.rTm = U.rTime;   // 같은 시계의 다른 이름(이미 rTime 을 따로 적는 재질이 있어 이름이 겹치지 않게)
   // 날씨: 눈은 위를 보는 면에 쌓이고, 비는 바닥을 어둡고 번들거리게 한다
   function WX(sn) { return ['if (rSnow > 0.0) { float sn = smoothstep(0.45, 0.85, rN.y) * rSnow * (' + sn + '); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.84, 0.90), sn); roughnessFactor = mix(roughnessFactor, 0.9, sn); metalnessFactor *= 1.0 - sn; }',
-    'if (rWet > 0.0) { float wt = smoothstep(0.6, 0.95, rN.y) * rWet; diffuseColor.rgb *= 1.0 - (0.42 + 0.22 * rPud) * wt; roughnessFactor = mix(roughnessFactor, mix(0.16, 0.05, rPud), wt * mix(0.85, 1.0, rPud)); }'].join('\n') + '\n'; }
+    'if (rWet > 0.0) { float wt = smoothstep(0.6, 0.95, rN.y) * rWet;\n#ifdef ALPHATEST\n wt *= 0.25;\n#endif\n diffuseColor.rgb *= 1.0 - (0.42 + 0.22 * rPud) * wt; roughnessFactor = mix(roughnessFactor, mix(0.16, 0.05, rPud), wt * mix(0.85, 1.0, rPud)); }'].join('\n') + '\n'; }
   // 차체 투명 코팅(v0.10.219): 칠 위에 매끈한 막 한 겹 — 둘레 불빛·하늘이 또렷이 비친다. 재질에 defines.R_COAT 를 단 것만(타이어처럼 거친 자리는 뺀다)
   var COAT = '#if defined( R_COAT ) && defined( USE_ENVMAP )\n { vec3 cN = normalize(vNormal); if (dot(cN, geometry.viewDir) < 0.0) cN = -cN; float cF = 0.045 + 0.955 * pow(1.0 - saturate(dot(cN, geometry.viewDir)), 5.0); reflectedLight.indirectSpecular += getLightProbeIndirectRadiance(geometry.viewDir, cN, 0.07, maxMipLevel) * cF * R_COAT * (1.0 - smoothstep(0.55, 0.78, roughnessFactor)) * mix(rAOV, 1.0, 0.25); }\n#endif\n';
   // 젖은 길의 웅덩이(v0.10.219): 큰 얼룩 그림으로 자리를 정하고, 그 자리는 잔돌 무늬를 눕혀 거울에 가깝게 · 빗방울이 만드는 잔물결
@@ -48,7 +48,7 @@ TG.RealLook = (function () {
         .replace('void main() {', FP + (x.fp || '') + 'void main() {')
         .replace('#include <color_fragment>', '#include <color_fragment>\n' + (x.fc || '')).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + (x.fr || '')).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + (x.fn || '')).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (x.fe || ''))
         .replace('#include <lights_physical_fragment>', 'vec3 rN = inverseTransformDirection(normal, viewMatrix); float rSunV = rSunF(vRW, rN); float rAOV = rAOF(vRW, rN);\n' + WX(x.sn || '1.0') + '#include <lights_physical_fragment>')
-        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(0.34, 0.42, 0.24))) * diffuseColor.rgb / max(dot(diffuseColor.rgb, vec3(0.34, 0.42, 0.24)), 0.001), 0.45) * rAOV * 1.75; reflectedLight.indirectSpecular *= mix(rAOV, 1.0, 0.25);\n if (rLamp > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.74, 0.44) * rLamp * rLampF(vRW);\n#ifdef R_GROUND\n reflectedLight.directSpecular *= 1.0 - 0.90 * rWet;\n#endif\n' + COAT + (x.fa || ''));
+        .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, vec3(dot(reflectedLight.indirectDiffuse, vec3(0.34, 0.42, 0.24))) * diffuseColor.rgb / max(dot(diffuseColor.rgb, vec3(0.34, 0.42, 0.24)), 0.001), 0.45) * rAOV * 1.75; reflectedLight.indirectSpecular *= mix(rAOV, 1.0, 0.25);\n if (rLamp > 0.0) reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 0.74, 0.44) * rLamp * rLampF(vRW);\n#ifndef R_COAT\n reflectedLight.directSpecular *= 1.0 - 0.97 * rWet * smoothstep(0.6, 0.95, rN.y);\n#endif\n' + COAT + (x.fa || ''));
     };
     return m;
   }
