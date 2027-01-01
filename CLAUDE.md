@@ -362,3 +362,4 @@ v0.6 ~ v0.10.147 의 판별 설계·결정·소유자 지시는 **`CLAUDE-HISTOR
 - v0.10.218(2026-12-31) — 🚧 백화점 앞 유입 조절을 소유자 배치로(목적 = 서초역 쪽 직진 차와 삼호가든 쪽 우회전 차가 엇갈리지 않게 — `split` 으로 잰다): 서초역 쪽 바깥 직진차로를 막고 삼호가든 쪽 우회전부터 · 몰리면 직진 2개 차로, 덜 몰리면 3개 차로(가로 라바콘 둘 `gate`) — 직접 하는 근무(js/real-sites.js `store` · js/real-site-duty.js `gate`)와 보여주기(js/inflow.js `store` `t2`·`zip`). js/real-sites.js 를 고치면 `node tools/real-warm-site.js`
 - v0.10.219(2027-01-01) — 🌃 밤과 비(js/night-fx.js): 젖은 길에 비친 불빛·빛줄기·번짐(가벼운 대체) · 웅덩이 `PUD`·차체 투명 코팅 `R_COAT`·색 보정 `rGrade`·반사용 도시 불빛 `neon`(js/real-look.js, 날씨별 세기는 js/skin.js) · 새 날씨 「밤비」 `rainnight`
 - v0.10.220(2027-01-01) — 🌇 금빛 노을·불빛 비친 밤(`L.AIR.dusk/night` — 본 게임과 홍보·시뮬레이션이 같은 값) · 실제처럼 근무에 낮·노을·밤(`?t=`, 처음은 노을) · 한국인 어른 얼굴 js/face-kr.js(`TG.FaceKR`, 추천 M1·F2, 아이 얼굴은 그대로)
+- v0.10.221(2027-01-01) — 🧤 새 얼굴 살빛이 경찰관 흰 장갑까지 물들이던 것 고침(js/face-kr.js `bodyGeo`)
