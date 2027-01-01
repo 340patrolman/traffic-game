@@ -15,7 +15,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="SEOUL PATROL">
-<link rel="stylesheet" href="css/style.css?v=0.10.224">
+<link rel="stylesheet" href="css/style.css?v=0.10.225">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -341,7 +341,8 @@
     <div id="chapterHome"><div id="chapterCard" class="chaptercard"></div></div>
     <div class="t-two">
     <!-- ⚡ 오늘의 출동(v0.10.190) — 3D 를 켜지 않고 바로 열리는 1분 한 판(today.html) -->
-    <a id="btnToday" class="tbig todaylink" href="today.html">⚡ 오늘의 출동<small>1분 한 판</small></a>
+    <!-- 🚨 길을 열어라(소유자 2027-01-01 「재미가 없다 … 재미있는 게임도 되고 멋진 홍보도 되게」 → 「이어 만들기」). 첫 화면 단추 수는 그대로 두려고 「오늘의 출동」은 모두 보기 › 근무 고르기 맨 위로 옮겼다 -->
+    <a id="btnWay" class="tbig todaylink" href="run.html">🚨 길을 열어라<small>누르면 달리고 떼면 서요</small></a>
     <button type="button" id="btnAll" class="tbig allbtn">☰ 모두 보기<small>근무 · 교실 · 설정</small></button>
     </div>
     <div id="best" class="best"></div>
@@ -354,7 +355,7 @@
     <div id="tSecs" class="tsecs">
     <section class="tsec" data-sec="duty" hidden><div class="tsec-h"><button type="button" class="tback tsec-x" data-to="menu">◀ 모두 보기</button><b>🚓 근무 고르기</b></div>
       <div id="chapterDuty"></div>
-      <div class="shpicks"><a class="shpick" href="real.html" style="grid-column:1/-1">🎬 실제처럼 근무<small>새로 만든 사실적인 화면 · 서울성모병원사거리 유입 조절을 직접 · 이수교차로 쪽</small></a>
+      <div class="shpicks"><a id="btnToday" class="shpick" href="today.html" style="grid-column:1/-1">⚡ 오늘의 출동<small>1분 한 판 · 뒤차를 막는 판단 다섯 번</small></a><a class="shpick" href="real.html" style="grid-column:1/-1">🎬 실제처럼 근무<small>새로 만든 사실적인 화면 · 서울성모병원사거리 유입 조절을 직접 · 이수교차로 쪽</small></a>
         <a class="shpick" href="real.html?site=north">🎬 반포대교 쪽<small>몰린 좌회전을 천천히 줄지어</small></a><a class="shpick" href="real.html?site=store">🎬 백화점 앞<small>직진 차와 우회전 차가 엇갈리지 않게</small></a><a class="shpick" href="real.html?site=terminal" style="grid-column:1/-1">🎬 고속터미널사거리<small>차가 폭증하면 고가 밑 좌회전 두 차로를 막기</small></a>
         <a class="shpick" href="real.html?site=chase" style="grid-column:1/-1">🚨 추격과 검거<small>운전은 자동 · 시범을 보고, 멈출 때와 둘러싸기와 검거는 직접</small></a><a class="shpick" href="real.html?site=drive" style="grid-column:1/-1">🚨 긴급출동 운전 연습<small>빨간불 교차로 통과 · 신속출동 · 피트를 직접 운전하며</small></a><a class="shpick" href="real.html?site=highway">🎬 고속도로 사고<small>움직이지 않는 차를 라바콘으로 막기</small></a><a class="shpick" href="real.html?site=highway&t=night">🌙 고속도로 밤 사고<small>불꽃신호기 3개와 라바콘으로</small></a><a class="shpick" href="index.html?drill=highway" style="grid-column:1/-1">🛣 고속도로 사고 연습<small>기본 지도에서 순찰차를 몰며</small></a></div>
       <div class="views modes mgroups"><div class="mgroup cop"><div class="mg-title">🚓 경찰 근무</div><div class="mg-btns"><button id="btnTutor" class="mpick tutor wide">🎓 튜토리얼<small>처음이면 여기부터</small></button><button class="mpick" data-mode="patrol">🚓 순찰 근무</button><button class="mpick" data-mode="duty">🚦 교차로 근무</button><button class="mpick" data-mode="chase">🚨 추격전</button><a class="mpick" href="real.html?site=chase" style="text-decoration:none">🚓 추격과 검거<small>자동운전 · 시범 보고 직접</small></a><button class="mpick jampick" data-mode="jam">🧩 꼬리물기 풀기<small>1분 퍼즐 · 오늘의 문제</small></button></div>
@@ -495,112 +496,112 @@ window.addEventListener('load', function () {
 });
 </script>
 <script src="lib/three.min.js?v=k1"></script>
-<script src="data/units.js?v=0.10.224"></script>
-<script src="js/config.js?v=0.10.224"></script>
-<script src="js/rng.js?v=0.10.224"></script>
-<script src="js/save.js?v=0.10.224"></script>
-<script src="js/simmode.js?v=0.10.224"></script>
-<script src="js/perf.js?v=0.10.224"></script>
+<script src="data/units.js?v=0.10.225"></script>
+<script src="js/config.js?v=0.10.225"></script>
+<script src="js/rng.js?v=0.10.225"></script>
+<script src="js/save.js?v=0.10.225"></script>
+<script src="js/simmode.js?v=0.10.225"></script>
+<script src="js/perf.js?v=0.10.225"></script>
 <script src="js/emblem.js?v=k1"></script>
 <script src="js/people-data.js?v=k1"></script>
 <script async src="js/people-kids.js?v=k1"></script>
-<script src="js/live-wx.js?v=0.10.224"></script>
-<script src="js/real-look.js?v=0.10.224"></script>
-<script src="js/real-kit.js?v=0.10.224"></script>
-<script src="js/skin.js?v=0.10.224"></script>
-<script src="js/night-fx.js?v=0.10.224"></script>
-<script src="js/jam-fx.js?v=0.10.224"></script>
-<script src="js/kid-face.js?v=0.10.224"></script>
-<script src="js/face-kr.js?v=0.10.224"></script>
-<script src="js/humans.js?v=0.10.224"></script>
-<script src="js/textures.js?v=0.10.224"></script>
-<script src="js/skid.js?v=0.10.224"></script>
-<script src="js/audio.js?v=0.10.224"></script>
-<script src="js/city.js?v=0.10.224"></script>
-<script src="js/world.js?v=0.10.224"></script>
-<script src="js/terrain.js?v=0.10.224"></script>
-<script src="js/envmap.js?v=0.10.224"></script>
-<script src="js/weather.js?v=0.10.224"></script>
-<script src="js/signals.js?v=0.10.224"></script>
-<script src="js/carbody.js?v=0.10.224"></script>
-<script src="js/vehmesh.js?v=0.10.224"></script>
-<script src="js/patrolcar.js?v=0.10.224"></script>
-<script src="js/cockpit.js?v=0.10.224"></script>
-<script src="js/vehicle.js?v=0.10.224"></script>
-<script src="js/traffic.js?v=0.10.224"></script>
-<script src="js/peds.js?v=0.10.224"></script>
-<script src="js/gait.js?v=0.10.224"></script>
-<script src="js/character.js?v=0.10.224"></script>
-<script src="js/vfx.js?v=0.10.224"></script>
-<script src="js/response.js?v=0.10.224"></script>
-<script src="js/junction.js?v=0.10.224"></script>
-<script src="js/chase.js?v=0.10.224"></script>
-<script src="js/cone-rule.js?v=0.10.224"></script>
-<script src="js/incident.js?v=0.10.224"></script>
-<script src="js/auto.js?v=0.10.224"></script>
-<script src="js/dispatch.js?v=0.10.224"></script>
-<script src="js/intro.js?v=0.10.224"></script>
-<script src="js/trailer.js?v=0.10.224"></script>
-<script src="js/walker.js?v=0.10.224"></script>
-<script src="js/rail.js?v=0.10.224"></script>
-<script src="js/enforcement.js?v=0.10.224"></script>
-<script src="js/signaltod.js?v=0.10.224"></script>
-<script src="js/facil.js?v=0.10.224"></script>
-<script src="js/warp.js?v=0.10.224"></script>
-<script src="js/citydata.js?v=0.10.224"></script>
-<script src="js/ontology.js?v=0.10.224"></script>
-<script src="js/jampuzzle.js?v=0.10.224"></script>
-<script src="js/layers.js?v=0.10.224"></script>
-<script src="js/brt.js?v=0.10.224"></script>
-<script src="js/study.js?v=0.10.224"></script>
-<script src="js/drunkproc.js?v=0.10.224"></script>
-<script src="js/kidcourse.js?v=0.10.224"></script>
-<script src="js/bike.js?v=0.10.224"></script>
-<script src="js/tot.js?v=0.10.224"></script>
-<script src="js/praise.js?v=0.10.224"></script>
-<script src="js/classlv.js?v=0.10.224"></script>
-<script src="js/cinema.js?v=0.10.224"></script>
-<script src="js/vpic.js?v=0.10.224"></script>
-<script src="js/inspect.js?v=0.10.224"></script>
-<script src="js/crazy.js?v=0.10.224"></script>
-<script src="js/heritage.js?v=0.10.224"></script>
-<script src="js/here.js?v=0.10.224"></script>
-<script src="js/realbuild.js?v=0.10.224"></script>
-<script src="js/schooltime.js?v=0.10.224"></script>
-<script src="js/pop.js?v=0.10.224"></script>
-<script src="js/dongrisk.js?v=0.10.224"></script>
-<script src="js/segrisk.js?v=0.10.224"></script>
-<script src="js/risk.js?v=0.10.224"></script>
-<script src="js/demand.js?v=0.10.224"></script>
-<script src="js/replay.js?v=0.10.224"></script>
-<script src="js/stopcam.js?v=0.10.224"></script>
-<script src="js/stopwork.js?v=0.10.224"></script>
-<script src="js/firstshift.js?v=0.10.224"></script>
-<script src="js/crew.js?v=0.10.224"></script>
-<script src="js/campaign.js?v=0.10.224"></script>
-<script src="js/metrics.js?v=0.10.224"></script>
-<script src="js/story.js?v=0.10.224"></script>
-<script src="js/director.js?v=0.10.224"></script>
-<script src="js/daily.js?v=0.10.224"></script>
-<script src="js/bloom.js?v=0.10.224"></script>
-<script src="js/hood.js?v=0.10.224"></script>
-<script src="js/placekey.js?v=0.10.224"></script>
-<script src="js/nowrisk.js?v=0.10.224"></script>
-<script src="js/whatif.js?v=0.10.224"></script>
-<script src="js/ghost.js?v=0.10.224"></script>
-<script src="js/dex.js?v=0.10.224"></script>
-<script src="js/qr.js?v=0.10.224"></script>
-<script src="js/sharecard.js?v=0.10.224"></script>
-<script src="js/career.js?v=0.10.224"></script>
-<script src="js/hudpos.js?v=0.10.224"></script>
-<script src="js/hud.js?v=0.10.224"></script>
-<script src="js/minimap.js?v=0.10.224"></script>
-<script src="js/input.js?v=0.10.224"></script>
-<script src="js/inflow.js?v=0.10.224"></script>
-<script src="js/show.js?v=0.10.224"></script>
-<script src="js/talk.js?v=0.10.224"></script>
-<script src="js/main.js?v=0.10.224"></script>
-<script src="js/guide.js?v=0.10.224"></script>
+<script src="js/live-wx.js?v=0.10.225"></script>
+<script src="js/real-look.js?v=0.10.225"></script>
+<script src="js/real-kit.js?v=0.10.225"></script>
+<script src="js/skin.js?v=0.10.225"></script>
+<script src="js/night-fx.js?v=0.10.225"></script>
+<script src="js/jam-fx.js?v=0.10.225"></script>
+<script src="js/kid-face.js?v=0.10.225"></script>
+<script src="js/face-kr.js?v=0.10.225"></script>
+<script src="js/humans.js?v=0.10.225"></script>
+<script src="js/textures.js?v=0.10.225"></script>
+<script src="js/skid.js?v=0.10.225"></script>
+<script src="js/audio.js?v=0.10.225"></script>
+<script src="js/city.js?v=0.10.225"></script>
+<script src="js/world.js?v=0.10.225"></script>
+<script src="js/terrain.js?v=0.10.225"></script>
+<script src="js/envmap.js?v=0.10.225"></script>
+<script src="js/weather.js?v=0.10.225"></script>
+<script src="js/signals.js?v=0.10.225"></script>
+<script src="js/carbody.js?v=0.10.225"></script>
+<script src="js/vehmesh.js?v=0.10.225"></script>
+<script src="js/patrolcar.js?v=0.10.225"></script>
+<script src="js/cockpit.js?v=0.10.225"></script>
+<script src="js/vehicle.js?v=0.10.225"></script>
+<script src="js/traffic.js?v=0.10.225"></script>
+<script src="js/peds.js?v=0.10.225"></script>
+<script src="js/gait.js?v=0.10.225"></script>
+<script src="js/character.js?v=0.10.225"></script>
+<script src="js/vfx.js?v=0.10.225"></script>
+<script src="js/response.js?v=0.10.225"></script>
+<script src="js/junction.js?v=0.10.225"></script>
+<script src="js/chase.js?v=0.10.225"></script>
+<script src="js/cone-rule.js?v=0.10.225"></script>
+<script src="js/incident.js?v=0.10.225"></script>
+<script src="js/auto.js?v=0.10.225"></script>
+<script src="js/dispatch.js?v=0.10.225"></script>
+<script src="js/intro.js?v=0.10.225"></script>
+<script src="js/trailer.js?v=0.10.225"></script>
+<script src="js/walker.js?v=0.10.225"></script>
+<script src="js/rail.js?v=0.10.225"></script>
+<script src="js/enforcement.js?v=0.10.225"></script>
+<script src="js/signaltod.js?v=0.10.225"></script>
+<script src="js/facil.js?v=0.10.225"></script>
+<script src="js/warp.js?v=0.10.225"></script>
+<script src="js/citydata.js?v=0.10.225"></script>
+<script src="js/ontology.js?v=0.10.225"></script>
+<script src="js/jampuzzle.js?v=0.10.225"></script>
+<script src="js/layers.js?v=0.10.225"></script>
+<script src="js/brt.js?v=0.10.225"></script>
+<script src="js/study.js?v=0.10.225"></script>
+<script src="js/drunkproc.js?v=0.10.225"></script>
+<script src="js/kidcourse.js?v=0.10.225"></script>
+<script src="js/bike.js?v=0.10.225"></script>
+<script src="js/tot.js?v=0.10.225"></script>
+<script src="js/praise.js?v=0.10.225"></script>
+<script src="js/classlv.js?v=0.10.225"></script>
+<script src="js/cinema.js?v=0.10.225"></script>
+<script src="js/vpic.js?v=0.10.225"></script>
+<script src="js/inspect.js?v=0.10.225"></script>
+<script src="js/crazy.js?v=0.10.225"></script>
+<script src="js/heritage.js?v=0.10.225"></script>
+<script src="js/here.js?v=0.10.225"></script>
+<script src="js/realbuild.js?v=0.10.225"></script>
+<script src="js/schooltime.js?v=0.10.225"></script>
+<script src="js/pop.js?v=0.10.225"></script>
+<script src="js/dongrisk.js?v=0.10.225"></script>
+<script src="js/segrisk.js?v=0.10.225"></script>
+<script src="js/risk.js?v=0.10.225"></script>
+<script src="js/demand.js?v=0.10.225"></script>
+<script src="js/replay.js?v=0.10.225"></script>
+<script src="js/stopcam.js?v=0.10.225"></script>
+<script src="js/stopwork.js?v=0.10.225"></script>
+<script src="js/firstshift.js?v=0.10.225"></script>
+<script src="js/crew.js?v=0.10.225"></script>
+<script src="js/campaign.js?v=0.10.225"></script>
+<script src="js/metrics.js?v=0.10.225"></script>
+<script src="js/story.js?v=0.10.225"></script>
+<script src="js/director.js?v=0.10.225"></script>
+<script src="js/daily.js?v=0.10.225"></script>
+<script src="js/bloom.js?v=0.10.225"></script>
+<script src="js/hood.js?v=0.10.225"></script>
+<script src="js/placekey.js?v=0.10.225"></script>
+<script src="js/nowrisk.js?v=0.10.225"></script>
+<script src="js/whatif.js?v=0.10.225"></script>
+<script src="js/ghost.js?v=0.10.225"></script>
+<script src="js/dex.js?v=0.10.225"></script>
+<script src="js/qr.js?v=0.10.225"></script>
+<script src="js/sharecard.js?v=0.10.225"></script>
+<script src="js/career.js?v=0.10.225"></script>
+<script src="js/hudpos.js?v=0.10.225"></script>
+<script src="js/hud.js?v=0.10.225"></script>
+<script src="js/minimap.js?v=0.10.225"></script>
+<script src="js/input.js?v=0.10.225"></script>
+<script src="js/inflow.js?v=0.10.225"></script>
+<script src="js/show.js?v=0.10.225"></script>
+<script src="js/talk.js?v=0.10.225"></script>
+<script src="js/main.js?v=0.10.225"></script>
+<script src="js/guide.js?v=0.10.225"></script>
 <script>
 // 설치형 앱(PWA): http(s)에서만 서비스워커 등록. file:// 에서는 그냥 실행된다.
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
