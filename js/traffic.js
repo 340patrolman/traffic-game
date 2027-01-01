@@ -412,6 +412,7 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
     if (!twoW) {   // 제동등 둘(한 묶음 — 켜고 끄기는 visible 하나로)
       var bg = new THREE.Group();
       for (var bs2 = -1; bs2 <= 1; bs2 += 2) { var bl = new THREE.Mesh(brakeGeo, brakeLampMat); if (patrol || (TG.CarBody && TG.CarBody.has(type))) { var BLP = (patrol ? TG.PatrolCar : TG.CarBody).lamps(type).tail; bl.position.set(bs2 * BLP[0], BLP[1], BLP[2] - 0.01); } else bl.position.set(bs2 * T.w * 0.36, 0.80, -T.l / 2 - 0.03); bl.rotation.y = Math.PI; bg.add(bl); }
+      if (!patrol && TG.CarBody && TG.CarBody.has(type) && TG.CarBody.top) { var tq = TG.CarBody.top(type), tp = new THREE.Mesh(brakeGeo, brakeLampMat); tp.scale.set(0.76, 0.22, 1); tp.position.set(0, tq[0], tq[1]); tp.rotation.set(tq[2], Math.PI, 0, 'YXZ'); bg.add(tp); }   // 뒷유리 위 가운데 제동등(v0.10.222)
       bg.visible = false; g.add(bg); car.brakeGroup = bg;
     }
     if (see) {
@@ -1284,7 +1285,8 @@ TG.Traffic = function (scene, city, signals, cfg, rng) {
       var yA = self.terrain.heightAt(car.pos.x + fx3 * 2, car.pos.z + fz3 * 2, yh), yB = self.terrain.heightAt(car.pos.x - fx3 * 2, car.pos.z - fz3 * 2, yh);
       car.y = (yA + yB) / 2; car.pitch = -Math.atan2(yA - yB, 4);
     } else { car.y = 0; car.pitch = 0; }
-    car.mesh.position.set(car.pos.x, car.y + lift(car, dt), car.pos.z); car.mesh.rotation.set(car.pitch, car.heading, 0);
+    var acN = dt > 0 ? TG.clamp((car.v - (car.vPv === undefined ? car.v : car.vPv)) / dt, -7, 3) : 0; car.vPv = car.v; if (dt > 0) { var dq = Math.min(dt, 0.04); car.acS = (car.acS || 0) + (acN - (car.acS || 0)) * Math.min(1, dq * 9); car.dvV = (car.dvV || 0) + ((TG.clamp(-car.acS * 0.0066, -0.022, 0.032) * (car.len > 7 ? 0.5 : 1) - (car.dive || 0)) * 72 - (car.dvV || 0) * 5.2) * dq; car.dive = (car.dive || 0) + car.dvV * dq; }   // 설 때 앞이 숙었다가 한 번 되튄다(그림만)
+    car.mesh.position.set(car.pos.x, car.y + lift(car, dt), car.pos.z); car.mesh.rotation.set(car.pitch + (car.dive || 0), car.heading, 0);
     // 운전자·휴대전화는 가까운 차(90m)만 그린다. 손에 든 폰은 조금씩 오르내린다(화면을 만지는 손)
     if (car.driverMesh && self.player) {
       var ddx = car.pos.x - self.player.pos.x, ddz = car.pos.z - self.player.pos.z, nearD = ddx * ddx + ddz * ddz < 90 * 90;

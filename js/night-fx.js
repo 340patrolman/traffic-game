@@ -6,7 +6,7 @@
    ③ 빗줄기·물 튐: 자리 셈을 그래픽카드가 한다(전에는 빗방울 1,600개를 매 장면 자바스크립트로 옮겼다).
    게임 규칙·자리·신호·단속 판정은 하나도 안 건드린다. 등화를 안 켠 차(nolight)는 여기서도 불빛이 없다. 세기·폭은 그림을 보고 맞춘 설계값이다. */
 TG.NightFx = (function () {
-  var T3 = THREE, F = { on: false }, L = null, scene = null, mx = null, tm = 0, MAXL = 200, MAXC = 26, MAXG = 40, low = false;
+  var T3 = THREE, F = { on: false }, L = null, scene = null, mx = null, tm = 0, MAXL = 320, MAXC = 26, MAXG = 40, low = false;
   function mesh(g, m, order) { var o = new T3.Mesh(g, m); o.frustumCulled = false; o.visible = false; o.renderOrder = order; o.matrixAutoUpdate = false; o.userData.noBake = true; scene.add(o); return o; }
   function inst(base, n, at) { var g = new T3.InstancedBufferGeometry(), k; g.index = base.index; for (k in base.attributes) g.setAttribute(k, base.attributes[k]); for (k in at) { var b = new T3.InstancedBufferAttribute(new Float32Array(n * at[k]), at[k]); b.setUsage(T3.DynamicDrawUsage); g.setAttribute(k, b); } g.instanceCount = 0; return g; }
   function mat(o) { return new T3.ShaderMaterial(Object.assign({ transparent: true, depthWrite: false, blending: T3.AdditiveBlending, toneMapped: false, side: T3.DoubleSide }, o)); }
@@ -48,13 +48,13 @@ TG.NightFx = (function () {
     mx.halo = new T3.Points(hg, mat({ uniforms: mx.hu, vertexShader: 'attribute vec3 col; attribute float sz; varying vec3 vC; uniform float h; void main() { vec4 m = viewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * m; gl_Position.z -= 0.003 * gl_Position.w; float s = sz * h * projectionMatrix[1][1] / max(0.5, -m.z); gl_PointSize = clamp(s, 2.0, 220.0); vC = col * min(1.0, s / 2.0) * (1.0 - smoothstep(150.0, 260.0, -m.z)); }',
       fragmentShader: 'varying vec3 vC; void main() { float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard; float k = 1.0 - r; gl_FragColor = vec4(vC * (k * k * k * 0.75 + exp(-r * r * 42.0) * 0.6), 1.0); }' })); mx.halo.frustumCulled = false; mx.halo.visible = false; mx.halo.renderOrder = 10; mx.halo.matrixAutoUpdate = false; scene.add(mx.halo);
     // ⑤ 빗줄기: 카메라 둘레 상자 안을 셰이더가 돌린다 · 전조등 앞을 지나는 빗방울은 환해진다
-    var n = low ? 650 : 1300, r = TG.makeRNG(3), P = [], K = [], i, g = new T3.BufferGeometry(); for (i = 0; i < n; i++) { var a = [r() * 34, r() * 18, r() * 34], k = r(); P.push(a[0], a[1], a[2], a[0], a[1], a[2]); K.push(k, 0, k, 1); }
+    var n = low ? 1000 : 2000, r = TG.makeRNG(3), P = [], K = [], i, g = new T3.BufferGeometry(); for (i = 0; i < n; i++) { var a = [r() * 34, r() * 18, r() * 34], k = r(); P.push(a[0], a[1], a[2], a[0], a[1], a[2]); K.push(k, 0, k, 1); }
     g.setAttribute('position', new T3.Float32BufferAttribute(P, 3)); g.setAttribute('k', new T3.Float32BufferAttribute(K, 2)); mx.wu = { tm: L.U.rTime, pp: { value: new T3.Vector4(0, -99, 0, 0) }, nt: { value: 0 } };
     mx.rain = new T3.LineSegments(g, mat({ uniforms: mx.wu, vertexShader: ['attribute vec2 k; uniform float tm; uniform vec4 pp; uniform float nt; varying vec4 vC; void main() { vec3 p = position, b = vec3(34.0, 18.0, 34.0), c = cameraPosition; p.y -= tm * (16.0 + k.x * 6.0); p.x -= tm * 1.6; p = c + mod(p - c + b * 0.5, b) - b * 0.5;',
         ' vec2 q = p.xz - pp.xz, f = vec2(sin(pp.w), cos(pp.w)); float al = dot(q, f), sd = abs(dot(q, vec2(f.y, -f.x))), hl = smoothstep(0.0, 1.5, al) * (1.0 - smoothstep(8.0, 20.0, al)) * (1.0 - smoothstep(0.9 + al * 0.20, 1.6 + al * 0.34, sd)) * (1.0 - smoothstep(1.2, 2.6, p.y - pp.y)) * nt;',
-        ' p.y += k.y * 0.55; p.x += k.y * 0.055; vec4 m = viewMatrix * vec4(p, 1.0); float a = smoothstep(17.0, 6.0, -m.z) * smoothstep(0.5, 2.2, -m.z); vC = vec4(mix(vec3(0.62, 0.70, 0.80), vec3(1.0, 0.95, 0.82), hl) * a * (mix(0.34, 0.17, nt) + hl * 0.75), 1.0); gl_Position = projectionMatrix * m; }'].join('\n'), fragmentShader: 'varying vec4 vC; void main() { gl_FragColor = vC; }' })); mx.rain.frustumCulled = false; mx.rain.visible = false; mx.rain.renderOrder = 11; mx.rain.matrixAutoUpdate = false; scene.add(mx.rain);
+        ' p.y += k.y * 0.55; p.x += k.y * 0.055; vec4 m = viewMatrix * vec4(p, 1.0); float a = smoothstep(17.0, 6.0, -m.z) * smoothstep(0.5, 2.2, -m.z); vC = vec4(mix(vec3(0.62, 0.70, 0.80), vec3(1.0, 0.95, 0.82), hl) * a * (mix(0.38, 0.25, nt) + hl * 0.75), 1.0); gl_Position = projectionMatrix * m; }'].join('\n'), fragmentShader: 'varying vec4 vC; void main() { gl_FragColor = vC; }' })); mx.rainN = n; mx.rain.frustumCulled = false; mx.rain.visible = false; mx.rain.renderOrder = 11; mx.rain.matrixAutoUpdate = false; scene.add(mx.rain);
     // ⑥ 물 튐: 길바닥에 퍼지는 작은 고리
-    var ng = low ? 90 : 220; mx.sg = inst(quad, ng, { iK: 4 }); for (i = 0; i < ng; i++) mx.sg.attributes.iK.setXYZW(i, r() * 30, r() * 30, r(), 1.6 + r() * 1.2); mx.sg.instanceCount = ng;
+    var ng = low ? 130 : 340; mx.sg = inst(quad, ng, { iK: 4 }); for (i = 0; i < ng; i++) mx.sg.attributes.iK.setXYZW(i, r() * 30, r() * 30, r(), 1.6 + r() * 1.2); mx.sg.instanceCount = ng; mx.splashN = ng;
     mx.splash = mesh(mx.sg, mat({ uniforms: mx.wu, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7,
       vertexShader: 'attribute vec4 iK; uniform float tm; uniform vec4 pp; varying vec2 vU; varying float vA; void main() { float q = tm * iK.w + iK.z, t = fract(q), n = floor(q); vec2 p = iK.xy + vec2(fract(n * 0.754), fract(n * 0.569)) * 30.0, c = cameraPosition.xz; p = c + mod(p - c + 15.0, 30.0) - 15.0; vU = uv * 2.0 - 1.0; float s = 0.03 + t * 0.13; vA = (1.0 - t) * (1.0 - smoothstep(8.0, 15.0, distance(p, c))); gl_Position = projectionMatrix * viewMatrix * vec4(p.x + vU.x * s, pp.y + 0.07, p.y + vU.y * s, 1.0); }',
       fragmentShader: 'varying vec2 vU; varying float vA; uniform float nt; void main() { float r = length(vU), a = smoothstep(0.25, 0.0, abs(r - 0.78)) * vA; gl_FragColor = vec4(vec3(0.55, 0.62, 0.72) * a * mix(0.55, 0.30, nt), 1.0); }' }), 6);
@@ -63,7 +63,7 @@ TG.NightFx = (function () {
   // ───────── 켜고 끄기(날씨가 바뀔 때) ─────────
   F.set = function (sc, look, w) {   // w = skin.js 의 날씨 값
     L = look; scene = sc; low = L.q === 'low'; F.w = w; F.on = !!(w.fx || w.rain); F.rain = !!w.rain; if (F.on && !mx) { mx = {}; build(); }
-    if (!mx) return; [mx.refl, mx.cone, mx.pool, mx.halo].forEach(function (m) { m.visible = false; }); mx.rain.visible = mx.splash.visible = F.rain;
+    if (!mx) return; [mx.refl, mx.cone, mx.pool, mx.halo].forEach(function (m) { m.visible = false; }); mx.rain.visible = mx.splash.visible = F.rain; if (F.rain) { var rk = Math.min(1, (w.rainK || 1) / 1.9 * 1.25); mx.rain.geometry.setDrawRange(0, Math.round(mx.rainN * rk) * 2); mx.sg.instanceCount = Math.round(mx.splashN * rk); }   // 비의 세기(v0.10.222)
     mx.ru.wet.value = w.wet || w.damp || 0; mx.ru.far.value = low ? 80 : 120; mx.wu.nt.value = w.night || 0; F.fx = w.fx || 0; if (L.U.rTime.value > 900) L.U.rTime.value = 0;
   };
 
@@ -74,10 +74,10 @@ TG.NightFx = (function () {
   function beam(x, y, z, len, fx, fy, fz, R, r, g, b, r0) { if (nc >= MAXC || (slow && nc > 1)) return; mx.cg.attributes.iM.setXYZW(nc, x, y, z, len); mx.cg.attributes.iD.setXYZW(nc, fx, fy, fz, R); mx.cg.attributes.iC.setXYZW(nc++, r, g, b, r0); }
   // 차 한 대: 앞등 둘 · 뒷등 둘(보이는 쪽만)
   function car(x, y, z, h, head, tail, brake, mine) {
-    var s = Math.sin(h), c = Math.cos(h), vx = cx - x, vz = cz - z, d = Math.sqrt(vx * vx + vz * vz) || 1, a = (vx * s + vz * c) / d, e, o, k = F.fx;
+    brake = +brake || 0; var s = Math.sin(h), c = Math.cos(h), vx = cx - x, vz = cz - z, d = Math.sqrt(vx * vx + vz * vz) || 1, a = (vx * s + vz * c) / d, e, o, k = F.fx;
     for (e = -1; e <= 1; e += 2) {
       if (a > 0.05) { o = head; var q = Math.min(1, a * 1.4), X = x + s * o[2] + c * e * o[0], Z = z + c * o[2] - s * e * o[0]; refl(X, y, Z, o[1], 0.62 * q * k, 0.55 * q * k, 0.42 * q * k, 0.13); halo(X, y + o[1], Z, 1.1 + 1.5 * a * a * a, 0.95 * q * k, 0.86 * q * k, 0.68 * q * k); }
-      if (a < 0.25) { o = tail; var q2 = Math.min(1, (0.25 - a) * 1.6) * (brake ? 1.5 : 0.62) * k, X2 = x + s * o[2] + c * e * o[0], Z2 = z + c * o[2] - s * e * o[0]; refl(X2, y, Z2, o[1], 1.0 * q2, 0.055 * q2, 0.03 * q2, 0.16); halo(X2, y + o[1], Z2, brake ? 1.25 : 0.8, 0.85 * q2, 0.05 * q2, 0.03 * q2); }
+      if (a < 0.25) { o = tail; var q2 = Math.min(1, (0.25 - a) * 1.6) * (0.58 + 0.74 * brake) * k, X2 = x + s * o[2] + c * e * o[0], Z2 = z + c * o[2] - s * e * o[0]; refl(X2, y, Z2, o[1], 1.0 * q2, 0.055 * q2, 0.03 * q2, 0.16); halo(X2, y + o[1], Z2, 0.8 + 0.5 * brake, 0.85 * q2, 0.05 * q2, 0.03 * q2); }
     }
     if (d < (low ? 45 : 80)) { var far = 1 - d / 90; if (!mine && np < MAXG) { mx.gg.attributes.iP.setXYZW(np, x + s * (head[2] + 0.3), y, z + c * (head[2] + 0.3), h); var g = 0.20 * k * (0.4 + 0.6 * far); mx.gg.attributes.iC.setXYZ(np++, g, g * 0.90, g * 0.72); }
       if (mine || d < (low ? 0 : 55)) for (e = -1; e <= 1; e += 2) { var b = (mine ? 0.28 : 0.22 * far) * k * (F.rain ? 1.35 : 0.8) * (a > 0 ? 1 - 0.62 * Math.min(1, a * 1.3) : 1); beam(x + s * head[2] + c * e * head[0], y + head[1], z + c * head[2] - s * e * head[0], mine ? 17 : 12, s, -0.030, c, mine ? 2.1 : 1.6, b, b * 0.92, b * 0.76, 0.07); } }
@@ -106,11 +106,12 @@ TG.NightFx = (function () {
   };
   /* 본 게임 밖(실제처럼 근무 · 교통안전 이야기 · 고속도로): 차·가로등·신호등 목록만 주면 같은 불빛을 깐다(v0.10.220)
      o = { cars: [{x, y, z, h, len, wid, brake, hid, type}], patrols: [{x, y, z, h, kind, brake, g, bar, bar_on}], lamps: [[x, z] …], lampH, sigs: [[x, y, z, 'r'|'y'|'g', 바라보는 x, z] …] } */
+  F.tailY = function (q) { var t = q._ty || q.type; return q.len > 8 ? 1.0 : { truck: 0.60, tbox: 0.60, sedan: 0.77, taxi: 0.77, hatch: 0.85, suv: 0.95, van: 0.95 }[t] || 0.85; };   // 뒷등 높이(js/carbody.js 모양에서 잰 값)
   F.list = function (cam, o) {
     if (!F.on || !mx) return; var e = cam.matrixWorld.elements, i, q, k = F.fx, rim = low ? 60 : 85, lh = o.lampH || 7.9; cx = e[12]; cy = e[13]; cz = e[14]; nl = nc = np = nh = 0; slow = false; mx.wu.pp.value.y = 0;
     if (k > 0) {
       (o.patrols || []).forEach(function (p) { if (p.hid || (p.g && !p.g.visible) || Math.abs(p.x - cx) + Math.abs(p.z - cz) > rim * 1.4) return; var lp = TG.PatrolCar.lamps(p.kind === 'ioniq' ? 'psuv' : 'police'); car(p.x, p.y || 0, p.z, p.h, lp.head, lp.tail, p.brake, false); if (p.bar_on && p.bar) bar(p.x, p.y || 0, p.z, p.h, null, p.lit === 1, p.lit === 2, 0.8); });
-      var cs = o.cars || []; for (i = 0; i < cs.length; i++) { q = cs[i]; if (q.hid || q.dead || Math.abs(q.x - cx) + Math.abs(q.z - cz) > rim * 1.3) continue; var w = (q.wid || 1.85) / 2 - 0.27, l = (q.len || 4.7) / 2; DL.head[0] = DL.tail[0] = w; DL.head[2] = l - 0.06; DL.tail[2] = -l + 0.04; DL.head[1] = l > 4 ? 0.9 : 0.68; DL.tail[1] = l > 4 ? 1.0 : 0.85; car(q.x, q.y || 0, q.z, q.h, DL.head, DL.tail, q.brake, false); }
+      var cs = o.cars || []; for (i = 0; i < cs.length; i++) { q = cs[i]; if (q.hid || q.dead || Math.abs(q.x - cx) + Math.abs(q.z - cz) > rim * 1.3) continue; var w = (q.wid || 1.85) / 2 - 0.27, l = (q.len || 4.7) / 2; DL.head[0] = DL.tail[0] = w; DL.head[2] = l - 0.06; DL.tail[2] = -l + 0.04; DL.head[1] = l > 4 ? 0.9 : q._ty === 'truck' || q._ty === 'tbox' ? 0.79 : 0.68; DL.tail[1] = F.tailY(q); car(q.x, q.y || 0, q.z, q.h, DL.head, DL.tail, q.bl !== undefined ? q.bl : q.brake, false); }
       var la = o.lamps || [], lr = low ? 60 : 95; for (i = 0; i < la.length; i++) { q = la[i]; if (Math.abs(q[0] - cx) > lr || Math.abs(q[1] - cz) > lr) continue; refl(q[0], 0, q[1], lh, 0.50 * k, 0.34 * k, 0.16 * k, 0.24); halo(q[0], lh, q[1], 2.6, 0.55 * k, 0.40 * k, 0.21 * k); if (!low && Math.abs(q[0] - cx) + Math.abs(q[1] - cz) < 70) beam(q[0], lh, q[1], lh + 0.1, 0, -1, 0, 3.2, 0.060 * k, 0.044 * k, 0.025 * k, 0.16); }
       var SG = { r: [1.0, 0.06, 0.03], y: [1.0, 0.55, 0.05], g: [0.05, 1.0, 0.50] }; (o.sigs || []).forEach(function (s) { var c = SG[s[3]], dx = cx - s[0], dz = cz - s[2]; if (!c || dx * dx + dz * dz > rim * rim || dx * s[4] + dz * s[5] < 1) return; refl(s[0], 0, s[2], s[1], c[0] * 0.95 * k, c[1] * 0.95 * k, c[2] * 0.95 * k, 0.16); halo(s[0], s[1], s[2], 1.25, c[0] * 0.6 * k, c[1] * 0.6 * k, c[2] * 0.6 * k); });
     }

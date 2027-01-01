@@ -54,7 +54,7 @@ TG.HighwayStage = function (L, o) {
 
   // ───── 산 · 아파트 ─────
   (function () {
-    function hill(z0, z1, h, sd, col) { var rr = TG.makeRNG(sd), n = 60, m = 7, P = new Geo(), a = [rr() * 6, rr() * 6, rr() * 6]; function hy(u, v) { var X = -1500 + 3000 * u; return h * Math.sin(Math.PI * Math.min(1, v * 1.02)) * (0.55 + 0.25 * Math.sin(X / 190 + a[0]) + 0.16 * Math.sin(X / 71 + a[1]) + 0.07 * Math.sin(X / 23 + a[2] + v * 4)) - 1; }
+    function hill(z0, z1, h, sd, col) { if (TG.season === 'winter') { var lw = col[0] * 0.4 + col[1] * 0.5 + col[2] * 0.1; col = [lw * 1.25, lw * 1.05, lw * 0.82]; } var rr = TG.makeRNG(sd), n = 60, m = 7, P = new Geo(), a = [rr() * 6, rr() * 6, rr() * 6]; function hy(u, v) { var X = -1500 + 3000 * u; return h * Math.sin(Math.PI * Math.min(1, v * 1.02)) * (0.55 + 0.25 * Math.sin(X / 190 + a[0]) + 0.16 * Math.sin(X / 71 + a[1]) + 0.07 * Math.sin(X / 23 + a[2] + v * 4)) - 1; }
       for (var i = 0; i < n; i++) for (var j = 0; j < m; j++) { var p = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(function (q) { return [-1500 + 3000 * q[0] / n, hy(q[0] / n, q[1] / m), z0 + (z1 - z0) * q[1] / m]; }), sh = 0.82 + 0.18 * Math.sin(i * 1.7 + j); var cc = [col[0] * sh, col[1] * sh, col[2] * sh], uv = [i, j, i + 1, j + 1]; if (z1 < z0) P.quad(p[0], p[1], p[2], p[3], uv, cc); else P.quad(p[1], p[0], p[3], p[2], uv, cc); }
       put(P, vc({ metalness: 0, roughness: 1, envMapIntensity: 0.5 }), { flat: true }); }
     hill(-330, -560, 66, 4, [0.10, 0.165, 0.075]); hill(-520, -860, 128, 9, [0.13, 0.20, 0.13]); hill(250, 520, 74, 6, [0.095, 0.16, 0.07]); hill(470, 820, 120, 12, [0.13, 0.20, 0.135]);
