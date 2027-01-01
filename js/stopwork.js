@@ -37,7 +37,7 @@ TG.StopWork = function (game) {
   }
 
   // ---------- 시작 ----------
-  this.start = function (car) {
+  this.start = function (car) { self.told = 0;
     if (game.walker && car && Math.hypot(game.walker.pos.x - car.pos.x, game.walker.pos.z - car.pos.z) > 32) { game.hud.setTarget('세운 차까지 걸어가세요'); return true; }   // 멀리서 내렸으면 가까이 걸어온 뒤에 시작한다
     var w = game.walker, pl = game.player; if (self.active || !w || !pl || !car || !nd().length || (TG.mode && TG.mode.sim)) return false;
     var v = car.violation && car.violation.type, L = lawOf(v), ez = eyeZ(car), wl = game.traffic.wallRight ? game.traffic.wallRight(car.pos, car.heading, car.y || 0, 3, 3) : 99, side = Math.max(car.wid / 2 + 0.34, Math.min(car.wid / 2 + 0.62, wl - 0.32)), pr = rel(car, at(pl, pl.len * 0.30, pl.wid / 2 + 0.95));
@@ -89,7 +89,7 @@ TG.StopWork = function (game) {
   }
   function choose(i) {
     if (!S || !S.ask || S.t < 0.25) return; var q = S.ask.L[i]; if (!q || S.ask.off === i) return;
-    if (!q.ok) { S.ask.off = i; self.run = 0; TG.audio.bad && TG.audio.bad(); render(); return; }
+    if (S.id === 'salute' && game.auto.learned && !self.told) { self.told = 1; game.auto.learned('why', !!q.ok); } if (!q.ok) { S.ask.off = i; self.run = 0; TG.audio.bad && TG.audio.bad(); render(); return; }
     self.run = (self.run || 0) + 1; TG.audio.good && TG.audio.good(); if (game.hud.pop) game.hud.pop(self.run > 1 ? '착 ×' + self.run : '맞아요', 'good'); next();
   }
   function next() {
