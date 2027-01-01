@@ -1,6 +1,6 @@
 /* 🎮 실제처럼 근무(v0.10.196) — 화면 글자·단추·소리·입력·빠르기 조절. 폰(세로·가로) 우선, PC 는 글쇠. */
 TG.RealUI = (function () {
-  var $ = function (i) { return document.getElementById(i); }, D = null, L = null, raf = 0, last = 0, mode = 'none', A = null, muted = TG.save.get('real_mute', false), Q = {};
+  var $ = function (i) { return document.getElementById(i); }, HT = null, D = null, L = null, raf = 0, last = 0, mode = 'none', A = null, muted = TG.save.get('real_mute', false), Q = {};
   function touch() { return 'ontouchstart' in window || navigator.maxTouchPoints > 0; }
 
   // ───── 소리(전부 코드로 만든다) ─────
@@ -25,7 +25,7 @@ TG.RealUI = (function () {
     snap: function () { var f = $('snap'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }, flash: function () { var f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); }, fade: function (fn) { var f = $('fade'); f.classList.add('on'); setTimeout(function () { fn(); f.classList.remove('on'); }, ui.instant ? 0 : 420); if (ui.instant) { } },
     room: function (r) { var k = Math.round(r); if (Q.room === k) return; Q.room = k; var b = $('room').children, i; for (i = 0; i < 3; i++) b[i + 1].className = i < k ? 'on' : ''; }, hand: function (go) { $('hStop').classList.toggle('sel', !go); $('hGo').classList.toggle('sel', !!go); },
     sig: function (s, f) { var w = s[D && D.arm || 'W'], k = w[0] === 'r' ? 'r' : w[0] === 'y' ? 'y' : 'g', n = Math.max(0, Math.ceil(s.left || 0)); if (Q.sg !== k) { Q.sg = k; $('sg').className = 'lamp ' + k; } if (mode === 'walk' || mode === 'signal') { var c = f.stat ? D.state().placed : 0; if (Q.pc !== c) { Q.pc = c; ui.cones(c); } } },
-    sound: sound,
+    sound: sound, tone: tone,
     // 묻고 고르기 · 걸음표 · 간격 · 사이렌(추격과 검거 v0.10.205)
     ask: function (q, opts, fn, multi) { var e = $('ask'); if (!q) { e.classList.remove('on'); return; } e.className = 'hud on' + (multi ? ' multi' : ''); e.querySelector('p').textContent = q; var b = e.querySelector('div'); b.innerHTML = ''; opts.forEach(function (o, i) { var x = document.createElement('button'); x.textContent = o.t; x.onclick = function () { audio(); fn(i); }; b.appendChild(x); }); },
     askMark: function (i, ok) { var x = $('ask').querySelectorAll('button')[i]; if (x) x.className = ok ? 'ok' : 'no'; },
@@ -59,7 +59,7 @@ TG.RealUI = (function () {
   // ───── 크기 · 빠르기 ─────
   var PR = 1, PRmax = 1, ft = 0, fn = 0, slow = 0, fast = 0; function size() { var w = innerWidth, h = innerHeight; if (!w || !h) return; L.renderer.setPixelRatio(PR); L.renderer.setSize(w, h, false); L.camera.aspect = w / h; L.camera.updateProjectionMatrix(); }
   function tune(ms) { ft += ms; fn++; if (fn < 45) return; var a = ft / fn; ft = fn = 0; Q.fps = 1000 / a; if (a > 30 && PR > 0.6) { if (++slow >= 2) { PR = Math.max(0.6, PR * 0.86); slow = 0; size(); if (PR < 0.8 && D.RC.nearDist > 22) D.RC.nearDist = 22; } } else slow = 0; if (a < 18.5 && PR < PRmax) { if (++fast >= 8) { PR = Math.min(PRmax, PR * 1.1); fast = 0; size(); } } else fast = 0; }
-  function frame(now) { raf = requestAnimationFrame(frame); var ms = Math.max(0, Math.min(100, now - last)); last = now; if (document.hidden) return; var dt = Math.min(0.05, ms / 1000); if (ms < 99) tune(ms); if (D.fast) { D.step(dt); D.step(dt); } D.step(dt); glow(); if (FL) FL.update(dt); L.render(dt); arrow(); if ((Q.hm = (Q.hm || 0) + 1) % 6 === 0) hum(); }
+  function frame(now) { raf = requestAnimationFrame(frame); var ms = Math.max(0, Math.min(100, now - last)); last = now; if (document.hidden) return; var dt = Math.min(0.05, ms / 1000); if (ms < 99) tune(ms); if (HT && HT.hold(dt)) { glow(); L.render(dt); return; } if (D.fast) { D.step(dt); D.step(dt); } D.step(dt); if (HT) HT.step(dt); glow(); if (FL) FL.update(dt); L.render(dt); arrow(); if ((Q.hm = (Q.hm || 0) + 1) % 6 === 0) hum(); }
 
   // ───── 어느 자리인가(v0.10.198): real.html = 이수교차로 쪽 · ?site=north 반포대교 쪽 · store 백화점 앞 · terminal 고속터미널사거리 ─────
   var SITE = (/[?&]site=(north|store|terminal|highway|chase|drive)/.exec(location.search) || [])[1] || null;
@@ -83,7 +83,7 @@ TG.RealUI = (function () {
     PRmax = Math.min(window.devicePixelRatio || 1, q === 'low' ? 1.25 : q === 'mid' ? 1.6 : 2); PR = PRmax; size(); window.addEventListener('resize', size);
     var gone = false, go = function () { if (gone) return; gone = true; D = TG.RealUI.duty = DRILL ? new TG.DrillDuty(L, ui, DRILL) : SITE === 'chase' ? new TG.ChaseDuty(L, ui) : SITE === 'highway' ? new TG.HighwayDuty(L, ui, { night: NIGHT }) : SITE ? new TG.SiteDuty(L, ui, SITE) : new TG.RealDuty(L, ui); ui.cones(0); sky(); J = D.open(); bar.style.width = '35%'; next(); };
     if (NOWT) TG.LiveWx.load(go); setTimeout(go, NOWT && !TG.LiveWx.now && /^http/.test(location.protocol) ? 1400 : 60);   // 지금 날씨를 처음 받을 때만 잠깐 기다린다
-    function next() { if (i < J.length) { setTimeout(function () { J[i++](); bar.style.width = 35 + i / J.length * 65 + '%'; next(); }, 30); return; } input(); L.render(0); D.step(1 / 60); glow(); L.render(0); Q.load = performance.now() - t0; $('load').classList.add('off'); last = performance.now(); raf = requestAnimationFrame(frame); TG.RealUI.info = function () { return { q: q, load: Math.round(Q.load), fps: Math.round(Q.fps || 0), pr: PR, calls: L.renderer.info.render.calls, tris: L.renderer.info.render.triangles, mem: L.renderer.info.memory }; }; }
+    function next() { if (i < J.length) { setTimeout(function () { J[i++](); bar.style.width = 35 + i / J.length * 65 + '%'; next(); }, 30); return; } if (TG.RealHeart) HT = TG.RealUI.heart = new TG.RealHeart(L, ui, D, DRILL || SITE || 'west'); input(); L.render(0); D.step(1 / 60); glow(); L.render(0); Q.load = performance.now() - t0; $('load').classList.add('off'); last = performance.now(); raf = requestAnimationFrame(frame); TG.RealUI.info = function () { return { q: q, load: Math.round(Q.load), fps: Math.round(Q.fps || 0), pr: PR, calls: L.renderer.info.render.calls, tris: L.renderer.info.render.triangles, mem: L.renderer.info.memory }; }; }
   }
   return { boot: boot, ui: ui, glow: glow };
 })();
