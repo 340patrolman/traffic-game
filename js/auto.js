@@ -264,7 +264,8 @@
     };
     this.toggle = function () { if (st) return self.off(); return self.start(TG.save.get('drive', 'auto') === 'self' ? 'practice' : 'learn'); };
 
-    function setPhase(p) { st.phase = p; st.pt = 0; if (st.L && mine()) { var k = LESSON[st.L.list[st.L.i]][1]; if (p === 'sgo' && k === 'crash') know('shield', 'crash'); else if (p === 'swork') know(k === 'broken' ? 'out' : 'move', k); else if (p === 'exit' && k === 'enf') know('eye', 'enf'); } }
+    function setPhase(p) { st.phase = p; st.pt = 0; if (st.L && (p === 'sgo' || p === 'swork')) for (var q = G.traffic.cars.length - 1; q >= 0; q--) { var o = G.traffic.cars[q]; if (o.incident && !o.incident.handled && o !== st.car && o !== st.want) G.traffic.remove(o); }   // 근무 중에는 현장이 하나 — 바로 옆에 다른 사고가 나면 그 차를 처리하려다 끝나지 않던 것(v0.10.230)
+      if (st.L && mine()) { var k = LESSON[st.L.list[st.L.i]][1]; if (p === 'sgo' && k === 'crash') know('shield', 'crash'); else if (p === 'swork') know(k === 'broken' ? 'out' : 'move', k); else if (p === 'exit' && k === 'enf') know('eye', 'enf'); } }
     function resume() {   // 다시 순찰: 지금 자리에서 길잡이를 새로 만든다
       var p = G.traffic.makePilot(G.player);
       if (!p) { if (startUturn()) return true; self.off('도로를 벗어나 오토를 풉니다'); return false; }

@@ -2552,3 +2552,5 @@ body.menu-paused #stopWork{display:none}
 #ticketOptions .opt.no{opacity:.4;text-decoration:line-through}
 #lessonCard q{display:block;quotes:none;margin-top:6px;font-size:16px;font-weight:800;line-height:1.4}#lessonCard q i{display:inline-block;font-style:normal;font-size:12.5px;background:rgba(0,0,0,.22);border-radius:8px;padding:3px 8px;margin-right:7px}
 #lessonCard .ls-h{background:#fff7dc;color:#14202e;border-radius:16px;padding:10px 14px;margin:0 0 12px}#lessonCard .ls-h strong{display:block;font-size:18px;font-weight:900}#lessonCard .ls-h u{display:inline-block;text-decoration:none;margin-left:8px;background:#f2b200;border-radius:8px;padding:2px 9px;font-size:14px}#lessonCard .ls-h span{display:block;margin-top:3px;font-size:13px;font-weight:700;color:#7a6220}
+/* 📒 끝 카드(v0.10.230): 좁은 화면에서도 단추가 늘 보이고, 네 가지는 두 줄로 */
+#lessonCard.end{top:50%;width:min(92vw,420px);padding:16px 16px 0;word-break:keep-all}#lessonCard.end ul{display:grid;grid-template-columns:1fr 1fr;gap:2px 8px;font-size:15px;line-height:1.5}#lessonCard .ls-h{word-break:keep-all}#lessonCard.end .ls-b{position:sticky;bottom:0;margin:0 -16px;padding:10px 16px 14px;background:#0c1f4a}
