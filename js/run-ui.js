@@ -91,7 +91,7 @@ TG.RunUI = (function () {
   function off() { $('dash').className = ''; $('white').classList.remove('on'); $('skip').classList.remove('on'); set0(''); rep = null; $('card').classList.remove('on'); }
   function retry() { var i = sim.X.indexOf(sim.hit.x); off(); crashes++; tries++; stat.c += 0; var S0 = stat; load(level, i, true); stat = S0; begin(); }
   function card(h) { $('card').classList.remove('soft'); mind(null); $('card').innerHTML = '<div>' + h + '</div>'; $('card').classList.add('on'); }
-  function crash() { stat.c += sim.checks; stat.h += sim.hard; shakeT = 0.4; hit(1500, 0.5, 0.5, 2); buzz([60, 40, 90]); set0('멈춰!'); state('freeze'); combo = 0; }
+  function crash() { stat.c += sim.checks; stat.h += sim.hard; shakeT = 0.4; hit(1500, 0.5, 0.5, 2); buzz([60, 40, 90]); say(''); set0('멈춰!'); state('freeze'); combo = 0; }
   function finish(win) {
     if (sim.tale) return chapter(win);
     stat.c += sim.checks; stat.h += sim.hard; var n = 0; sim.X.forEach(function (c) { n += c.n * 2; }); var left = sim.left, stars = win ? 1 + (crashes === 0 ? 1 : 0) + (crashes === 0 && stat.h <= 1 ? 1 : 0) : 0, b = best[level] || 0, nw = win && left > b; if (nw) { best[level] = +left.toFixed(1); TG.save.set('run_best', best); } if (win) TG.save.set('run_open', X.max(TG.save.get('run_open', 0), level + 1)); TG.save.set('run_seen', seen = 1);
