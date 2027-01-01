@@ -34,7 +34,7 @@ TG.HighwayDuty = function (L, ui, o) {
   }
 
   this.open = function () {
-    return [function () { if (NT) TG.RealMood.set(L, 'night'); L.bake(330, -215, 0); if (NT) { LT = TG.RealMood.lights(L, 90); FL = FX.map(function () { return TG.RealMood.flare(L); }); } }, function () { RC = new TG.RealCars(L, 96); self.RC = RC; car1 = RC.patrol('ioniq'); car2 = RC.patrol('sonata'); car3 = RC.patrol('ioniq'); wr = [wreck(H.wreck[0], true, 0x8f1d1f, 0.62), wreck(H.wreck[1], false, 0xb9bdc1, 0.05)]; tow = wrecker(); },
+    return [function () { if (NT) TG.RealMood.set(L, 'night'); L.bake(330, -215, 0); if (NT) { LT = TG.RealMood.lights(L, 90); FL = FX.map(function () { return TG.RealMood.flare(L); }); } }, function () { RC = new TG.RealCars(L, 116); self.RC = RC; car1 = RC.patrol('ioniq'); car2 = RC.patrol('sonata'); car3 = RC.patrol('ioniq'); wr = [wreck(H.wreck[0], true, 0x8f1d1f, 0.62), wreck(H.wreck[1], false, 0xb9bdc1, 0.05)]; tow = wrecker(); },
       function () { PP = new TG.RealPeople(L); self.PP = PP; me = PP.make('officer', { model: 'officer' }); pal = PP.make('officer', { model: 'officerf' }); o3 = PP.make('officer', { model: 'officer_tall' }); d1 = PP.make('civilian', { shirt: 0x39506b, pants: 0x23262c, ph: 0.2 }); d2 = PP.make('civilian', { shirt: 0xc9a26b, pants: 0x3a4a63, female: true, ph: 0.6 }); }, function () { self.reset(); }];
   };
 
