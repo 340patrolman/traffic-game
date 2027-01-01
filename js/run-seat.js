@@ -45,6 +45,7 @@ TG.RunSeat = function (o) {
     if (p === 7) { w.z = ease(w.z, 8.25, 3, dt); w.h = HP; if (pT > 1.2) w.ind = 0; if (me.x > w.x + 1 && !self.th) { self.th = 1; o.mind(['경찰관', '고맙습니다!', 2]); o.tone(659, 0, 0.4, 0.1, 'triangle'); o.tone(880, 0.12, 0.5, 0.1, 'triangle'); } if (me.x > w.x + 26 && !self.ls) { self.ls = 1; o.mind(['흰 차 운전자', '꼭 늦지 않게 가 주세요.', 2.4]); } if (me.x > w.x + 62 || pT > 9) { finish(); return; } }
     var ex = w.x + 0.30, ez = w.z - 0.36, side = p >= 7 ? cl((me.x - w.x + 8) / 14, 0, 1) * 0.10 : p === 5 ? 0.16 * X.sin(X.min(1, pT / 1.2) * X.PI) : 0; cam.position.set(ex, 1.22 + X.sin(bob * 7) * 0.006, ez); cam.up.set(0, 1, 0); cam.lookAt(ex + 10, 0.92, ez + (p >= 7 ? -0.6 : 0.35) + side * 20); var f = cam.aspect < 0.9 ? 74 : 54; if (cam.fov !== f) { cam.fov = f; cam.updateProjectionMatrix(); }
   };
+  var old = document.getElementById('seatb'); if (old) old.remove();
   w.hid = true; o.cap('흰 차 운전자의 자리예요'); setTimeout(function () { if (!done && p < 2) o.cap(''); }, 2400); o.mind(['흰 차 운전자', '이 노래 좋다. 오늘은 일찍 들어가야지.', 3.4]);
   this.info = function () { return { p: p, t: t, gap: w.x - me.x, z: w.z, aware: aware }; };
 };
