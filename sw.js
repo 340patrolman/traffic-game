@@ -9,7 +9,7 @@ var V = '?v=' + CACHE.slice(4);   // 저장 목록의 판 번호는 CACHE 에서
 var CORE = ['./', './index.html', './manifest.json', './css/style.css' + V, './icon-192.png'];
 var KEEP = ['./lib/three.min.js?v=k1', './js/people-data.js?v=k1', './js/people-kids.js?v=k1', './js/emblem.js?v=k1'];
 var FILES = [
-  './data/laws.json', './data/units.js' + V, './js/config.js' + V, './js/rng.js' + V, './js/save.js' + V, './js/simmode.js' + V, './js/perf.js' + V, './js/kid-face.js' + V, './js/humans.js' + V, './js/textures.js' + V, './js/skid.js' + V, './js/voice-pack.js' + V,
+  './data/laws.json', './data/units.js' + V, './js/config.js' + V, './js/rng.js' + V, './js/save.js' + V, './js/simmode.js' + V, './js/perf.js' + V, './js/kid-face.js' + V, './js/face-kr.js' + V, './js/humans.js' + V, './js/textures.js' + V, './js/skid.js' + V, './js/voice-pack.js' + V,
   './js/audio.js' + V, './js/city.js' + V, './js/real-look.js' + V, './js/real-kit.js' + V, './js/skin.js' + V, './js/night-fx.js' + V, './js/world.js' + V, './js/terrain.js' + V, './js/envmap.js' + V, './js/weather.js' + V, './js/signals.js' + V, './js/carbody.js' + V, './js/vehmesh.js' + V,
   './js/patrolcar.js' + V, './js/cockpit.js' + V, './js/vehicle.js' + V, './js/traffic.js' + V, './js/peds.js' + V, './js/gait.js' + V, './js/character.js' + V, './js/vfx.js' + V, './js/response.js' + V, './js/junction.js' + V, './js/chase.js' + V, './js/cone-rule.js' + V,
   './js/incident.js' + V, './js/auto.js' + V, './js/inflow.js' + V, './js/show.js' + V, './js/talk.js' + V, './js/dispatch.js' + V, './js/intro.js' + V, './js/trailer.js' + V, './js/walker.js' + V, './js/qr.js' + V, './promo.html' + V, './js/promo.js' + V,

@@ -12,12 +12,13 @@ TG.RealPeople = function (L) {
   var bg = new T3.PlaneGeometry(1, 1); bg.rotateX(-HP); var blob = new T3.InstancedMesh(bg, new T3.MeshBasicMaterial({ color: 0, transparent: true, depthWrite: false, opacity: 0.55, alphaMap: new T3.CanvasTexture(bc), polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, fog: false }), 96); blob.frustumCulled = false; blob.renderOrder = 3; blob.count = 0; S.add(blob); var M = new T3.Matrix4();
 
   function Man(kind, o) {
-    o = o || {}; this.o = o; this.kind = kind; var R = this.R = TG.Character.build(kind, o), G = R.glb, me = this; this.g = R.group; this.x = 0; this.y = 0.0; this.z = 0; this.h = 0; this.v = 0; this.ph = o.ph || 0; this.act = 'idle'; this.at = 0; this.look = 0; this.pose = {}; this.w = 0; this.face = [];
+    o = o || {}; this.o = o; this.kind = kind; var R = this.R = TG.Character.build(kind, Object.assign({}, o, { krFace: false })), G = R.glb, me = this; this.g = R.group; this.x = 0; this.y = 0.0; this.z = 0; this.h = 0; this.v = 0; this.ph = o.ph || 0; this.act = 'idle'; this.at = 0; this.look = 0; this.pose = {}; this.w = 0; this.face = [];
     if (!G) throw new Error('사람 자료 없음');
     G.root.traverse(function (q) { if (!q.isMesh) return; if (q.isSkinnedMesh) { if (q === G.mesh) { q.material = skinM; q.castShadow = q.receiveShadow = true; } else q.visible = false; } else { if (q === R.parts.baton) { q.material = propM; return; } q.material = q.material.map ? labM(q.material) : faceM; me.face.push(q); } });
     var B = this.B = G.bones, r = G.M.rest, K = G.K * (R.group.scale.y || 1); this.K = K;   /* 아이는 묶음이 0.62배라 다리 길이도 그만큼(전에는 빠뜨려 아이 발이 크게 미끄러졌다) */  this.a = r.LeftUpLeg.distanceTo(r.LeftLeg) * K; this.b = r.LeftLeg.distanceTo(r.LeftFoot) * K; this.hip = r.LeftUpLeg.y * K; this.ank = r.LeftFoot.y * K; this.gait = new TG.Gait(this.a, this.b, this.hip, this.ank, Math.abs(r.LeftUpLeg.x) * K); this.gait.ph = this.ph; if (B.Head) B.Head.scale.set(0.86, 0.90, 0.92);
     if (R.parts.eyes) R.parts.eyes.forEach(function (e) { if (e.scale && e.scale.setScalar) e.scale.setScalar(0.78); });
     if (R.parts.baton) R.parts.baton.visible = false; S.add(this.g); list.push(this);
+    if (TG.FaceKR && TG.FaceKR.auto && o.krFace !== false && !o.helmet && TG.FaceKR.kinds[(TG.Humans.kinds[G.kind] || {}).data]) TG.FaceKR.dress(this, { seed: list.length - 1, preset: o.face });   // 어른 얼굴(2027-01-01)
   }
   // 걸음(발 자리·엉덩이 높이·두 마디 역운동학)은 js/gait.js — 게임·교실 사람과 같은 것(2026-12-26)
   var HOLD = { up: 1, sit: 1, phone: 1, talk: 1, photo: 1, push: 1, worry: 1, look: 1 };
