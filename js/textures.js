@@ -768,7 +768,7 @@ TG.tex = (function () {
     pm.scale.set(w, 1, l); pm.position.y = 0.025; pm.renderOrder = 1; pm.name = 'contactShadow';
     return pm;
   }
-  function flare() { var key = 'flare'; if (cache[key]) return cache[key]; var c = canvas(128, 64), g = c.getContext('2d'), gr = g.createRadialGradient(64, 32, 1, 64, 32, 62); gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.15, 'rgba(255,240,200,0.75)'); gr.addColorStop(0.5, 'rgba(255,225,160,0.18)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.save(); g.scale(1, 0.5); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.restore(); return (cache[key] = toTexture(c)); }
+  function flare() { var key = 'flare'; if (cache[key]) return cache[key]; var c = canvas(128, 64), g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 1, 64, 64, 62); gr.addColorStop(0, 'rgba(255,250,235,1)'); gr.addColorStop(0.15, 'rgba(255,240,200,0.75)'); gr.addColorStop(0.5, 'rgba(255,225,160,0.18)'); gr.addColorStop(1, 'rgba(255,220,150,0)'); g.save(); g.scale(1, 0.5); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); g.restore(); return (cache[key] = toTexture(c)); }
   function marker() {
     if (cache.marker) return cache.marker;
     var c = canvas(128, 128), g = c.getContext('2d');
