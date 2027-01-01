@@ -42,7 +42,7 @@
     drunk: ['비틀거리는 차', 'enf'], pm: ['전동킥보드', 'park'], parking: ['주정차', 'park'], crash: ['교통사고', 'crash'], broken: ['고장차', 'broken']
   };
   var SHIFTS = [['phone', 'crash', 'parking', 'drunk'], ['seatbelt', 'broken', 'pm', 'crash'], ['mount', 'animal', 'crash', 'tint']];
-  // 💛 일을 마치면 그 일로 마음을 놓은 사람이 한마디 한다(v0.10.228 · 지어낸 사람과 말 · 법 이야기는 넣지 않는다)
+  // 💛 일을 마치면 그 일로 마음을 놓은 사람이 한마디 한다(v0.10.229 · 지어낸 사람과 말 · 법 이야기는 넣지 않는다)
   var THANK = {
     phone: ['횡단보도 앞 아이', '이제 앞을 보고 가시네요!'], seatbelt: ['운전자의 딸', '우리 아빠 지켜 주셔서 고맙습니다.'], tint: ['길 건너던 할머니', '이제 서로 눈이 보여서 안심이에요.'], animal: ['운전자', '초코는 뒷자리에 앉힐게요. 고맙습니다.'], mount: ['운전자', '꼼꼼히 봐 주셔서 고맙습니다.'],
     drunk: ['건너편 상인', '그 차가 그냥 갔으면 어쩔 뻔했어요.'], pm: ['킥보드 이용자', '안전모를 꼭 쓸게요.'], parking: ['휠체어를 탄 시민', '이제 길이 보여서 건널 수 있어요.'], crash: ['사고 운전자', '와 주셔서 이제야 숨이 쉬어져요.'], broken: ['고장차 운전자', '뒤에서 지켜 주셔서 안 무서웠어요.']
@@ -74,7 +74,7 @@
       if (!st || st.kind !== 'learn' || !st.L || !/^(exit|foot|back|swork|sclear)$/.test(st.phase)) return; var p = G.player.pos;
       G.traffic.cars.forEach(function (c) { if (c === st.car || c.incident || c.mode === 'parked' || c.mode === 'stopped') return; var d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d < 34) c._hh = st.L; else if (c._hh === st.L && d > 48) { c._hh = null; st.L.safe = (st.L.safe || 0) + 1; } });
     }
-    // 🖐 시범에서도 「무슨 위반일까요?」는 사람이 먼저 골라 본다(v0.10.228) — 첫 질문까지 1분 47초 걸리던 것. 틀려도 그 단추만 꺼지고, 안 고르면 시범이 대신 고른다
+    // 🖐 시범에서도 「무슨 위반일까요?」는 사람이 먼저 골라 본다(v0.10.229) — 첫 질문까지 1분 47초 걸리던 것. 틀려도 그 단추만 꺼지고, 안 고르면 시범이 대신 고른다
     document.addEventListener('pointerdown', function (e) {
       if (!st || st.kind !== 'learn' || !st.demo || st.phase !== 'quiz' || !st.quiz || st.quiz.answered || !e.isTrusted && !e.byHand) return; var b = e.target && e.target.closest && e.target.closest('#ticketOptions .opt'); if (!b) return; var id = b.getAttribute('data-id');
       var al = st.car && st.car.violation && st.car.violation.also || []; if (id === G.enforcement.answer() || al.indexOf(id) >= 0) { st.quiz.answered = true; st.quiz.hand = true; st.quiz.id = id; st.quiz.t = 0; if (G.hud.pop) G.hud.pop('눈썰미가 좋아요', 'good'); return; }

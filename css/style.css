@@ -2455,7 +2455,7 @@ body.trailer .intro-credit{top:calc(12% + var(--sa-t,0px));bottom:auto}
 #stopWork .sw-pip i.d{background:#4d8dff}#stopWork .sw-pip i.c{background:#ffd23f}
 #stopWork .sw-h{display:flex;align-items:center;gap:10px}
 #stopWork .sw-h b{flex:1;font-size:17px;font-weight:800}
-#stopWork .sw-next{pointer-events:auto;touch-action:manipulation;border:0;border-radius:12px;padding:10px 16px;min-height:44px;font:800 15px/1 inherit;font-family:inherit;color:#0b1a36;background:#ffd23f;cursor:pointer}
+#stopWork .sw-next{pointer-events:auto;touch-action:manipulation;border:0;border-radius:12px;padding:10px 16px;min-height:44px;font-family:inherit;font-weight:800;font-size:15px;line-height:1;color:#0b1a36;background:#ffd23f;cursor:pointer}
 #stopWork p{margin:6px 0 0;font-size:16px;line-height:1.45;font-weight:600}
 #stopWork p.drv{color:#ffe3a6}
 #stopWork p.fine{font-size:14px;color:#a9d0ff}
@@ -2547,7 +2547,7 @@ body.menu-paused #stopWork{display:none}
 /* ── 💛 재미 · 성취 · 보람(v0.10.228) — 다음 순서 고르기 · 고맙다는 한마디 · 무사히 지나간 차 ── */
 #stopWork .sw-ask{display:flex;align-items:center;gap:8px;margin-top:9px}#stopWork .sw-ask[hidden],#stopWork .sw-next[hidden]{display:none}
 #stopWork .sw-ask em{flex:none;max-width:30%;font-style:normal;font-size:14px;font-weight:800;color:#ffd23f}
-#stopWork .sw-ask button{flex:1;pointer-events:auto;touch-action:manipulation;border:0;border-radius:14px;min-height:52px;padding:8px 10px;font:800 16px/1.2 inherit;font-family:inherit;color:#0b1a36;background:#ffd23f;cursor:pointer;word-break:keep-all}
+#stopWork .sw-ask button{flex:1;pointer-events:auto;touch-action:manipulation;border:0;border-radius:14px;min-height:52px;padding:8px 10px;font-family:inherit;font-weight:800;font-size:16px;line-height:1.2;color:#0b1a36;background:#ffd23f;cursor:pointer;word-break:keep-all}
 #stopWork .sw-ask button[disabled]{opacity:.35;background:#aab4c4}
 #ticketOptions .opt.no{opacity:.4;text-decoration:line-through}
 #lessonCard q{display:block;quotes:none;margin-top:6px;font-size:16px;font-weight:800;line-height:1.4}#lessonCard q i{display:inline-block;font-style:normal;font-size:12.5px;background:rgba(0,0,0,.22);border-radius:8px;padding:3px 8px;margin-right:7px}

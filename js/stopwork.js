@@ -80,7 +80,7 @@ TG.StopWork = function (game) {
     if (id === 'license') prop('card'); else if (id === 'check') prop('pda'); else if (id === 'ticket') prop('slip');
     S.ask = null; if (!(id === 'approach')) ask(); render();
   }
-  /* 🖐 직접 차례(자동운전 근무 · v0.10.228) — 시범에서 본 순서를 스스로 고른다. 소유자 2027-01-01 「재미와 성취 보람을 느낄수 있게」.
+  /* 🖐 직접 차례(자동운전 근무 · v0.10.229) — 시범에서 본 순서를 스스로 고른다. 소유자 2027-01-01 「재미와 성취 보람을 느낄수 있게」.
      맞으면 바로 다음으로 넘어가고(말을 다 기다리지 않는다), 틀리면 그 단추만 꺼진다. 아무것도 안 누르면 전처럼 저절로 진행된다. */
   function mineNow() { return !!(game.auto && game.auto.on() && game.auto.mine && game.auto.mine() && game.auto.lesson && game.auto.lesson()); }
   function ask() {
