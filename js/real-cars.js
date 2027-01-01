@@ -21,6 +21,7 @@ TG.RealCars = function (L, max) {
     fr: 'roughnessFactor = mix(roughnessFactor, 0.24, kP); roughnessFactor = mix(roughnessFactor, 0.045, kG); roughnessFactor = mix(roughnessFactor, 0.16, max(max(kT, kB), kF)); roughnessFactor = mix(roughnessFactor, 0.30, kM); metalnessFactor = kG * 0.90 + kM * 0.75 + kP * 0.10;',
     fe: 'float bl = step(0.5, fract(rTime * 1.45)), sd = vL.x > 0.0 ? -1.0 : 1.0, on = bl * step(0.5, abs(vS.w)) * max(step(1.5, abs(vS.w)), step(0.0, vS.w * sd + 0.01)) * step(0.25, abs(vL.x));\n' +
       'totalEmissiveRadiance += kT * vec3(1.0, 0.035, 0.02) * (0.05 + 0.55 * rNight + 1.9 * vS.z) + kB * (vec3(1.0, 0.035, 0.02) * 0.05 + vec3(1.0, 0.34, 0.02) * 2.2 * on) + kF * mix(vec3(0.62, 0.66, 0.70) * (1.0 + 1.6 * rNight), vec3(1.0, 0.40, 0.03) * 2.0, on);' });
+  var COAT = L.q !== 'low';   if (COAT) carM.defines.R_COAT = '0.8';   // 차체 투명 막(v0.10.220) — 노을·불빛이 칠에 비친다
   var shadM = new T3.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
   var blobM = new T3.MeshBasicMaterial({ color: 0x000000, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, map: null, fog: false, opacity: 0.62 });
   (function () { var c = document.createElement('canvas'); c.width = 64; c.height = 128; var g = c.getContext('2d'), d = g.createImageData(64, 128), x, y; for (y = 0; y < 128; y++) for (x = 0; x < 64; x++) { var u = Math.max(0, Math.abs(x - 31.5) / 32 - 0.52) / 0.48, v = Math.max(0, Math.abs(y - 63.5) / 64 - 0.72) / 0.28, r = Math.min(1, Math.hypot(u, v)), a = Math.pow(1 - r, 1.7) * 255; d.data[(y * 64 + x) * 4] = d.data[(y * 64 + x) * 4 + 1] = d.data[(y * 64 + x) * 4 + 2] = a; d.data[(y * 64 + x) * 4 + 3] = 255; } g.putImageData(d, 0, 0); blobM.alphaMap = new T3.CanvasTexture(c); })();
@@ -131,12 +132,13 @@ TG.RealCars = function (L, max) {
   // ───── 순찰차(아이오닉 5 · 쏘나타) ─────
   this.patrol = function (kind) {
     var PC = TG.PatrolCar, sp0 = PC.SPEC[kind], g = new T3.Group(), src = PC.material(kind), m = L.mat({ map: src.map, roughnessMap: src.roughnessMap, roughness: 1, metalness: 0, envMapIntensity: 1.0 }, { key: 'pol', fc: 'float pG = 1.0 - smoothstep(0.010, 0.030, dot(diffuseColor.rgb, vec3(0.333)));', fr: 'float gl = pG * (1.0 - smoothstep(0.10, 0.22, roughnessFactor)); roughnessFactor = mix(roughnessFactor, 0.05, gl); metalnessFactor = gl * 0.9; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.235, 0.25), gl);' });
+    m.defines.R_COAT = COAT ? '1.0' : '0.7';
     var body = new T3.Mesh(PC.geometry(kind), m); body.castShadow = true; body.receiveShadow = true; g.add(body); var mir = new T3.Mesh(PC.mirrorGeometry(kind), m); g.add(mir);
     var wh = [], ax = sp0.WS.map(function (s) { return sp0.L / 2 - s; }); ax.forEach(function (z, i) { [1, -1].forEach(function (s) { var st = new T3.Group(), w = new T3.Mesh(PC.wheelGeometry(kind, s), m); st.position.set(s * (sp0.W / 2 - 0.135), sp0.WR, z); st.add(w); g.add(st); wh.push({ st: st, w: w, f: i === 0 }); }); });
     var bar = PC.barLamps(kind); g.add(bar.R); g.add(bar.B); var br = PC.lampMesh(kind, 'brk', 0xff2a1c), hz = [PC.blinker(kind, 1, true), PC.blinker(kind, -1, true), PC.blinker(kind, 1, false), PC.blinker(kind, -1, false)]; g.add(br); hz.forEach(function (h) { g.add(h); }); S.add(g);
     var o = { g: g, kind: kind, body: body, wheels: wh, bar: bar, brk: br, haz: hz, x: 0, y: 0, z: 0, h: 0, len: sp0.L, wid: sp0.W, wb: ax[0] - ax[1], axF: ax[0], axR: ax[1], v: 0, spin: 0, steer: 0, pitch: 0, roll: 0, brake: false, hazard: false, bar_on: true };
     var glow = new T3.PointLight(0xffffff, 0, 16, 2);
-    o.sync = function (t) { g.position.set(o.x, o.y, o.z); g.rotation.set(o.pitch, o.h, o.roll, 'YXZ'); wh.forEach(function (w) { w.w.rotation.x = o.spin / sp0.WR; w.st.rotation.y = w.f ? o.steer : 0; }); br.visible = !!o.brake; var f = (t * 1.45) % 1 > 0.5; hz.forEach(function (h, i) { h.visible = f && (o.hazard || (o.ind === -1 && i % 2 === 0) || (o.ind === 1 && i % 2 === 1)); }); PC.flash(bar, t, o.bar_on); };
+    o.sync = function (t) { g.position.set(o.x, o.y, o.z); g.rotation.set(o.pitch, o.h, o.roll, 'YXZ'); wh.forEach(function (w) { w.w.rotation.x = o.spin / sp0.WR; w.st.rotation.y = w.f ? o.steer : 0; }); br.visible = !!o.brake; var f = (t * 1.45) % 1 > 0.5; hz.forEach(function (h, i) { h.visible = f && (o.hazard || (o.ind === -1 && i % 2 === 0) || (o.ind === 1 && i % 2 === 1)); }); o.lit = PC.flash(bar, t, o.bar_on); };
     self.extra.push(o); return o;
   };
 };

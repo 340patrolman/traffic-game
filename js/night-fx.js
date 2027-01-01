@@ -32,11 +32,11 @@ TG.NightFx = (function () {
     // ② 빛줄기. iM = 꼭지 자리 + 길이 · iD = 방향 + 끝 반지름 · iC = 색 + 처음 반지름
     mx.cg = inst(cone, MAXC, { iM: 4, iD: 4, iC: 4 });
     mx.cone = mesh(mx.cg, mat({ uniforms: { mac: mx.ru.mac, tm: L.U.rTime },
-      vertexShader: ['attribute vec4 iM; attribute vec4 iD; attribute vec4 iC; varying vec3 vC; varying float vT; varying vec3 vN; varying vec3 vV; varying vec3 vW;',
+      vertexShader: ['attribute vec4 iM; attribute vec4 iD; attribute vec4 iC; varying vec3 vC; varying float vT; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vY;',
         'void main() { vec3 f = normalize(iD.xyz), u = abs(f.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), r = normalize(cross(u, f)), v = cross(f, r); float t = position.y, R = mix(iC.w, iD.w, t); vec3 o = r * position.x + v * position.z;',
-        ' vec3 w = iM.xyz + f * iM.w * t + o * R; vN = o; vT = t; vC = iC.rgb; vW = w; vV = cameraPosition - w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }'].join('\n'),
-      fragmentShader: ['varying vec3 vC; varying float vT; varying vec3 vN; varying vec3 vV; varying vec3 vW; uniform sampler2D mac; uniform float tm;',
-        'void main() { float d = length(vV), a = abs(dot(normalize(vN), vV / d)); a = a * a * (3.0 - 2.0 * a); float n = texture2D(mac, vec2(vW.x + vW.z, vW.y * 1.7) / 9.0 + vec2(tm * 0.02, tm * 0.05)).b; float k = (1.0 - vT); gl_FragColor = vec4(vC * a * k * k * smoothstep(0.0, 0.03, vT) * (0.62 + 0.76 * n) * smoothstep(0.6, 3.5, d), 1.0); }'].join('\n') }), 9);
+        ' vec3 w = iM.xyz + f * iM.w * t + o * R; vN = o; vT = t; vC = iC.rgb; vW = w; vV = cameraPosition - w; vY = abs(f.y) > 0.5 ? 1.0 : (w.y - iM.y + 0.66) * 1.7; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }'].join('\n'),
+      fragmentShader: ['varying vec3 vC; varying float vT; varying vec3 vN; varying vec3 vV; varying vec3 vW; varying float vY; uniform sampler2D mac; uniform float tm;',
+        'void main() { float d = length(vV), a = abs(dot(normalize(vN), vV / d)); a = a * a * (3.0 - 2.0 * a); float n = texture2D(mac, vec2(vW.x + vW.z, vW.y * 1.7) / 9.0 + vec2(tm * 0.02, tm * 0.05)).b; float k = (1.0 - vT); gl_FragColor = vec4(vC * a * k * k * smoothstep(0.0, 0.03, vT) * (0.62 + 0.76 * n) * smoothstep(0.6, 3.5, d) * smoothstep(0.0, 1.0, vY), 1.0); }'].join('\n') }), 9);
     // ③ 전조등이 길바닥에 깔리는 빛(다른 차). iP = 차 앞 자리와 방향
     mx.gg = inst(quad, MAXG, { iP: 4, iC: 4 });
     mx.pool = mesh(mx.gg, mat({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
@@ -64,7 +64,7 @@ TG.NightFx = (function () {
   F.set = function (sc, look, w) {   // w = skin.js 의 날씨 값
     L = look; scene = sc; low = L.q === 'low'; F.w = w; F.on = !!(w.fx || w.rain); F.rain = !!w.rain; if (F.on && !mx) { mx = {}; build(); }
     if (!mx) return; [mx.refl, mx.cone, mx.pool, mx.halo].forEach(function (m) { m.visible = false; }); mx.rain.visible = mx.splash.visible = F.rain;
-    mx.ru.wet.value = w.wet || 0; mx.ru.far.value = low ? 80 : 120; mx.wu.nt.value = w.night || 0; F.fx = w.fx || 0; if (L.U.rTime.value > 900) L.U.rTime.value = 0;
+    mx.ru.wet.value = w.wet || w.damp || 0; mx.ru.far.value = low ? 80 : 120; mx.wu.nt.value = w.night || 0; F.fx = w.fx || 0; if (L.U.rTime.value > 900) L.U.rTime.value = 0;
   };
 
   // ───────── 매 장면: 켜져 있는 등을 모은다 ─────────
@@ -102,9 +102,25 @@ TG.NightFx = (function () {
       // 신호등: 이쪽을 보는 등만
       var hd = G.world ? G.world.heads : []; for (i = 0; i < hd.length; i++) { q = hd[i]; if (q.kind !== 'veh' || !SC[q.last]) continue; var hp = q.mesh.position, ry = q.mesh.rotation.y, dx = cx - hp.x, dz = cz - hp.z; if (dx * dx + dz * dz > rim * rim || dx * Math.sin(ry) + dz * Math.cos(ry) < 1) continue; SC[q.last].forEach(function (v) { var X = hp.x + Math.cos(ry) * v[0] * 0.426, Z = hp.z - Math.sin(ry) * v[0] * 0.426; refl(X, 0, Z, hp.y, v[1] * 0.95 * k, v[2] * 0.95 * k, v[3] * 0.95 * k, 0.16); halo(X, hp.y, Z, 1.25, v[1] * 0.6 * k, v[2] * 0.6 * k, v[3] * 0.6 * k); }); }
     }
+    flush();
+  };
+  /* 본 게임 밖(실제처럼 근무 · 교통안전 이야기 · 고속도로): 차·가로등·신호등 목록만 주면 같은 불빛을 깐다(v0.10.220)
+     o = { cars: [{x, y, z, h, len, wid, brake, hid, type}], patrols: [{x, y, z, h, kind, brake, g, bar, bar_on}], lamps: [[x, z] …], lampH, sigs: [[x, y, z, 'r'|'y'|'g', 바라보는 x, z] …] } */
+  F.list = function (cam, o) {
+    if (!F.on || !mx) return; var e = cam.matrixWorld.elements, i, q, k = F.fx, rim = low ? 60 : 85, lh = o.lampH || 7.9; cx = e[12]; cy = e[13]; cz = e[14]; nl = nc = np = nh = 0; slow = false; mx.wu.pp.value.y = 0;
+    if (k > 0) {
+      (o.patrols || []).forEach(function (p) { if (p.hid || (p.g && !p.g.visible) || Math.abs(p.x - cx) + Math.abs(p.z - cz) > rim * 1.4) return; var lp = TG.PatrolCar.lamps(p.kind === 'ioniq' ? 'psuv' : 'police'); car(p.x, p.y || 0, p.z, p.h, lp.head, lp.tail, p.brake, false); if (p.bar_on && p.bar) bar(p.x, p.y || 0, p.z, p.h, null, p.lit === 1, p.lit === 2, 0.8); });
+      var cs = o.cars || []; for (i = 0; i < cs.length; i++) { q = cs[i]; if (q.hid || q.dead || Math.abs(q.x - cx) + Math.abs(q.z - cz) > rim * 1.3) continue; var w = (q.wid || 1.85) / 2 - 0.27, l = (q.len || 4.7) / 2; DL.head[0] = DL.tail[0] = w; DL.head[2] = l - 0.06; DL.tail[2] = -l + 0.04; DL.head[1] = l > 4 ? 0.9 : 0.68; DL.tail[1] = l > 4 ? 1.0 : 0.85; car(q.x, q.y || 0, q.z, q.h, DL.head, DL.tail, q.brake, false); }
+      var la = o.lamps || [], lr = low ? 60 : 95; for (i = 0; i < la.length; i++) { q = la[i]; if (Math.abs(q[0] - cx) > lr || Math.abs(q[1] - cz) > lr) continue; refl(q[0], 0, q[1], lh, 0.50 * k, 0.34 * k, 0.16 * k, 0.24); halo(q[0], lh, q[1], 2.6, 0.55 * k, 0.40 * k, 0.21 * k); if (!low && Math.abs(q[0] - cx) + Math.abs(q[1] - cz) < 70) beam(q[0], lh, q[1], lh + 0.1, 0, -1, 0, 3.2, 0.060 * k, 0.044 * k, 0.025 * k, 0.16); }
+      var SG = { r: [1.0, 0.06, 0.03], y: [1.0, 0.55, 0.05], g: [0.05, 1.0, 0.50] }; (o.sigs || []).forEach(function (s) { var c = SG[s[3]], dx = cx - s[0], dz = cz - s[2]; if (!c || dx * dx + dz * dz > rim * rim || dx * s[4] + dz * s[5] < 1) return; refl(s[0], 0, s[2], s[1], c[0] * 0.95 * k, c[1] * 0.95 * k, c[2] * 0.95 * k, 0.16); halo(s[0], s[1], s[2], 1.25, c[0] * 0.6 * k, c[1] * 0.6 * k, c[2] * 0.6 * k); });
+    }
+    flush();
+  };
+  function flush() {
     put(mx.refl, mx.rg, nl, ['iP', 'iC']); put(mx.cone, mx.cg, nc, ['iM', 'iD', 'iC']); put(mx.pool, mx.gg, np, ['iP', 'iC']);
     mx.hg.setDrawRange(0, nh); mx.halo.visible = nh > 0; ['position', 'col', 'sz'].forEach(function (a) { var b = mx.hg.attributes[a]; b.updateRange.count = nh * b.itemSize; b.needsUpdate = true; }); mx.hu.h.value = L.renderer.domElement.height * 0.5; F.count = [nl, nc, np, nh];
-  };
+  }
+  var DL = { head: [0.62, 0.68, 2.25], tail: [0.66, 0.85, -2.25] };
   function put(m, g, n, at) { g.instanceCount = n; m.visible = n > 0; if (n) at.forEach(function (a) { var b = g.attributes[a]; b.updateRange.count = n * b.itemSize; b.needsUpdate = true; }); }
   function bar(x, y, z, h, red, R, B, k) { var s = Math.sin(h), c = Math.cos(h), rx = red ? red.position.x : -0.35, by = red ? red.position.y : 1.75, bz = red ? red.position.z : 0; [[rx, R, [1.0, 0.07, 0.04]], [-rx, B, [0.10, 0.26, 1.0]]].forEach(function (q) { var X = x + s * bz + c * q[0], Z = z + c * bz - s * q[0], v = (q[1] ? 1 : 0.10) * k * F.fx, C = q[2]; refl(X, y, Z, by, C[0] * v * 0.80, C[1] * v * 0.80, C[2] * v * 0.80, 0.26); halo(X, y + by + 0.02, Z, q[1] ? 4.6 : 1.0, C[0] * v * 0.8, C[1] * v * 0.8, C[2] * v * 0.8); }); }
   return F;

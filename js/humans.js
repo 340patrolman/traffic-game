@@ -161,6 +161,7 @@ TG.Humans = (function () {
     }
     R.glb = { root: root, bones: bones, mesh: mesh, kind: kind, K: K, M: M };
     if (TG.KidFace && TG.KidFace.auto && /^(kid|kidf|tot|totf|p_k|p_kf)$/.test(P.data) && !opts.helmet) TG.KidFace.rig(R, D, P.data, face);   // 아이 얼굴은 js/kid-face.js(2026-12-26)
+    else if (TG.FaceKR && TG.FaceKR.auto && opts.krFace !== false && !opts.helmet && TG.FaceKR.kinds[P.data]) TG.FaceKR.rig(R, { seed: S.count, preset: opts.face });   // 어른 얼굴은 js/face-kr.js(2027-01-01)
     S.count++; sync(R); return true;
   }
 

@@ -29,6 +29,7 @@
   #end { position: fixed; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: .4s; background: rgba(10,24,36,.28); } #end.on { opacity: 1; pointer-events: auto; } .card { background: rgba(255,255,255,.96); border-radius: 22px; padding: 24px 26px; width: min(86vw, 420px); max-height: 88vh; overflow: auto; box-sizing: border-box; box-shadow: 0 12px 44px rgba(0,0,0,.32); } .card h2 { margin: 0 0 8px; font-size: 24px; } .card p { margin: 0 0 14px; font-size: 16px; line-height: 1.5; word-break: keep-all; } .card table { width: 100%; border-collapse: collapse; font-size: 15px; } .card th { font-size: 13px; color: #5a6b78; text-align: right; padding: 4px 0; } .card td { padding: 9px 0; border-top: 1px solid #dde5ea; text-align: right; } .card td:first-child { text-align: left; } .card td b { font-size: 19px; color: #0f6b41; } .card small { display: block; margin-top: 8px; color: #5a6b78; font-size: 12px; } .st { color: #f2a900; margin-left: 6px; } .st i { color: #d5dce1; font-style: normal; } .row { display: flex; gap: 10px; margin-top: 18px; } .row button { flex: 1; padding: 15px 0; border-radius: 14px; font-size: 17px; font-weight: 800; background: #0f4fa8; color: #fff; } .row .sub { background: #e4ebf0; color: #10202e; }
   #load { position: fixed; inset: 0; background: linear-gradient(#9cc4e6, #e9f1f6); z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; transition: opacity .6s; text-align: center; } #load.off { opacity: 0; pointer-events: none; } #load h1 { font-size: 26px; margin: 0; } #load p { margin: 0; font-size: 15px; } .tr { width: 200px; height: 6px; border-radius: 3px; background: rgba(16,32,46,.16); overflow: hidden; } #bar { height: 100%; width: 12%; background: #0f4fa8; transition: width .3s; }
   #title { left: 0; right: 0; bottom: calc(12vh + env(safe-area-inset-bottom)); text-align: center; color: #fff; text-shadow: 0 2px 14px rgba(0,0,0,.55); pointer-events: none; opacity: 0; transition: opacity .6s; } body[data-mode=none] #title.on { opacity: 1; } #title h1 { margin: 0; font-size: clamp(26px, 6vw, 44px); } #title p { margin: 6px 0 0; font-size: 16px; font-weight: 600; } #title small { display: inline-block; margin-top: 14px; font-size: 14px; background: rgba(16,32,46,.6); padding: 7px 14px; border-radius: 99px; }
+  #times { display: inline-flex; gap: 2px; margin: 12px auto 0; padding: 4px; border-radius: 14px; background: rgba(16,32,46,.55); } #times a { pointer-events: none; color: #fff; text-decoration: none; font-size: 15px; font-weight: 700; padding: 8px 18px; border-radius: 10px; text-shadow: none; } body[data-mode=none] #title.on #times a { pointer-events: auto; } #times a.on { background: #fff; color: #10202e; }
   #sites { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 14px 12px 0; } #sites a { pointer-events: none; color: #fff; text-decoration: none; font-size: 14px; font-weight: 700; padding: 10px 14px; border-radius: 12px; background: rgba(16,32,46,.55); text-shadow: none; } body[data-mode=none] #title.on #sites a { pointer-events: auto; } #sites a.on { background: #ffcf33; color: #10202e; }
   .cr { position: fixed; right: 8px; bottom: calc(4px + env(safe-area-inset-bottom)); font-size: 9px; color: rgba(255,255,255,.8); text-shadow: 0 0 3px #000; pointer-events: none; z-index: 1; } @media (max-width: 480px) { .cr { left: 8px; line-height: 1.2; text-align: right; } }
   body.hw .sig, body.hw #room { display: none !important; } #snap { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5; } #snap.on { animation: sn .5s; } @keyframes sn { 0% { opacity: .9; } 100% { opacity: 0; } }
@@ -63,41 +64,43 @@
 <div id="load"><h1>실제처럼 근무</h1><p id="msg">교차로를 짓는 중이에요</p><div class="tr"><div id="bar"></div></div></div>
 <script src="lib/three.min.js"></script>
 <script src="data/units.js"></script>
-<script src="js/config.js?v=0.10.219"></script>
-<script src="js/rng.js?v=0.10.219"></script>
-<script src="js/save.js?v=0.10.219"></script>
+<script src="js/config.js?v=0.10.220"></script>
+<script src="js/rng.js?v=0.10.220"></script>
+<script src="js/save.js?v=0.10.220"></script>
 <script src="js/emblem.js?v=k1"></script>
-<script src="js/textures.js?v=0.10.219"></script>
-<script src="js/world.js?v=0.10.219"></script>
-<script src="js/carbody.js?v=0.10.219"></script>
-<script src="js/vehmesh.js?v=0.10.219"></script>
-<script src="js/patrolcar.js?v=0.10.219"></script>
+<script src="js/textures.js?v=0.10.220"></script>
+<script src="js/world.js?v=0.10.220"></script>
+<script src="js/carbody.js?v=0.10.220"></script>
+<script src="js/vehmesh.js?v=0.10.220"></script>
+<script src="js/patrolcar.js?v=0.10.220"></script>
 <script src="js/people-data.js?v=k1"></script>
 <script src="js/people-kids.js?v=k1"></script>
-<script src="js/humans.js?v=0.10.219"></script>
-<script src="js/gait.js?v=0.10.219"></script>
-<script src="js/character.js?v=0.10.219"></script>
-<script src="js/real-data.js?v=0.10.219"></script>
-<script src="js/real-look.js?v=0.10.219"></script>
-<script src="js/real-kit.js?v=0.10.219"></script>
-<script src="js/real-stage.js?v=0.10.219"></script>
-<script src="js/real-start.js?v=0.10.219"></script>
-<script src="js/real-flow.js?v=0.10.219"></script>
-<script src="js/real-cars.js?v=0.10.219"></script>
-<script src="js/real-people.js?v=0.10.219"></script>
-<script src="js/real-duty.js?v=0.10.219"></script>
-<script src="js/real-data-gt.js?v=0.10.219"></script>
-<script src="js/real-sites.js?v=0.10.219"></script>
-<script src="js/real-starts.js?v=0.10.219"></script>
-<script src="js/real-site-duty.js?v=0.10.219"></script>
-<script src="js/cone-rule.js?v=0.10.219"></script>
-<script src="js/real-hw-flow.js?v=0.10.219"></script>
-<script src="js/real-mood.js?v=0.10.219"></script>
-<script src="js/real-highway-stage.js?v=0.10.219"></script>
-<script src="js/real-highway.js?v=0.10.219"></script>
-<script src="js/kid-face.js?v=0.10.219"></script>
-<script src="js/real-chase.js?v=0.10.219"></script>
-<script src="js/real-ui.js?v=0.10.219"></script>
+<script src="js/humans.js?v=0.10.220"></script>
+<script src="js/gait.js?v=0.10.220"></script>
+<script src="js/character.js?v=0.10.220"></script>
+<script src="js/real-data.js?v=0.10.220"></script>
+<script src="js/real-look.js?v=0.10.220"></script>
+<script src="js/real-kit.js?v=0.10.220"></script>
+<script src="js/real-stage.js?v=0.10.220"></script>
+<script src="js/real-start.js?v=0.10.220"></script>
+<script src="js/real-flow.js?v=0.10.220"></script>
+<script src="js/real-cars.js?v=0.10.220"></script>
+<script src="js/real-people.js?v=0.10.220"></script>
+<script src="js/real-duty.js?v=0.10.220"></script>
+<script src="js/real-data-gt.js?v=0.10.220"></script>
+<script src="js/real-sites.js?v=0.10.220"></script>
+<script src="js/real-starts.js?v=0.10.220"></script>
+<script src="js/real-site-duty.js?v=0.10.220"></script>
+<script src="js/cone-rule.js?v=0.10.220"></script>
+<script src="js/real-hw-flow.js?v=0.10.220"></script>
+<script src="js/night-fx.js?v=0.10.220"></script>
+<script src="js/real-mood.js?v=0.10.220"></script>
+<script src="js/real-highway-stage.js?v=0.10.220"></script>
+<script src="js/real-highway.js?v=0.10.220"></script>
+<script src="js/kid-face.js?v=0.10.220"></script>
+<script src="js/face-kr.js?v=0.10.220"></script>
+<script src="js/real-chase.js?v=0.10.220"></script>
+<script src="js/real-ui.js?v=0.10.220"></script>
 <script>TG.RealUI.boot();</script>
 </body>
 </html>
