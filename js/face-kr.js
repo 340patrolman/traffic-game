@@ -440,7 +440,7 @@ TG.FaceKR = (function () {
 
   // ───────── 사람에게 입히기 ─────────
   /* TG.FaceKR.dress(사람, {preset, data, …값 덮어쓰기}) — 사람 = RealPeople 의 Man 이나 {g, B, R}. 몸·옷·모자는 그대로 두고 머리·목만 바꾼다
-     가까이(3.2m 안) 촘촘한 얼굴 → 12m 안 가벼운 얼굴 → 그보다 멀면 옛 머리. 거리는 화각까지 셈한다(망원이면 멀어도 가까운 얼굴) */
+     가까이(3.2m 안) 촘촘한 얼굴 → 12m(컴퓨터는 19m) 안 가벼운 얼굴 → 그보다 멀면 옛 머리. 거리는 화각까지 셈한다(망원이면 멀어도 가까운 얼굴) */
   var CAP = { crown: 1, band: 1, checker: 1, visor: 1, cord: 1, stud: 1, badge: 1 }, GEOS = {}, queue = [], tick0 = -1, V = null, Q0 = null;
   function lin(c) { return new T3.Color(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear(); }
   function bodyGeo(g, D, P, fit, far) {   // 옛 머리·목·머리카락을 뺀 몸(모자는 새 머리에 맞춰 줄인다) · far = 살빛만 맞춘 옛 모습
@@ -479,7 +479,7 @@ TG.FaceKR = (function () {
     me.apply = function () { var l = me.lod; if (l > 1 || l < 0 || !G[l]) return; var u = G[l].userData, i, w = me.w; for (i = 0; i < 4; i++) { u.head.morphTargetInfluences[i] = w[i]; u.lash.morphTargetInfluences[i] = w[i]; } u.inn.visible = w[2] > 0.04; u.eyes.forEach(function (e) { e.rotation.set(-me.gaze[1], me.gaze[0], 0); }); };
     me.step = function (t) { var dt = last < 0 || t < last ? 0.016 : Math.min(0.1, t - last), T = (tgt[me.cur] || tgt.neutral).slice(), i, k2 = 1 - Math.exp(-dt * 9); last = t; if (me.cur === 'talk') T[2] = Math.max(0, 0.34 + 0.42 * Math.sin(t * 11.3) + 0.26 * Math.sin(t * 17.9 + 1)) * (Math.sin(t * 2.1) > -0.75 ? 1 : 0.1); if (t > nb) { shut = t; nb = t + 2.4 + Math.random() * 3.6; } if (nb - t > 9) nb = t + 2; for (i = 1; i < 4; i++) me.w[i] += (T[i] - me.w[i]) * (i === 2 ? Math.min(1, dt * 22) : k2); var q = (t - shut) / 0.17, b = q >= 0 && q < 1 ? Math.sin(PI * Math.pow(q, 0.7)) : 0; me.w[0] = Math.max(b, T[0]); me.apply(); };
     me.tick = function (t) { manual = true; me.step(t); };
-    me.view = function (cam, frame) { B.Head.getWorldPosition(V); cam.getWorldPosition(Q0); var d = V.distanceTo(Q0) * (cam.isPerspectiveCamera ? Math.tan(cam.fov * PI / 360) / 0.5206 : 1), q = TG.RealLook && TG.RealLook.q, a = o.near || (q === 'low' ? 0 : K.NEAR), b = o.mid || K.MID, h = me.lod; var l = d < a * (h === 0 ? 1.06 : 1) ? 0 : d < b * (h === 1 || h === 0 ? 1.06 : 1) ? 1 : 2; if (l < 2 && !G[l] && !K.can(frame)) l = h < 0 ? 2 : h; me.show(l); };
+    me.view = function (cam, frame) { B.Head.getWorldPosition(V); cam.getWorldPosition(Q0); var d = V.distanceTo(Q0) * (cam.isPerspectiveCamera ? Math.tan(cam.fov * PI / 360) / 0.5206 : 1), q = TG.RealLook && TG.RealLook.q, a = o.near || (q === 'low' ? 0 : K.NEAR), b = o.mid || (q === 'low' ? K.MID : K.MID * 1.6), h = me.lod; var l = d < a * (h === 0 ? 1.06 : 1) ? 0 : d < b * (h === 1 || h === 0 ? 1.06 : 1) ? 1 : 2; if (l < 2 && !G[l] && !K.can(frame)) l = h < 0 ? 2 : h; me.show(l); };
     var auto = o.lod === undefined; if (auto) { var old1 = sk[0].onBeforeRender; sk[0].onBeforeRender = function (r, s, cam) { if (old1) old1.apply(this, arguments); me.view(cam, r.info.render.frame); if (!manual) { if (me.read) me.read(); me.step(performance.now() / 1000); } }; me.show(2); } else me.show(o.lod);
     m.kf = me; return me;
   };
