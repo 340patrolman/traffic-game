@@ -363,3 +363,4 @@ v0.6 ~ v0.10.147 의 판별 설계·결정·소유자 지시는 **`CLAUDE-HISTOR
 - v0.10.219(2027-01-01) — 🌃 밤과 비(js/night-fx.js): 젖은 길에 비친 불빛·빛줄기·번짐(가벼운 대체) · 웅덩이 `PUD`·차체 투명 코팅 `R_COAT`·색 보정 `rGrade`·반사용 도시 불빛 `neon`(js/real-look.js, 날씨별 세기는 js/skin.js) · 새 날씨 「밤비」 `rainnight`
 - v0.10.220(2027-01-01) — 🌇 금빛 노을·불빛 비친 밤(`L.AIR.dusk/night` — 본 게임과 홍보·시뮬레이션이 같은 값) · 실제처럼 근무에 낮·노을·밤(`?t=`, 처음은 노을) · 한국인 어른 얼굴 js/face-kr.js(`TG.FaceKR`, 추천 M1·F2, 아이 얼굴은 그대로)
 - v0.10.221(2027-01-01) — 🧤 새 얼굴 살빛이 경찰관 흰 장갑까지 물들이던 것 고침(js/face-kr.js `bodyGeo`)
+- v0.10.222(2027-01-01) — 🚨 긴급출동 운전 연습 `real.html?site=drive&d=cross|run|pit`(js/drill-phys.js · js/drill-road.js · js/drill-pit.js 는 셈과 판정, js/drill-pad.js 훈련장, js/real-drill.js 화면 · 점검 tools/drill-audit.js): 교차로 통과 · 신속출동 · 피트를 시범 → 직접. 피트는 훈련장에서만, 우리 공개 규정에서 허용하는 글을 찾지 못했다는 것을 화면에 밝힌다
