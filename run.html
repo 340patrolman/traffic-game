@@ -14,7 +14,7 @@
 html,body{width:100%;height:100%;overflow:hidden;background:#0b1020;color:#fff;font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none;word-break:keep-all}
 button{font:inherit;border:0;cursor:pointer}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
-.ov,#hud,#tip,#pops,#big,#thumb,#cap,#dash,#white,#flash,#edge,#nm{position:fixed;pointer-events:none}   /* 글을 바꿀 때 class 를 통째로 갈아서 .ov 가 빠진다: 자리는 이름으로도 잡는다 */
+.ov,#hud,#tip,#mind,#pops,#big,#thumb,#cap,#dash,#white,#flash,#edge,#nm{position:fixed;pointer-events:none}   /* 글을 바꿀 때 class 를 통째로 갈아서 .ov 가 빠진다: 자리는 이름으로도 잡는다 */
 #hud{top:calc(10px + var(--t));left:12px;right:12px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;text-shadow:0 2px 10px rgba(0,0,0,.55)}
 #hb{display:flex;align-items:center;gap:10px;background:rgba(6,10,20,.62);border-radius:16px;padding:8px 14px 8px 12px}
 #hb svg{width:26px;height:26px;fill:var(--r);flex:none}#hb.b svg{animation:hb .32s ease-out}@keyframes hb{0%{transform:scale(1.45)}100%{transform:none}}
@@ -23,6 +23,7 @@ button{font:inherit;border:0;cursor:pointer}
 #dots{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;max-width:150px;background:rgba(6,10,20,.62);border-radius:16px;padding:9px 12px}#dots i{width:11px;height:11px;border-radius:50%;border:2px solid rgba(255,255,255,.75)}#dots i.on{background:var(--g);border-color:var(--g)}#dots i.now{background:var(--y);border-color:var(--y)}#dots b{flex:0 0 100%;text-align:right;font-size:13px;font-weight:800}
 #nm{left:50%;top:calc(76px + var(--t));transform:translateX(-50%);white-space:nowrap;background:#12439b;border:2px solid #fff;border-radius:9px;padding:5px 14px;font-weight:800;font-size:17px;opacity:0;transition:opacity .2s}#nm.on{opacity:1}
 #tip{left:50%;top:calc(21% + var(--t));transform:translateX(-50%);width:max-content;max-width:88vw;text-align:center;font-weight:900;font-size:clamp(21px,5.4vmin,34px);padding:10px 20px;border-radius:16px;background:rgba(6,10,20,.72);opacity:0;transition:opacity .15s}#tip.on{opacity:1}#tip.r{background:var(--r)}#tip.g{background:#12a35c}
+#mind{left:50%;bottom:calc(128px + var(--b));transform:translateX(-50%);width:max-content;max-width:min(92vw,560px);display:flex;align-items:center;gap:10px;background:rgba(255,253,246,.96);color:#14202e;border-radius:20px;padding:10px 16px 10px 10px;font-weight:800;font-size:clamp(17px,4.4vmin,23px);line-height:1.35;opacity:0;box-shadow:0 6px 24px rgba(0,0,0,.35)}#mind.on{opacity:1;animation:md .28s ease-out}@keyframes md{from{opacity:0;transform:translate(-50%,14px)}}#mind b{flex:none;background:#5a6a7c;color:#fff;border-radius:12px;padding:6px 10px;font-size:.78em}#mind b.p{background:#1d4fb8}#mind b.f{background:#c8201c}#mind b.m{background:#f2b200;color:#14202e}[data-st=end] #mind{bottom:calc(9% + var(--b))}[data-st=end] #hud,[data-st=end] #tip,[data-st=end] #nm,[data-st=rep] #mind,[data-st=crash] #mind{opacity:0}.calm #ek{display:none}
 #pops{left:0;right:0;top:33%;text-align:center}.pop{position:absolute;left:0;right:0;font-weight:900;font-size:clamp(26px,7vmin,48px);text-shadow:0 3px 16px rgba(0,0,0,.7);animation:pp 1.05s ease-out both}.pop.g{color:#8dffbd}.pop.r{color:#ff8176}@keyframes pp{0%{opacity:0;transform:translateY(20px) scale(.8)}15%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-34px)}}
 #edge i{position:absolute;display:none;width:0;height:0;border-left:20px solid var(--r);border-top:13px solid transparent;border-bottom:13px solid transparent;filter:drop-shadow(0 0 6px rgba(0,0,0,.7))}
 #edge{inset:0}
@@ -40,6 +41,7 @@ button{font:inherit;border:0;cursor:pointer}
 #card>div{width:min(100%,460px);background:#fffdf6;color:#14202e;border-radius:26px;padding:24px 22px 20px;text-align:center}
 #card h2{font-size:clamp(25px,6.6vmin,34px);font-weight:900;line-height:1.25}#card p{font-size:17px;font-weight:600;line-height:1.5;margin-top:10px;color:#3a4a5c}#card p.q{color:#b3261e;font-weight:800}#card small{display:block;font-size:13px;line-height:1.5;color:#5a6a7c;margin-top:12px}
 #card button{display:block;width:100%;margin-top:16px;padding:17px;border-radius:18px;background:var(--y);color:#14202e;font-weight:900;font-size:21px;box-shadow:0 5px 0 #d9a100}#card button:active{transform:translateY(4px);box-shadow:0 1px 0 #d9a100}#card button.sub{background:#e9edf2;box-shadow:none;font-size:17px;padding:13px;margin-top:10px}
+#card.soft{background:linear-gradient(rgba(5,8,18,0),rgba(5,8,18,.35))}#card p.k{font-size:clamp(23px,6vmin,31px);font-weight:900;color:#14202e;margin:0}.who{list-style:none;text-align:left;margin-top:12px}.who li{font-size:16px;font-weight:700;line-height:1.4;color:#3a4a5c;padding:9px 0;border-top:1px solid #ebe7da;display:flex;gap:10px;align-items:baseline}.who b{flex:0 0 78px;font-size:15px;font-weight:900;color:#5a6a7c}.who .p b{color:#1d4fb8}.who .f b{color:#c8201c}.who .g b{color:#12844a}.who .m b{color:#a87400}
 .st{font-size:44px;letter-spacing:4px;color:#f2a900;line-height:1}.st i{font-style:normal;color:#dcd9cf}
 .nums{display:flex;justify-content:center;gap:10px;margin-top:14px}.nums span{flex:1;background:#f0eee5;border-radius:16px;padding:12px 4px;font-size:14px;font-weight:700;color:#5a6a7c}.nums b{display:block;font-size:30px;font-weight:900;color:#14202e;line-height:1.15;font-variant-numeric:tabular-nums}
 #snd{position:fixed;right:12px;top:calc(68px + var(--t));background:rgba(6,10,20,.5);color:#fff;font-size:13px;font-weight:700;border-radius:12px;padding:8px 12px;display:none}[data-st=ready] #snd,[data-st=win] #snd{display:block}
@@ -47,7 +49,7 @@ button{font:inherit;border:0;cursor:pointer}
 #home{position:fixed;left:12px;top:calc(124px + var(--t));display:none;background:rgba(6,10,20,.5);color:#fff;text-decoration:none;font-size:14px;font-weight:700;border-radius:12px;padding:10px 13px}[data-st=ready] #home,[data-st=win] #home{display:block}
 #load{position:fixed;inset:0;background:#0b1020;display:none;align-items:center;justify-content:center;text-align:center;font-weight:900;font-size:26px;z-index:9}#load.on{display:flex}
 [data-st=rep] #nm,[data-st=rep] #hud,[data-st=rep] #tip{opacity:0}
-@media (orientation:landscape) and (max-height:520px){#home{top:calc(68px + var(--t));left:330px}#big{bottom:5%}#card{align-items:center}#card{padding:6px 14px}#card>div{padding:12px 20px 10px;width:min(100%,560px)}#card .st{font-size:32px}#card p,#card small{margin-top:7px}#card .nums{margin-top:8px}#card .nums span{padding:7px 4px}#card .nums b{font-size:24px}#card button{margin-top:9px;padding:10px}#card button.sub{margin-top:8px;padding:8px}#thumb{left:auto;right:30px;margin:0}#tip{top:calc(16% + var(--t))}}
+@media (orientation:landscape) and (max-height:520px){#home{top:calc(68px + var(--t));left:330px}#big{bottom:5%}#card{align-items:center}#card{padding:6px 14px}#card>div{padding:12px 20px 10px;width:min(100%,560px)}#card .st{font-size:32px}#card p,#card small{margin-top:7px}#card .nums{margin-top:8px}#card .nums span{padding:7px 4px}#card .nums b{font-size:24px}#card button{margin-top:9px;padding:10px}#card button.sub{margin-top:8px;padding:8px}#thumb{left:auto;right:30px;margin:0}#mind{bottom:calc(20px + var(--b));max-width:70vw}#tip{top:calc(16% + var(--t))}}
 </style>
 </head>
 <body data-st="load">
@@ -55,27 +57,29 @@ button{font:inherit;border:0;cursor:pointer}
 <div class="ov" id="flash"></div><div class="ov" id="edge"></div>
 <div class="ov" id="dash"><div id="whl"></div><div id="note">♪ ♬</div></div>
 <div class="ov" id="hud"><div id="hb"><svg viewBox="0 0 24 24"><path d="M12 21s-8.5-5.3-10.4-10C.2 7.400 2.300 3.800 6 3.800c2.400 0 4.300 1.300 6 3.600 1.700-2.300 3.600-3.600 6-3.600 3.700 0 5.800 3.600 4.400 7.200C20.500 15.700 12 21 12 21z"/></svg><span id="sec">0</span><canvas id="ek" width="128" height="56"></canvas></div><div id="dots"></div></div>
-<div class="ov" id="nm"></div><div class="ov" id="tip"></div><div class="ov" id="pops"></div><div class="ov" id="big"></div><div class="ov" id="thumb"></div><div class="ov" id="cap"></div><div class="ov" id="white"></div>
+<div class="ov" id="nm"></div><div class="ov" id="tip"></div><div class="ov" id="mind"></div><div class="ov" id="pops"></div><div class="ov" id="big"></div><div class="ov" id="thumb"></div><div class="ov" id="cap"></div><div class="ov" id="white"></div>
 <div id="pick"></div><a id="home" href="index.html">◀ 첫 화면</a><button id="snd"></button><button id="skip">넘기기</button><div id="card"></div><div id="load" class="on">길을 여는 중</div>
 <script src="lib/three.min.js?v=k1"></script>
 <script src="data/units.js"></script>
-<script src="js/config.js?v=0.10.226"></script>
-<script src="js/rng.js?v=0.10.226"></script>
-<script src="js/save.js?v=0.10.226"></script>
+<script src="js/config.js?v=0.10.227"></script>
+<script src="js/rng.js?v=0.10.227"></script>
+<script src="js/save.js?v=0.10.227"></script>
 <script src="js/emblem.js?v=k1"></script>
-<script src="js/textures.js?v=0.10.226"></script>
-<script src="js/world.js?v=0.10.226"></script>
-<script src="js/carbody.js?v=0.10.226"></script>
-<script src="js/vehmesh.js?v=0.10.226"></script>
-<script src="js/patrolcar.js?v=0.10.226"></script>
-<script src="js/real-look.js?v=0.10.226"></script>
-<script src="js/night-fx.js?v=0.10.226"></script>
-<script src="js/real-kit.js?v=0.10.226"></script>
-<script src="js/real-cars.js?v=0.10.226"></script>
-<script src="js/real-mood.js?v=0.10.226"></script>
-<script src="js/run-sim.js?v=0.10.226"></script>
-<script src="js/run-stage.js?v=0.10.226"></script>
-<script src="js/run-ui.js?v=0.10.226"></script>
+<script src="js/textures.js?v=0.10.227"></script>
+<script src="js/world.js?v=0.10.227"></script>
+<script src="js/carbody.js?v=0.10.227"></script>
+<script src="js/vehmesh.js?v=0.10.227"></script>
+<script src="js/patrolcar.js?v=0.10.227"></script>
+<script src="js/real-look.js?v=0.10.227"></script>
+<script src="js/night-fx.js?v=0.10.227"></script>
+<script src="js/real-kit.js?v=0.10.227"></script>
+<script src="js/real-cars.js?v=0.10.227"></script>
+<script src="js/real-mood.js?v=0.10.227"></script>
+<script src="js/run-fleet.js?v=0.10.227"></script>
+<script src="js/run-story.js?v=0.10.227"></script>
+<script src="js/run-sim.js?v=0.10.227"></script>
+<script src="js/run-stage.js?v=0.10.227"></script>
+<script src="js/run-ui.js?v=0.10.227"></script>
 <script>window.TG && TG.RunUI && TG.RunUI.boot();</script>
 </body>
 </html>
