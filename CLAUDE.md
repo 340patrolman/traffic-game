@@ -365,3 +365,4 @@ v0.6 ~ v0.10.147 의 판별 설계·결정·소유자 지시는 **`CLAUDE-HISTOR
 - v0.10.221(2027-01-01) — 🧤 새 얼굴 살빛이 경찰관 흰 장갑까지 물들이던 것 고침(js/face-kr.js `bodyGeo`)
 - v0.10.222(2027-01-01) — 🚗🌦 지체·정체를 실감 나게(제동등 물결 · 1톤 트럭 · 배기 김 · js/jam-fx.js) · 서초구의 지금 날씨·시각·계절 따르기(js/live-wx.js) · 낮 장면의 공기
 - v0.10.223(2027-01-01) — 🚨 긴급출동 운전 연습 `real.html?site=drive&d=cross|run|pit`(js/drill-phys.js · js/drill-road.js · js/drill-pit.js 는 셈과 판정, js/drill-pad.js 훈련장, js/real-drill.js 화면 · 점검 tools/drill-audit.js): 교차로 통과 · 신속출동 · 피트를 시범 → 직접. 피트는 훈련장에서만, 우리 공개 규정에서 허용하는 글을 찾지 못했다는 것을 화면에 밝힌다
+- v0.10.224(2027-01-01) — v0.10.222(정체·날씨)를 v0.10.223(운전 연습) 위에 합쳐 공개
