@@ -1,6 +1,6 @@
 // 날씨·시간대: 맑음 · 석양 · 밤 · 비 · 눈. 조명(반구광·태양)·안개·하늘색·노면색·입자(비/눈)·가로등 불빛·전조등을 한 곳에서 바꾼다.
 // 노면 그립도 여기서 정한다(비 0.78 · 눈 0.62). 파일 0개 — 입자 점 텍스처도 캔버스로 만든다.
-TG.WEATHERS = { clear: 1, sunset: 1, night: 1, rain: 1, snow: 1, windy: 1, cloudy: 1, auto: 1, random: 1 };
+TG.WEATHERS = { clear: 1, sunset: 1, night: 1, rain: 1, rainnight: 1, snow: 1, windy: 1, cloudy: 1, auto: 1, random: 1 };
 TG.Weather = function (scene, world, terrain, city, renderer) {
   var self = this;
   this.name = 'clear'; this.grip = 1; this.dark = false;
@@ -9,6 +9,7 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
     sunset: { label: '석양',  hemi: [0xffcfa8, 0x6b5a48, 0.6],  sun: [0xffb070, 1.0, 38],   fog: [0xf1c7a3, 200, 1400], sky: [0x4a5aa8, 0xffb27a], exposure: 1.0,  road: 0xf2e6da, asphalt: 0.6, ground: 0xf4dcc4, grip: 1.0, particles: null },
     night:  { label: '밤',    hemi: [0x2a3a5c, 0x0e1116, 0.42], sun: [0x9fb4ff, 0.22, 90],  fog: [0x0a0f1c, 110, 900],  sky: [0x04070e, 0x131a2c], exposure: 0.95, road: 0xb8bcc6, asphalt: 0.95, ground: 0x9aa3b8, grip: 1.0, particles: null, dark: true },
     rain:   { label: '비',    hemi: [0x9aa6b5, 0x55534d, 0.62], sun: [0xc0c8d0, 0.45, 100], fog: [0x9fa9b5, 90, 700],   sky: [0x5c6673, 0xaab3bd], exposure: 0.95, road: 0x7d8186, asphalt: 0.9, ground: 0xc7cbcf, grip: 0.78, particles: 'rain' },
+    rainnight: { label: '밤비', hemi: [0x26334f, 0x0e1116, 0.42], sun: [0x8fa2dc, 0.16, 90], fog: [0x0c111c, 70, 620], sky: [0x05080f, 0x161b2a], exposure: 0.95, road: 0x8f949e, asphalt: 0.9, ground: 0x8f98ac, grip: 0.78, particles: 'rain', dark: true },
     snow:   { label: '눈',    hemi: [0xe8f0ff, 0xb9c0c8, 0.85], sun: [0xffffff, 0.65, 100], fog: [0xe6ecf2, 100, 800],  sky: [0x9fb0c4, 0xf0f4f8], exposure: 1.0,  road: 0xd9dde2, asphalt: 0.8, ground: 0xf4f7fa, grip: 0.62, particles: 'snow' },
     windy:  { label: '강풍',  hemi: [0xc9d3dc, 0x6e6a60, 0.7],  sun: [0xe8e2d0, 0.8, 90],   fog: [0xb9c2cc, 140, 900],  sky: [0x5f7290, 0xc7ced6], exposure: 0.98, road: 0xf2f2f2, asphalt: 0.52, ground: 0xe6e3da, grip: 0.95, particles: 'dust', wind: 1 },
   };
@@ -39,7 +40,7 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
     var k = String(kind || '').toLowerCase(), tnum = parseFloat(temp), night = theme === 'dark' || theme === 'night', ph = phaseNow(new Date());
     var precip = /rain|heavy|shower|thunder|drizzle/.test(k), snow = /snow|sleet/.test(k) || (precip && !isNaN(tnum) && tnum <= 0);
     if (snow) return 'snow';
-    if (precip) return 'rain';
+    if (precip) return night || ph === 'night' ? 'rainnight' : 'rain';   // (v0.10.219) 밤에 비가 오면 밤비 — 전에는 밤에도 낮의 비였다
     if (/wind|storm/.test(k)) return 'windy';
     if (night || ph === 'night') return 'night';
     if (/cloud|fog|overcast/.test(k)) return 'cloudy';
@@ -50,7 +51,7 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
   //  (v0.10.47) 종전엔 달(月)을 보고 비·눈·바람을 **주사위로** 골랐다 — 맑은 날에 비가 왔다. 실제 비·눈은 티북에서 열 때(?w=) 들어온다.
   //  랜덤: 소유자가 고른 「랜덤」일 때만 여섯 가지 중 하나.
   this.pick = function (mode) {
-    var names = ['clear', 'sunset', 'night', 'rain', 'snow', 'windy'];
+    var names = ['clear', 'sunset', 'night', 'rain', 'rainnight', 'snow', 'windy'];
     if (mode === 'random') return names[Math.floor(Math.random() * names.length)];
     var ph = phaseNow(new Date());
     return ph === 'night' ? 'night' : ph === 'sunset' ? 'sunset' : 'clear';
@@ -99,7 +100,7 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
   var spotTarget = new THREE.Object3D(); spot.target = spotTarget;
   this.attachPlayer = function (mesh, len) { mesh.add(spot); mesh.add(spotTarget); spot.position.set(0, 0.75, len / 2); spotTarget.position.set(0, -0.6, len / 2 + 22); };
   this.set = function (name) {
-    var P = PRESETS[name] || PRESETS.clear; self.name = PRESETS[name] ? name : 'clear'; self.grip = P.grip; self.dark = !!P.dark;
+    var P = PRESETS[name] || PRESETS.clear; self.name = PRESETS[name] ? name : 'clear'; self.raining = P.particles === 'rain'; self.grip = P.grip; self.dark = !!P.dark;
     world.hemi.color.setHex(P.hemi[0]); world.hemi.groundColor.setHex(P.hemi[1]); world.hemi.intensity = P.hemi[2];
     world.sun.color.setHex(P.sun[0]); world.sun.intensity = P.sun[1]; world.sunHeight = P.sun[2];
     scene.fog.color.setHex(P.fog[0]); scene.fog.near = P.fog[1]; scene.fog.far = P.fog[2];
@@ -115,13 +116,13 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
     M.ground.forEach(function (m) { m.color.setHex(P.ground); });
     kind = P.particles; points.visible = !!kind; if (kind) points.material = kind === 'rain' ? rainMat : kind === 'dust' ? dustMat : snowMat;
     self.wind = P.wind || 0;
-    if (TG.carLampMats) TG.carLampMats.forEach(function (m) { m.visible = !!P.dark || self.name === 'rain' || self.name === 'snow'; });   // 💡 차 전조등·미등
-    TG.nightNow = !!P.dark; TG.wetNow = self.name === 'rain' || self.name === 'snow';   // ⑱ 밤 무등화 판정이 읽는다(비·눈은 별표8 61호 문언상 제외)
+    if (TG.carLampMats) TG.carLampMats.forEach(function (m) { m.visible = !!P.dark || self.raining || self.name === 'snow'; });   // 💡 차 전조등·미등
+    TG.nightNow = !!P.dark; TG.wetNow = self.raining || self.name === 'snow';   // ⑱ 밤 무등화 판정이 읽는다(비·눈은 별표8 61호 문언상 제외)
     lampPts.visible = !!P.dark; spot.visible = !!P.dark; spot.intensity = P.dark ? 2.2 : 0;
     if (terrain.waterMat) terrain.waterMat.opacity = P.dark ? 0.95 : 0.88;
-    if (terrain.setFlood) terrain.setFlood(self.name === 'rain');   // 비: 양재천·한강 둔치 침수, 잠수교 통제
+    if (terrain.setFlood) terrain.setFlood(self.raining);   // 비: 양재천·한강 둔치 침수, 잠수교 통제
     (M.facade || []).forEach(function (m) { m.emissive.setHex(P.dark ? 0x7a6a44 : 0x000000); m.emissiveMap = P.dark ? m.map : null; m.needsUpdate = true; });   // 밤: 창문 불빛
-    if (TG.Skin && TG.Skin.on) TG.Skin.weather(self.name, P, world, terrain);   // 🖼 사실적인 그림층: 해·하늘·반사·젖은 길·쌓인 눈·창 불빛
+    if (TG.Skin && TG.Skin.on) { TG.Skin.weather(self.name, P, world, terrain); if (TG.NightFx && self.raining) { points.visible = false; kind = null; } }   // 🖼 사실적인 그림층: 해·하늘·반사·젖은 길·쌓인 눈·창 불빛
   };
   this.update = function (dt, cam) {
     if (!kind) return;

@@ -346,7 +346,7 @@
   }
   function renderFrame() {
     var w = window.innerWidth, h = window.innerHeight;
-    tileFog(); if (TG.Skin && TG.Skin.on) TG.Skin.frame(camera);
+    tileFog(); if (TG.Skin && TG.Skin.on) { TG.Skin.frame(camera); if (TG.NightFx) TG.NightFx.frame(camera, G); }
     // 🌤 하늘·구름이 카메라를 따라온다(v0.10.52) — 하늘 구(반지름 2.2km)와 구름판이 원점에 묶여 있어 큰 지도(서초구 1:1)에서는 하늘이 검게 비었다
     if (terrain && terrain.skyMesh && camera) {
       terrain.skyMesh.position.set(camera.position.x, 0, camera.position.z);
@@ -1566,7 +1566,7 @@
     else if (settings.weather === 'auto' || settings.weather === 'random') { var wpick = weather.pick(settings.weather); weather.set(wpick);
       var wNow = new Date(), wS = weather.sunHM ? weather.sunHM(wNow) : null, hm = function (x) { var m = Math.round(x * 60); return Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); };
       var wClock = settings.weather === 'auto' ? ' · 지금 ' + (wNow.getMonth() + 1) + '월 ' + wNow.getDate() + '일 ' + hm(wNow.getHours() + wNow.getMinutes() / 60) + (wS ? '(해 짐 ' + hm(wS.set) + ')' : '') : '';   // (v0.10.47) 게임 시각 = 지금 실제
-      hud.hint('날씨: ' + weather.presets[wpick].label + wClock + (wpick === 'windy' ? ' — 옆바람에 차가 밀립니다' : wpick === 'rain' || wpick === 'snow' ? ' — 노면이 미끄럽습니다' : '')); }
+      hud.hint('날씨: ' + weather.presets[wpick].label + wClock + (wpick === 'windy' ? ' — 옆바람에 차가 밀립니다' : wpick === 'rain' || wpick === 'rainnight' || wpick === 'snow' ? ' — 노면이 미끄럽습니다' : '')); }
     if (G.tot) { G.tot.dispose(); G.tot = null; }
     if (G.bike) { G.bike.dispose(); G.bike = null; }
     if (walker) { if (walk && walk.officer) walk.officer.dispose(); walker.dispose(); walker = null; walk = null; peds.walker = null; }
@@ -2555,7 +2555,7 @@
       else { of.gesture = null; of.smile = false; if (Math.hypot(hx - of.pos.x, hz - of.pos.z) > 1.6) of.goTo(hx, hz, walker.v > 2.4 ? 3.4 : 1.55); else if (!of.target) of.face(walker.heading); }
       of.lookAtPos(walker.pos); of.update(dt, TG.audio.speaking === 'narrator' || TG.audio.speaking === 'officer');
     }
-    weather.update(dt, camera.position); TG.audio.rain(weather.name === 'rain'); if (vfx) vfx.update(dt);
+    weather.update(dt, camera.position); TG.audio.rain(!!weather.raining); if (vfx) vfx.update(dt);
     signals.update(dt); if (rail) rail.update(dt);
     traffic.update(dt, TG.perf.budget(C.TRAFFIC_MAX)); traffic.separate();
     peds.update(dt, TG.perf.budget(C.PED_MAX));
@@ -3589,7 +3589,7 @@
     var simOn = !!(TG.mode && TG.mode.sim);   // 🧪 시뮬레이션: 운전 보조 끔
     player.assist = !simOn && settings.assist !== false; player.easy = !simOn && settings.easy !== false; player.surfaceFactor = weather.grip; player.windLat = weather.lateralGust(player.heading); player.driveMode = settings.drive || 'normal';
     player.autoBrake = Math.max(0, (player.autoBrake || 0) - dt * 0.4);   // 초보 보조 자동 감속은 안내가 뜰 때 걸리고 서서히 풀린다
-    weather.update(dt, camera.position); TG.audio.rain(weather.name === 'rain'); if (vfx) vfx.update(dt);
+    weather.update(dt, camera.position); TG.audio.rain(!!weather.raining); if (vfx) vfx.update(dt);
     if (settings.cam === 'cockpit') { var fr0 = city.frameAt(player.pos.x, player.pos.z, player.heading), sus = 0; for (var si = 0; si < traffic.cars.length; si++) if (traffic.cars[si].violation && traffic.cars[si].violation.seen) sus++; player.mdtInfo = { score: G.score, stops: G.stats.stops, suspects: sus, advice: (function () { var tg = response && response.target(70); return tg ? response.adviceFor(tg) : ''; })(), target: enforcement.state === 'idle' ? '' : enforcement.state === 'yielding' ? '정차 유도 중' : enforcement.state === 'stopped' ? '대상 정차' : enforcement.state === 'release' ? '고지 완료' : '', limit: fr0.limit, section: fr0.name, gap: G.lead ? Math.round(G.lead.gap) + 'm · ' + G.lead.sec.toFixed(1) + 's' : '', time: hud.fmtTime ? hud.fmtTime(G.timeLeft) : '' }; }
     if (!(G.auto && G.auto.drive(dt, inp))) player.update(dt);
     // **도로 밑으로 빠지는 것을 잡아 둔다**(소유자 신고: 「달리다 차가 도로 밑으로 들어가 소리만 나고 안 보인다」).
