@@ -2543,3 +2543,12 @@ body.menu-paused #stopWork{display:none}
 #titleCard .tsec[data-sec="learn"] .mpick,#titleCard .tsec[data-sec="learn"] .titlelinks a{display:flex;align-items:center;justify-content:center;min-height:54px;margin:0;padding:6px 8px;border:1.5px solid rgba(150,185,255,.5);border-radius:14px;background:rgba(80,125,220,.20);color:#fff;font-size:15px!important;font-weight:800;line-height:1.2;text-align:center;text-decoration:none;word-break:keep-all;opacity:1}
 #titleCard .tsec[data-sec="set"] .views button{min-height:40px}
 #title .titlelinks #lnkFull{display:inline-flex;align-items:center;min-height:40px;padding:4px 10px}
+
+/* ── 💛 재미 · 성취 · 보람(v0.10.228) — 다음 순서 고르기 · 고맙다는 한마디 · 무사히 지나간 차 ── */
+#stopWork .sw-ask{display:flex;align-items:center;gap:8px;margin-top:9px}#stopWork .sw-ask[hidden],#stopWork .sw-next[hidden]{display:none}
+#stopWork .sw-ask em{flex:none;max-width:30%;font-style:normal;font-size:14px;font-weight:800;color:#ffd23f}
+#stopWork .sw-ask button{flex:1;pointer-events:auto;touch-action:manipulation;border:0;border-radius:14px;min-height:52px;padding:8px 10px;font:800 16px/1.2 inherit;font-family:inherit;color:#0b1a36;background:#ffd23f;cursor:pointer;word-break:keep-all}
+#stopWork .sw-ask button[disabled]{opacity:.35;background:#aab4c4}
+#ticketOptions .opt.no{opacity:.4;text-decoration:line-through}
+#lessonCard q{display:block;quotes:none;margin-top:6px;font-size:16px;font-weight:800;line-height:1.4}#lessonCard q i{display:inline-block;font-style:normal;font-size:12.5px;background:rgba(0,0,0,.22);border-radius:8px;padding:3px 8px;margin-right:7px}
+#lessonCard .ls-h{background:#fff7dc;color:#14202e;border-radius:16px;padding:10px 14px;margin:0 0 12px}#lessonCard .ls-h strong{display:block;font-size:18px;font-weight:900}#lessonCard .ls-h u{display:inline-block;text-decoration:none;margin-left:8px;background:#f2b200;border-radius:8px;padding:2px 9px;font-size:14px}#lessonCard .ls-h span{display:block;margin-top:3px;font-size:13px;font-weight:700;color:#7a6220}

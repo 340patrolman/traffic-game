@@ -3,13 +3,6 @@
    재미: 이어서 잘하면 소리가 올라간다 · 위험했던 순간은 그 차의 운전석에서 다시 본다.
    성취: 무사히 지나간 차를 세고, 무사고 근무가 이어지면 이름이 자란다(기기에 tg_heart 하나).
    보람: 누가 기다리는지 먼저 말해 주고, 지나가던 차가 비상등으로 인사하고, 끝에는 그 사람들이 한마디씩 한다. 말하는 사람은 모두 지어낸 사람이다. */
-TG.Heart = (function () {
-  var N = [[0, '첫걸음'], [40, '든든한 손'], [150, '길의 지킴이'], [400, '동네의 방패'], [1000, '모두의 순찰차']];
-  function get() { var q = TG.save.get('heart', null) || {}; return { cars: q.cars || 0, run: q.run || 0, best: q.best || 0, n: q.n || 0 }; }
-  function name(c) { var s = N[0][1]; N.forEach(function (k) { if (c >= k[0]) s = k[1]; }); return s; }
-  function next(c) { for (var i = 0; i < N.length; i++) if (c < N[i][0]) return N[i]; return null; }
-  return { get: get, name: name, next: next, add: function (cars, safe) { var q = get(), a = name(q.cars); q.cars += cars; q.n++; q.run = safe ? q.run + 1 : 0; q.best = Math.max(q.best, q.run); TG.save.set('heart', q); q.name = name(q.cars); q.up = q.name !== a; q.next = next(q.cars); return q; } };
-})();
 TG.RealHeart = function (L, ui, D, site) {
   var X = Math, self = this, $ = function (i) { return document.getElementById(i); }, cam = L.camera, V = new THREE.Vector3(), ROAD = /cross|run|pit|chase/.test(site), t = 0, n = 0, shown = -1, mode = 'none', hearts0 = 3, placed0 = 0, step0 = 0, combo = 0, comboT = 0, rec = [], recT = 0, rep = null, said = {}, line = [], lineT = 0, thankT = 16, marks = [10, 30, 60, 100, 150, 220, 300], end = null, lastSt = '', fov0 = 0;
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; } function sm(k) { k = cl(k, 0, 1); return k * k * (3 - 2 * k); }

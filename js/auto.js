@@ -42,6 +42,11 @@
     drunk: ['비틀거리는 차', 'enf'], pm: ['전동킥보드', 'park'], parking: ['주정차', 'park'], crash: ['교통사고', 'crash'], broken: ['고장차', 'broken']
   };
   var SHIFTS = [['phone', 'crash', 'parking', 'drunk'], ['seatbelt', 'broken', 'pm', 'crash'], ['mount', 'animal', 'crash', 'tint']];
+  // 💛 일을 마치면 그 일로 마음을 놓은 사람이 한마디 한다(v0.10.228 · 지어낸 사람과 말 · 법 이야기는 넣지 않는다)
+  var THANK = {
+    phone: ['횡단보도 앞 아이', '이제 앞을 보고 가시네요!'], seatbelt: ['운전자의 딸', '우리 아빠 지켜 주셔서 고맙습니다.'], tint: ['길 건너던 할머니', '이제 서로 눈이 보여서 안심이에요.'], animal: ['운전자', '초코는 뒷자리에 앉힐게요. 고맙습니다.'], mount: ['운전자', '꼼꼼히 봐 주셔서 고맙습니다.'],
+    drunk: ['건너편 상인', '그 차가 그냥 갔으면 어쩔 뻔했어요.'], pm: ['킥보드 이용자', '안전모를 꼭 쓸게요.'], parking: ['휠체어를 탄 시민', '이제 길이 보여서 건널 수 있어요.'], crash: ['사고 운전자', '와 주셔서 이제야 숨이 쉬어져요.'], broken: ['고장차 운전자', '뒤에서 지켜 주셔서 안 무서웠어요.']
+  };
   var NODEMO = { drunk: 1, mount: 1 };   // 음주 측정은 사람이 하는 절차라 처음부터 직접, 거치대는 「위반 없음」을 스스로 가려내는 판단
   TG.Auto = function (G) {
     var self = this, st = null, ribbon = null, ring = null, panelT = 0;
@@ -64,6 +69,17 @@
     this.kind = function () { return st ? st.kind : null; };
     this.practice = function () { return !!st && (st.kind === 'practice' || st.kind === 'learn'); };   // 근무 시계·사건 감독을 세우는 판
     this.mine = mine;
+    // 💛 일하는 동안 옆을 무사히 지나간 차를 센다(순찰차 기준 34m 안에 왔다가 48m 밖으로 · js/real-heart.js 와 같은 거리)
+    function safeCount() {
+      if (!st || st.kind !== 'learn' || !st.L || !/^(exit|foot|back|swork|sclear)$/.test(st.phase)) return; var p = G.player.pos;
+      G.traffic.cars.forEach(function (c) { if (c === st.car || c.incident || c.mode === 'parked' || c.mode === 'stopped') return; var d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d < 34) c._hh = st.L; else if (c._hh === st.L && d > 48) { c._hh = null; st.L.safe = (st.L.safe || 0) + 1; } });
+    }
+    // 🖐 시범에서도 「무슨 위반일까요?」는 사람이 먼저 골라 본다(v0.10.228) — 첫 질문까지 1분 47초 걸리던 것. 틀려도 그 단추만 꺼지고, 안 고르면 시범이 대신 고른다
+    document.addEventListener('pointerdown', function (e) {
+      if (!st || st.kind !== 'learn' || !st.demo || st.phase !== 'quiz' || !st.quiz || st.quiz.answered || !e.isTrusted && !e.byHand) return; var b = e.target && e.target.closest && e.target.closest('#ticketOptions .opt'); if (!b) return; var id = b.getAttribute('data-id');
+      var al = st.car && st.car.violation && st.car.violation.also || []; if (id === G.enforcement.answer() || al.indexOf(id) >= 0) { st.quiz.answered = true; st.quiz.hand = true; st.quiz.id = id; st.quiz.t = 0; if (G.hud.pop) G.hud.pop('눈썰미가 좋아요', 'good'); return; }
+      e.preventDefault(); e.stopPropagation(); st.quiz.t = Math.min(st.quiz.t, 2.5); b.classList.add('no'); b.disabled = true; if (TG.audio.bad) TG.audio.bad();
+    }, true);
     this.lesson = function () { return st && st.L ? { id: st.L.list[st.L.i], i: st.L.i, n: st.L.list.length, demo: !!st.demo, step: st.L.step, done: st.L.done.slice(), wait: !!st.L.card } : null; };
     this.state = function () { return st ? { kind: st.kind, phase: st.phase, car: st.car ? st.car.id : null, want: st.want ? st.want.id : null, cases: st.cases, scenes: st.scenes, right: st.right, total: st.total, deck: st.deck, t: +st.t.toFixed(1), status: st.status, idle: +(st.idle || 0).toFixed(1), head: st.head || null } : null; };
 
@@ -92,7 +108,7 @@
     // ---------- 🎬 자동운전 근무: 시범 → 직접, 네 가지 ----------
     function byId(id) { for (var i = 0; i < DECK.length; i++) if (DECK[i].id === id) return DECK[i]; return DECK[0]; }
     function learnStart() {
-      var n = TG.save.get('learnShift', 0) | 0; st.L = { list: SHIFTS[n % SHIFTS.length].slice(), i: 0, done: [], dealt: false, tries: 0, step: 0, card: null, S: null };
+      var n = TG.save.get('learnShift', 0) | 0; st.L = { list: SHIFTS[n % SHIFTS.length].slice(), i: 0, done: [], dealt: false, tries: 0, step: 0, card: null, S: null, safe: 0 };
       st.demo = false; st.deck = 0; learnSet(false); G.hud.hint('운전은 자동입니다 · 판단과 조치만 하면 됩니다 · 운전대를 만지면 직접 운전');
     }
     function seen() { return TG.save.get('learnSeen', {}) || {}; }
@@ -200,7 +216,7 @@
       var a = $('lesson'), b = $('lessonCard'); if (!a || !b) return; if (!st || !st.L) { if (!a.hidden || !b.hidden) lessonHide(); return; }
       var L = st.L, id = L.list[L.i], T = LESSON[id], S = STEPS[T[1]], C = L.card, step = L.step = Math.max(L.step, L.dealt ? lessonStep() : 0);
       document.body.classList.add('learning');
-      if (C && C.kind !== 'end' && C.t > (C.kind === 'mine' ? 2.6 : C.good ? 4.2 : 3.4)) { L.card = C = null; st.cool = Math.min(st.cool, 0.6); }
+      if (C && C.kind !== 'end' && C.t > (C.kind === 'mine' ? 2.6 : C.good ? 4.4 : 3.4)) { L.card = C = null; st.cool = Math.min(st.cool, 0.6); }
       var key = [id, st.demo, step, C && C.kind, L.done.length].join('|'); if (key === lsKey && !force) return; lsKey = key;
       a.hidden = !!C; b.hidden = !C;
       if (!C) {
@@ -209,12 +225,13 @@
         var now = a.querySelector('.now') || a.querySelector('li:last-child'); if (now && now.scrollIntoView) { var ol = a.querySelector('ol'); ol.scrollLeft = now.offsetLeft - ol.clientWidth / 2 + now.offsetWidth / 2; }
         return;
       }
-      b.className = C.kind; var good = C.good ? '<p class="gd">' + (C.good.ok ? '👏 잘했어요 · ' : '다음에는 더 잘할 수 있어요 · ') + LESSON[C.good.id][0] + '</p>' : '';
+      b.className = C.kind; var good = C.good ? '<p class="gd">' + (C.good.ok ? '👏 잘했어요 · ' : '다음에는 더 잘할 수 있어요 · ') + LESSON[C.good.id][0] + (C.good.ok && THANK[C.good.id] ? '<q><i>' + THANK[C.good.id][0] + '</i>' + THANK[C.good.id][1] + '</q>' : '') + '</p>' : '';
       if (C.kind === 'end') {
         var ok = L.done.filter(function (d) { return d.ok; }).length;
-        b.innerHTML = '<small>자동운전 근무 끝</small><b>' + '⭐'.repeat(ok) + '<s>' + '⭐'.repeat(L.done.length - ok) + '</s></b><ul>' + L.done.map(function (d) { return '<li class="' + (d.ok ? 'ok' : '') + '">' + (d.ok ? '✓' : '↺') + ' ' + LESSON[d.id][0] + '</li>'; }).join('') + '</ul><div class="ls-b"><button type="button" data-ls="more">▶ 다음 근무</button><button type="button" data-ls="home">처음 화면</button></div>';
+        if (!L.sum && TG.Heart) { L.sum = TG.Heart.add(L.safe || 0, ok === L.done.length); L.sum.n0 = L.safe || 0; } var hs = L.sum, lastOk = L.done[L.done.length - 1];
+        b.innerHTML = '<small>자동운전 근무 끝</small><b>' + '⭐'.repeat(ok) + '<s>' + '⭐'.repeat(L.done.length - ok) + '</s></b><ul>' + L.done.map(function (d) { return '<li class="' + (d.ok ? 'ok' : '') + '">' + (d.ok ? '✓' : '↺') + ' ' + LESSON[d.id][0] + '</li>'; }).join('') + '</ul>' + (hs ? '<div class="ls-h"><strong>' + (ok ? '오늘 마음을 놓은 사람 ' + ok + '명' : '다음에는 더 많은 사람을 도와요') + (hs.up ? '<u>새 이름 「' + hs.name + '」</u>' : '') + '</strong><span>' + (hs.run > 1 ? '무사고 ' + hs.run + '번 이어 가는 중 · ' : '') + '무사히 지나간 차 ' + hs.n0 + '대 · 지금까지 ' + hs.cars + '대' + (hs.up ? '' : ', 「' + hs.name + '」') + (hs.next ? ' · 다음 이름까지 ' + (hs.next[0] - hs.cars) + '대' : '') + '</span></div>' : '') + (lastOk && lastOk.ok && THANK[lastOk.id] ? '<p><q><i>' + THANK[lastOk.id][0] + '</i>' + THANK[lastOk.id][1] + '</q></p>' : '') + '<div class="ls-b"><button type="button" data-ls="more">▶ 다음 근무</button><button type="button" data-ls="home">처음 화면</button></div>';
         if (TG.audio.jingle) TG.audio.jingle(ok);
-      } else b.innerHTML = good + '<small>' + (C.kind === 'demo' ? '먼저 시범을 보세요' : C.kind === 'mine' ? '이제 직접 해 보세요' : '직접 해 보세요') + '</small><b>' + T[0] + '</b><p>' + (C.kind === 'demo' ? '운전도 조치도 자동으로 보여 줍니다' : '운전은 자동 · 판단과 조치는 내가') + '</p>';
+      } else b.innerHTML = good + '<small>' + (C.kind === 'demo' ? '먼저 시범을 보세요' : C.kind === 'mine' ? '이제 직접 해 보세요' : '직접 해 보세요') + '</small><b>' + T[0] + '</b><p>' + (C.kind === 'demo' ? '운전도 조치도 자동으로 보여 줍니다 · 무슨 위반인지는 먼저 맞혀 보세요' : '운전은 자동 · 판단과 조치는 내가') + '</p>';
     }
     function lessonTap(e) {
       var q = e.target && e.target.getAttribute && e.target.getAttribute('data-ls'); if (!q || !st || !st.L) return; e.preventDefault();
@@ -535,7 +552,7 @@
       }
       if (st.phase !== 'quiz') { self.off('직접 단속 — 오토를 풉니다'); return; }
       var q = st.quiz; q.t += dt;
-      if (!q.answered && q.t > (st.kind === 'learn' ? 2.8 : 2.2)) {
+      if (!q.answered && q.t > (st.kind === 'learn' ? 7.5 : 2.2)) {
         q.answered = true; q.t = 0; q.id = G.enforcement.answer();
         var b = document.querySelector('#ticketOptions .opt[data-id="' + q.id + '"]');
         if (b) b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
@@ -751,7 +768,7 @@
     }
 
     // ---------- 매 걸음 ----------
-    this.tick = function (dt) {
+    this.tick = function (dt) { safeCount();
       if (!st) return;
       if (G.state !== 'play' || !MODES_OK[G.mode]) { self.off(null, true); return; }
       st.t += dt; st.pt += dt;
