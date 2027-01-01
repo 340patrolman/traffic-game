@@ -71,7 +71,7 @@ TG.RealHeart = function (L, ui, D, site) {
   // ───── 지나간 차 세기 · 비상등 인사 ─────
   function count() {
     if (site === 'pit') return; var s = D.state(), m = ROAD ? s.car1 : man(); if (!m) return; var fx = X.sin(m.h), fz = X.cos(m.h); D.flow.cars.forEach(function (c) { if (c.w && c.w.ramp) return; var dx = c.x - m.x, dz = c.z - m.z, d = X.hypot(dx, dz); if (ROAD) { var a = dx * fx + dz * fz; if (d < 30 && a > 3) c._hh = 1; else if (c._hh && a < -4) { c._hh = 0; n++; } } else if (d < 34) c._hh = 1; else if (c._hh && d > 48) { c._hh = 0; n++; } });
-    if (n !== shown) { shown = n; var e = $('hcnt'); e.style.display = ''; e.innerHTML = '무사히 지나간 차 ' + n; if (marks.length && n >= marks[0]) { marks.shift(); pop('무사히 지나간 차 ' + n + '대'); chord(); thankT = X.min(thankT, 1.2); } }
+    if (n !== shown) { shown = n; var e = $('hcnt'); e.style.display = ''; e.innerHTML = '무사히 ' + n + '대'; if (marks.length && n >= marks[0]) { marks.shift(); pop('무사히 지나간 차 ' + n + '대'); chord(); thankT = X.min(thankT, 1.2); } }
   }
   function thank() {
     var m = ROAD ? D.state().car1 : man(), q = null, b = 1e9; if (!m) return false; D.flow.cars.forEach(function (c) { if ((c.w && c.w.ramp) || c.v < 1.5) return; var d = X.hypot(c.x - m.x, c.z - m.z); V.set(c.x, 1, c.z).project(cam); if (d > 6 && d < 34 && d < b && V.z < 1 && X.abs(V.x) < 0.85 && X.abs(V.y) < 0.8) { b = d; q = c; } }); if (!q) return false; q._th = t + 3; var a = TH[th++ % TH.length]; if (/버스/.test(a[0]) !== /bus/.test(q.type)) a = TH[0]; say(a, 3); ui.tone(392, 0, 0.13, 0.035, 'triangle'); ui.tone(392, 0.2, 0.13, 0.035, 'triangle'); return true;
