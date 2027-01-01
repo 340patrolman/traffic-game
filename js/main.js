@@ -346,7 +346,7 @@
   }
   function renderFrame() {
     var w = window.innerWidth, h = window.innerHeight;
-    tileFog(); if (TG.Skin && TG.Skin.on) { TG.Skin.frame(camera); if (TG.NightFx) TG.NightFx.frame(camera, G); }
+    tileFog(); if (TG.Skin && TG.Skin.on) { TG.Skin.frame(camera); if (TG.NightFx) TG.NightFx.frame(camera, G); if (TG.JamFx) TG.JamFx.frame(camera, G); }
     // 🌤 하늘·구름이 카메라를 따라온다(v0.10.52) — 하늘 구(반지름 2.2km)와 구름판이 원점에 묶여 있어 큰 지도(서초구 1:1)에서는 하늘이 검게 비었다
     if (terrain && terrain.skyMesh && camera) {
       terrain.skyMesh.position.set(camera.position.x, 0, camera.position.z);
@@ -679,6 +679,7 @@
     document.querySelectorAll('.wpick').forEach(function (b) { input.bindTap(b, function () { applyWeather(b.getAttribute('data-weather')); }); });
     if ($('optWeather')) $('optWeather').addEventListener('change', function () { applyWeather($('optWeather').value); });
     applyWeather(settings.weather);
+    if (TG.LiveWx) TG.LiveWx.load(function () { if (settings.weather === 'auto' && !G.tbLink && G.state === 'title') applyWeather('auto'); });   // 🌦 첫 화면에서 지금 날씨를 받으면 바로 갈아입힌다(근무 중에는 안 바꾼다)
     // 모드: 순찰 근무 / 자유 주행 / 연습 서킷 / 학습(12항목 카드 → 체험)
     function applyMode(name) {
       if (name === 'study') { if (TG.study) TG.study.open(G); return; }
@@ -1566,7 +1567,7 @@
     else if (settings.weather === 'auto' || settings.weather === 'random') { var wpick = weather.pick(settings.weather); weather.set(wpick);
       var wNow = new Date(), wS = weather.sunHM ? weather.sunHM(wNow) : null, hm = function (x) { var m = Math.round(x * 60); return Math.floor(m / 60) + ':' + ('0' + (m % 60)).slice(-2); };
       var wClock = settings.weather === 'auto' ? ' · 지금 ' + (wNow.getMonth() + 1) + '월 ' + wNow.getDate() + '일 ' + hm(wNow.getHours() + wNow.getMinutes() / 60) + (wS ? '(해 짐 ' + hm(wS.set) + ')' : '') : '';   // (v0.10.47) 게임 시각 = 지금 실제
-      hud.hint('날씨: ' + weather.presets[wpick].label + wClock + (wpick === 'windy' ? ' — 옆바람에 차가 밀립니다' : wpick === 'rain' || wpick === 'rainnight' || wpick === 'snow' ? ' — 노면이 미끄럽습니다' : '')); }
+      hud.hint('날씨: ' + (settings.weather === 'auto' && TG.LiveWx && TG.LiveWx.now ? '서초구 ' + TG.LiveWx.line() : weather.presets[wpick].label) + wClock + (wpick === 'windy' ? ' — 옆바람에 차가 밀립니다' : wpick === 'rain' || wpick === 'rainnight' || wpick === 'snow' ? ' — 노면이 미끄럽습니다' : '')); }
     if (G.tot) { G.tot.dispose(); G.tot = null; }
     if (G.bike) { G.bike.dispose(); G.bike = null; }
     if (walker) { if (walk && walk.officer) walk.officer.dispose(); walker.dispose(); walker = null; walk = null; peds.walker = null; }

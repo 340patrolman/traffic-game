@@ -53,7 +53,8 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
   this.pick = function (mode) {
     var names = ['clear', 'sunset', 'night', 'rain', 'rainnight', 'snow', 'windy'];
     if (mode === 'random') return names[Math.floor(Math.random() * names.length)];
-    var ph = phaseNow(new Date());
+    var ph = phaseNow(TG.LiveWx ? TG.LiveWx.date() : new Date());
+    if (TG.LiveWx) return (self.autoPick = TG.LiveWx.pick(ph));   // 🌦 지금 날씨까지(v0.10.222) — 못 받았으면 시계만
     return ph === 'night' ? 'night' : ph === 'sunset' ? 'sunset' : 'clear';
   };
   // 바람이 차에 주는 옆 방향 힘(m/s²): 진행 방향 오른쪽 성분. 돌풍은 시간에 따라 출렁인다.
@@ -100,6 +101,7 @@ TG.Weather = function (scene, world, terrain, city, renderer) {
   var spotTarget = new THREE.Object3D(); spot.target = spotTarget;
   this.attachPlayer = function (mesh, len) { mesh.add(spot); mesh.add(spotTarget); spot.position.set(0, 0.75, len / 2); spotTarget.position.set(0, -0.6, len / 2 + 22); };
   this.set = function (name) {
+    if (TG.LiveWx) { TG.LiveWx.on = name === self.autoPick; self.autoPick = null; }   // 「지금」으로 고른 때만 날씨 세기·해 자리를 실제에 맞춘다
     var P = PRESETS[name] || PRESETS.clear; self.name = PRESETS[name] ? name : 'clear'; self.raining = P.particles === 'rain'; self.grip = P.grip; self.dark = !!P.dark;
     world.hemi.color.setHex(P.hemi[0]); world.hemi.groundColor.setHex(P.hemi[1]); world.hemi.intensity = P.hemi[2];
     world.sun.color.setHex(P.sun[0]); world.sun.intensity = P.sun[1]; world.sunHeight = P.sun[2];

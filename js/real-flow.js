@@ -11,6 +11,7 @@ TG.RealFlow = function (o) {
   var SITE = o.def || (o.site ? TG.RealSites[o.site] : null), HW = !!(SITE && SITE.hw);   // HW = 신호 없는 곧은 고속도로(js/real-hw-flow.js)
     // 다른 자리(js/real-sites.js): 길·신호·차 대수·라바콘을 자리마다 바꿔 끼운다
   var self = this, LW = 3.3, STOP = 28, STOPS = (SITE && SITE.stops) || {}, RUN = 182, W = {}, cars = [], ids = 0, seed = o.seed || 7, t = 0;
+  var s2 = 20270101; function rnd2() { s2 = (s2 * 1103515245 + 12345) & 0x7fffffff; return s2 / 0x7fffffff; }   // 모습만 정하는 난수(v0.10.222) — 교통 흐름의 난수와 섞이지 않게 따로
   function rnd() { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var q = Math.imul(seed ^ seed >>> 15, 1 | seed); q = q + Math.imul(q ^ q >>> 7, 61 | q) ^ q; return ((q ^ q >>> 14) >>> 0) / 4294967296; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function lane(k) { return LW / 2 + LW * k; }
@@ -88,7 +89,7 @@ TG.RealFlow = function (o) {
   var O = {}, O2 = {}, CELL = [];
   function add(k, s, v, type) {
     var w = W[k]; type = type || (/^(S[12]|N[34])$/.test(k) && rnd() < 0.10 ? (rnd() < 0.6 ? 'bus' : 'gbus') : MIX[rnd() * MIX.length | 0]); var T = TY[type];
-    var c = { id: ++ids, k: k, w: w, s: s, v: v, a: 0, type: type, len: T[0], wid: T[1], wb: T[2], hue: rnd(), T: 1.05 + rnd() * 0.45, vk: 0.93 + rnd() * 0.14, am: type === 'bus' || type === 'gbus' ? 1.1 : 1.6 + rnd() * 0.6, s0: 1.7 + rnd() * 0.9, lag: 0.35 + rnd() * 0.7, wait: 0, sh: false, d0: 0, dm: 0, dS: 0, dL: 1, side: 0, ind: 0, x: 0, z: 0, h: 0, fx: 0, fz: 1, steer: 0, spin: 0, pitch: 0, roll: 0, y: 0, stopT: 0, lastS: s, born: t };
+    var c = { id: ++ids, k: k, w: w, s: s, v: v, a: 0, type: type, len: T[0], wid: T[1], wb: T[2], hue: rnd(), T: 1.05 + rnd() * 0.45, vk: 0.93 + rnd() * 0.14, am: type === 'bus' || type === 'gbus' ? 1.1 : 1.6 + rnd() * 0.6, s0: 1.7 + rnd() * 0.9, lag: 0.35 + rnd() * 0.7, wait: 0, sh: false, d0: 0, dm: 0, dS: 0, dL: 1, side: 0, ind: 0, x: 0, z: 0, h: 0, fx: 0, fz: 1, steer: 0, spin: 0, pitch: 0, roll: 0, y: 0, stopT: 0, lastS: s, born: t, bl: 0, pv: 0, hzT: 0, lat0: (rnd2() - 0.5) * 0.26, yaw0: (rnd2() - 0.5) * 0.010 };
     place(c); c.h0 = c.h; cars.push(c); return c;
   }
   function off(c, s) { if (!c.sh) return 0; var u = (s - c.dS) / c.dL; if (u >= 1) return 0; if (u <= 0) return c.d0 + c.dm * (s - c.dS); var u3 = u * u * u; return c.d0 * (1 - ease(u)) + c.dm * c.dL * (u - 6 * u3 + 8 * u3 * u - 3 * u3 * u * u); }   // 차로를 옮기는 중이면 길에서 옆으로 떨어진 거리(오른쪽 +)
@@ -219,10 +220,14 @@ TG.RealFlow = function (o) {
       if (c.w.stop !== null && !c.past && c.s > c.w.stop + 6) c.past = true;
       if (c.past && !c.cnt && c.s > c.w.stop + 52) { c.cnt = true; self.stat.out[c.w.arm]++; self.stat.by[c.k] = (self.stat.by[c.k] || 0) + 1; }
       if (c.s >= c.w.len - 1) { cars.splice(i, 1); continue; }
-      place(c); if (c.lat0 === undefined) c.lat0 = 0;
-      c.spin += ds; c.pitch += (clamp(-c.a * 0.0052, -0.022, 0.030) - c.pitch) * Math.min(1, dt * 5); var dh = wrap(c.h - c.h0) / dt; c.h0 = c.h; c.roll += (clamp(-dh * c.v * 0.0075, -0.03, 0.03) - c.roll) * Math.min(1, dt * 4);
-      c.brake = c.v < 0.3 ? 1 : c.a < -0.55 ? 1 : c.brake && c.a < -0.2 ? 1 : 0;
-      var ind = 0; if (c.sh && c.side) ind = c.side; else if (c.want) ind = -1; else for (var q = 0; q < c.w.ind.length; q++) { var I = c.w.ind[q], far = c.w.stop - c.s; if (far < 60 && far > -24 && (c.x > I[0] || I[0] <= -RUN)) ind = I[1] === 'L' ? -1 : 1; } c.ind = ind;
+      place(c); 
+      c.spin += ds; var big = c.len > 8 ? 0.5 : 1; c.pv += ((clamp(-c.a * 0.0066, -0.022, 0.032) * big - c.pitch) * 72 - c.pv * 5.2) * dt; c.pitch += c.pv * dt;   // 설 때 앞이 숙었다가 한 번 되튄다(v0.10.222)
+      var dh = wrap(c.h - c.h0) / dt; c.h0 = c.h; c.roll += (clamp(-dh * c.v * 0.0075, -0.03, 0.03) - c.roll) * Math.min(1, dt * 4);
+      c.brake = (c.v < 0.05 && c.wait > Math.max(0.04, c.lag - 0.45)) || (c.v < 0.9 && c.a > 0.10) ? 0 : c.v < 0.3 ? 1 : c.a < -0.55 ? 1 : c.brake && c.a < -0.2 ? 1 : 0;   // 출발하기 한 박자 앞서 발을 뗀다 → 빨간 등이 앞에서부터 차례로 꺼진다
+      c.bl += ((c.brake ? (c.v < 0.3 ? 0.80 : clamp(0.72 - c.a * 0.07, 0.72, 1)) : 0) - c.bl) * Math.min(1, dt * (c.brake ? 22 : 14));
+      if (c.v > 6 && c.a < -2.1 && c.whoNow && c.whoNow.len && (c.whoNow.v || 0) < 2.5 && c.hue < (HW ? 0.85 : 0.35)) c.hzT = t + 3.4;   // 밀린 줄 끝에 닿을 때 비상등을 잠깐 켜는 차
+      c.lat = c.lat0 * (self.closed ? 0.25 : 1); c.yaw = c.v < 3 ? c.yaw0 : 0;
+      var ind = 0; if (c.sh && c.side) ind = c.side; else if (c.want) ind = -1; else for (var q = 0; q < c.w.ind.length; q++) { var I = c.w.ind[q], far = c.w.stop - c.s; if (far < 60 && far > -24 && (c.x > I[0] || I[0] <= -RUN)) ind = I[1] === 'L' ? -1 : 1; } if (!ind && c.hzT > t) ind = 2; c.ind = ind;
       if (!c.w.ramp && Math.abs(c.x) < 19.5 && Math.abs(c.z) < 19.5) { box++; if (c.v < 1.2 && (SITE ? SITE.tail(c) : c.w.arm === 'W' && c.w.turn === 's')) tail++; }
     }
     self.stat.box = box; self.stat.tail = tail;
