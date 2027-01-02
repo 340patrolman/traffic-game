@@ -186,6 +186,8 @@ TG.SafeStage = function (L) {
   })();
 
   // 이 자리의 땅 높이(보도 0.15 · 차도 0): 횡단보도 앞은 턱을 낮춰 완만하게
+  // 그려진 연석은 바로 선 턱이라 발은 이 값(계단처럼 0 또는 0.15)을 딛는다. 몸과 카메라는 아래 groundY 로 부드럽게 옮긴다
+  self.floorAt = function (x, z) { return self.groundY(x, z) > 0 ? SY : 0; };
   self.groundY = function (x, z) {
     var ax = Math.abs(x), az = Math.abs(z), d; if (ax < CR && az < CR) d = ax < W || az < W ? -1 : R - Math.hypot(CR - ax, CR - az); else if (ax >= az) d = az - (z > 0 && x < BAY.x1 && x > BAY.x0 ? BAY.z : W); else d = ax - W;
     return d <= 0 ? 0 : d > 0.45 ? SY : SY * d / 0.45; };

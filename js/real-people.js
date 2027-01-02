@@ -38,7 +38,14 @@ TG.RealPeople = function (L) {
   Man.prototype.set = function (a) { if (this.act !== a) { this.act = a; this.at = 0; } };
   Man.prototype.update = function (dt, t, far) {
     var J = this.R.joints, me = this, v = this.v, sp = Math.abs(v); this.at += dt; var GT = this.gait, cr = this.crouch || 0, X = this.x, Z = this.z;
-    GT.step(dt, X, Z, this.h, v); var w = this.w = GT.w, run = GT.run; this.ph = GT.ph; var H = GT.H - cr * 0.44;
+    GT.step(dt, X, Z, this.h, v); var by = this.y;
+    // 턱 오르내리기(2027-01-02): 발마다 제 땅을 딛는다. floor(x,z) 를 준 화면(교통안전 이야기)에서만 켜지고, 나머지 화면은 전과 같다
+    if (this.floor && !this.sit) {
+      var fo = this.fo || (this.fo = { g: [this.y, this.y], b: this.y, x: X, z: Z, o: [0, 0] }), sn = Math.sin(this.h) * (v < 0 ? -1 : 1), cn = Math.cos(this.h) * (v < 0 ? -1 : 1), cut = Math.abs(X - fo.x) + Math.abs(Z - fo.z) > 0.5, fi, fq, fg;
+      for (fi = 0; fi < 2; fi++) { fq = GT.f[fi]; fg = fq.s ? (fq.g < 0.5 ? Math.max(this.floor(fq.wx, fq.wz), this.floor(fq.wx + sn * 0.34, fq.wz + cn * 0.34)) : this.floor(fq.wx + sn * 0.06, fq.wz + cn * 0.06)) : this.floor(fq.x + sn * 0.05, fq.z + cn * 0.05); fo.g[fi] += (fg - fo.g[fi]) * (cut ? 1 : 1 - Math.exp(-dt * (fq.s ? (fq.g < 0.5 ? 20 : 30) : 45))); }
+      var lo = Math.min(fo.g[0], fo.g[1]), hi = Math.max(fo.g[0], fo.g[1]); fo.b += (lo + (hi - lo) * 0.12 - fo.b) * (cut ? 1 : 1 - Math.exp(-dt * 13)); by = fo.b; fo.x = X; fo.z = Z; fo.o[0] = fo.g[0] - by; fo.o[1] = fo.g[1] - by; GT.off = fo.o;
+    } else GT.off = null;
+    var w = this.w = GT.w, run = GT.run; this.ph = GT.ph; var H = GT.H - cr * 0.44;
     if (this.sit) { H = (this.a + this.b) * 0.56; GT.pose(J, H, this.a * 0.96, this.a * 0.96); GT.f[0].ft = GT.f[0].hp - GT.f[0].kn; GT.f[1].ft = GT.f[1].hp - GT.f[1].kn; }   // 걸터앉기(v0.10.200)
     else if (cr > 0) { GT.pose(J, H, GT.f[0].oz + cr * 0.20, GT.f[1].oz - cr * 0.24, 1); GT.f[1].ft += cr * 0.75; } else GT.pose(J, H);
     this.ftL = GT.f[0].ft; this.ftR = GT.f[1].ft;
@@ -48,9 +55,9 @@ TG.RealPeople = function (L) {
     if (cr > 0) { tr[4] = -0.95 * cr + tr[4] * (1 - cr); tr[5] = 0; tr[7] = -0.18 * cr + tr[7] * (1 - cr); if (this.act !== 'carry') { tr[0] = -0.35 * cr; tr[3] = -0.8 * cr; } }
     if (!q.v) q.v = tr.slice(); for (i = 0; i < 9; i++) q.v[i] += (tr[i] - q.v[i]) * k; var V = q.v; if (sp > 0.05 && this.act !== 'carry') { V[0] += (tr[0] - V[0]) * (1 - Math.exp(-dt * 16)); }
     J.shL.rotation.set(V[0], V[1], V[2]); J.elL.rotation.set(V[3], 0, 0); J.shR.rotation.set(V[4], V[5], V[6]); J.elR.rotation.set(V[7], 0, 0);
-    var br = Math.sin(t * 1.7 + this.x) * 0.006; this.R.parts.torso.rotation.set(V[8] + br, Math.cos(this.ph * 6.2832) * -0.06 * w, -GT.sway * 0.9); this.lk = (this.lk || 0) + (cl(this.look, -1.1, 1.1) - (this.lk || 0)) * Math.min(1, dt * 6); J.neck.rotation.set(V[8] * -0.4, this.lk, 0);
+    var br = Math.sin(t * 1.7 + this.x) * 0.006; var ty = Math.cos(this.ph * 6.2832) * (-0.06 - 0.055 * Math.min(1, sp)) * w, iw = (1 - w) * (this.act === 'idle' && !this.sit ? 1 : 0), is = this.ank * 40, tz = -GT.sway * 0.9 + iw * 0.016 * Math.sin(t * 0.83 + is); this.R.parts.torso.rotation.set(V[8] + br, ty, tz);   /* 어깨는 발과 반대로 돌고, 서 있을 때는 몸무게를 천천히 옮긴다 */ this.lk = (this.lk || 0) + (cl(this.look, -1.1, 1.1) - (this.lk || 0)) * Math.min(1, dt * 6); J.neck.rotation.set(V[8] * -0.4, this.lk - ty * 0.85 + iw * 0.05 * Math.sin(t * 0.47 + is * 1.7), -tz * 0.8);   /* 눈길은 흔들리지 않게 목이 어깨를 되돌린다 */
     TG.Humans.sync(this.R); if (this.act === 'stop') this.B.RightHand.quaternion.multiply(WR); this.B.LeftFoot.quaternion.setFromAxisAngle(XA, this.ftL); this.B.RightFoot.quaternion.setFromAxisAngle(XA, this.ftR);
-    this.hipY = H + this.ank; this.g.position.set(X + Math.cos(this.h) * GT.sway, this.y + (this.hipY - this.hip) - (this.hid ? 60 : 0), Z - Math.sin(this.h) * GT.sway); this.g.rotation.y = this.h; var fv = !far; if (this.fv !== fv) { this.fv = fv; this.face.forEach(function (m) { if (!m.material.map) m.visible = fv; }); }
+    this.hipY = H + this.ank; this.g.position.set(X + Math.cos(this.h) * GT.sway, by + (this.hipY - this.hip) - (this.hid ? 60 : 0), Z - Math.sin(this.h) * GT.sway); this.g.rotation.y = this.h; var fv = !far; if (this.fv !== fv) { this.fv = fv; this.face.forEach(function (m) { if (!m.material.map) m.visible = fv; }); }
   };
   var XA = new T3.Vector3(1, 0, 0), WR = new T3.Quaternion().setFromAxisAngle(XA, -1.35);
   Man.prototype.show = function (b) { this.g.visible = b; };
