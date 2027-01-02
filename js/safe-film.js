@@ -108,6 +108,7 @@ TG.SafeFilm = function (cv, UI, o) {
       o.pose = function (x, y, z, h, v, t, up, look) { var w = v > 0.05 ? 1 : 0, c = Math.sin(t * 9) * w; o.position.set(x, y + Math.abs(Math.cos(t * 9)) * 0.022 * w, z); o.rotation.y = h; o.lL.rotation.x = -c * 0.55; o.lR.rotation.x = c * 0.55; o.aL.rotation.set(up === 2 ? -2.7 : c * 0.4, 0, up === 2 ? 0.25 : 0.42); o.aR.rotation.set(up ? -2.75 : -c * 0.4, 0, up ? -0.25 : -0.42); o.hd.rotation.set(0, look || 0, Math.sin(t * 2.2) * 0.035); };
     }
     if (n === 'bar') { var bm = new T3.Mesh(new T3.PlaneGeometry(1, 1), new T3.MeshBasicMaterial({ color: 0xff3b2a, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, fog: false, toneMapped: false })); bm.rotation.x = -HP; bm.renderOrder = 6; o.add(bm); o.bar = bm; o.set = function (x0, z0, x1, z1, col, op) { bm.scale.set(Math.max(0.01, x1 - x0), z1 - z0, 1); o.position.set((x0 + x1) / 2, 0.02, (z0 + z1) / 2); if (col) bm.material.color.setHex(col); if (op) bm.material.opacity = op; }; }
+    if (TG.SafeProps && TG.SafeProps[n]) TG.SafeProps[n](o, self, KIT0);   // 새 이야기의 소품(js/safe-more.js)
     S.add(o); PR[k] = o; return o;
   };
   self.unprop = function () { for (var k in PR) PR[k].visible = false; };
