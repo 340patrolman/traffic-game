@@ -133,9 +133,9 @@ TG.DrillDuty = function (L, ui, kind) {
 
   // ───── 여는 차례 ─────
   this.open = function () {
-    return [function () { if (PIT) L.bake(200, 120, 0); else L.bake(150, 0, 0); }, function () { RC = new TG.RealCars(L, 96); self.RC = RC; car1 = RC.patrol('ioniq'); if (PIT) { car2 = RC.patrol('sonata'); car3 = RC.patrol('ioniq'); } marks(); },
+    return (PIT ? L.bakeJobs(200, 120, 0, 3) : L.bakeJobs(150, 0, 0, 3)).concat([function () { RC = new TG.RealCars(L, 96); self.RC = RC; car1 = RC.patrol('ioniq'); if (PIT) { car2 = RC.patrol('sonata'); car3 = RC.patrol('ioniq'); } marks(); },
       function () { PP = new TG.RealPeople(L); self.PP = PP; if (kind === 'run') { ped = PP.make('civilian', { shirt: 0xe0a13a, pants: 0x3a4a63, female: true, ph: 0.1 }); ped.show(false); [[18.9, -113, { shirt: 0x5f7f6a, pants: 0x2b3140, ph: 0.7 }, 'phone'], [19.3, -117.6, { shirt: 0xdfe5ea, pants: 0x23262c, female: true, ph: 0.3 }, 'worry']].forEach(function (e) { var p = PP.make('civilian', e[2]); p.x = e[0] + 1.9; p.z = e[1]; p.y = stage.floorAt(p.x, p.z); p.h = -HP; p.set(e[3]); p.show(true); crew.push(p); }); } if (PIT) { for (var i = 0; i < 31; i++) [-1, 1].forEach(function (s) { PP.cones.push({ x: i * 20, y: 0, z: s * 13.4, h: i * 1.3 }); }); var c = PP.make('officer', { model: 'officer' }); c.x = 20; c.z = 16.5; c.h = X.PI + 0.6; c.set('radio'); c.show(true); crew.push(c); } },
-      function () { if (!PIT) sim.warm(); }, function () { self.reset(); }];
+      function () { if (!PIT) sim.warm(); }, function () { self.reset(); }]);
   };
 
   // ───── 카메라 ─────

@@ -19,12 +19,13 @@ TG.RealLook = (function () {
       ' if (rVib > 0.0) { float m = max(color.r, max(color.g, color.b)), n = min(color.r, min(color.g, color.b)); l = dot(color, vec3(0.2126, 0.7152, 0.0722)); color = mix(vec3(l), color, 1.0 + rVib * (1.0 - (m - n))); color = mix(color, color * color * (3.0 - 2.0 * color), rVib * 0.35); }',   // 옅은 색일수록 더 진하게(이미 진한 도색·간판은 그대로) · 살짝 또렷하게(v0.10.220)
       ' return saturate(color); }'].join('\n'));
   }
-  var VP = 'varying vec3 vRW;\n', FP = ['varying vec3 vRW; float rPud = 0.0;', 'uniform sampler2D rLM; uniform sampler2D rSD; uniform vec4 rB; uniform mat4 rSM; uniform float rOn; uniform float rSZ; uniform float rSnow; uniform float rWet; uniform float rLamp; uniform float rNight; uniform float rTX; uniform float rTm; uniform vec3 rSunD; uniform vec4 rHz;',
+  var VP = 'varying vec3 vRW;\n', FP = ['#if __VERSION__ >= 300\n#define rTX0(s, u) textureLod(s, u, 0.0)\n#else\n#define rTX0(s, u) texture2D(s, u)\n#endif', 'varying vec3 vRW; float rPud = 0.0;',   // 되풀이 안에서 그림을 읽을 때는 밉을 고르지 않는다 → 윈도우에서 셰이더 만드는 시간이 짧아진다(v0.10.232)
+    'uniform sampler2D rLM; uniform sampler2D rSD; uniform vec4 rB; uniform mat4 rSM; uniform float rOn; uniform float rSZ; uniform float rSnow; uniform float rWet; uniform float rLamp; uniform float rNight; uniform float rTX; uniform float rTm; uniform vec3 rSunD; uniform vec4 rHz;',
     'float rEdg(vec2 u) { vec2 e = min(u, 1.0 - u); return smoothstep(0.0, 0.045, min(e.x, e.y)); }',   // 구운 그림의 끝을 서서히 풀어 길에 선이 생기지 않게(v0.10.231)
     'float rSunF(vec3 w, vec3 n) { if (rOn < 0.5) return 1.0;', '#ifdef R_GROUND', ' vec2 u = (w.xz - rB.xy) * rB.zw; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 1.0; return mix(1.0, texture2D(rLM, u).r, rEdg(u));', '#else',
     ' float nl = dot(n, rSunD); vec4 p = rSM * vec4(w + n * max(0.12, rTX * 1.7 * sqrt(max(0.0, 1.0 - nl * nl))), 1.0); if (p.x < 0.002 || p.y < 0.002 || p.x > 0.998 || p.y > 0.998) return 1.0; float z = p.z - 0.0006, s = 0.0;',
     ' vec2 g = p.xy * rSZ - 0.5, f = fract(g), b = (floor(g) + 0.5) / rSZ; float e = 1.0 / rSZ;',
-    ' \n#ifdef R_LOW\n for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) s += (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y) * step(z, unpackRGBAToDepth(texture2D(rSD, b + vec2(float(i), float(j)) * e)));\n return s;\n#else\n for (int j = -1; j <= 2; j++) { float wy = j == -1 ? 1.0 - f.y : j == 2 ? f.y : 1.0; for (int i = -1; i <= 2; i++) { float wx = i == -1 ? 1.0 - f.x : i == 2 ? f.x : 1.0; s += wx * wy * step(z, unpackRGBAToDepth(texture2D(rSD, b + vec2(float(i), float(j)) * e))); } } return s / 9.0;\n#endif', '#endif', '}',
+    ' \n#ifdef R_LOW\n for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) s += (i == 0 ? 1.0 - f.x : f.x) * (j == 0 ? 1.0 - f.y : f.y) * step(z, unpackRGBAToDepth(rTX0(rSD, b + vec2(float(i), float(j)) * e)));\n return s;\n#else\n for (int j = -1; j <= 2; j++) { float wy = j == -1 ? 1.0 - f.y : j == 2 ? f.y : 1.0; for (int i = -1; i <= 2; i++) { float wx = i == -1 ? 1.0 - f.x : i == 2 ? f.x : 1.0; s += wx * wy * step(z, unpackRGBAToDepth(rTX0(rSD, b + vec2(float(i), float(j)) * e))); } } return s / 9.0;\n#endif', '#endif', '}',
     'float rAOF(vec3 w, vec3 n) { if (rOn < 0.5) return 1.0; vec2 u = (w.xz + n.xz * 1.6 - rB.xy) * rB.zw; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 1.0; float a = mix(1.0, texture2D(rLM, u).g, rEdg(u));', '#ifdef R_GROUND', ' return a;', '#else', ' return mix(a, 1.0, clamp(w.y / 11.0, 0.0, 1.0));', '#endif', '}',
     'float rLampF(vec3 w) { if (rOn < 0.5) return 0.0; vec2 u = (w.xz - rB.xy) * rB.zw; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 0.0; return texture2D(rLM, u).b * rEdg(u) * (1.0 - smoothstep(4.0, 9.5, w.y)); }'].join('\n') + '\n';
   var U = { rLM: { value: null }, rSD: { value: null }, rB: { value: new T3.Vector4(-150, -150, 1 / 300, 1 / 300) }, rSM: { value: new T3.Matrix4() }, rOn: { value: 0 }, rSZ: { value: 4096 }, rTime: { value: 0 }, rSnow: { value: 0 }, rWet: { value: 0 }, rLamp: { value: 0 }, rNight: { value: 0 }, rGrade: { value: 0 }, rVib: { value: 0 }, rHz: { value: new T3.Vector4(0, 0, 0, 0) }, rTX: { value: 0.1 }, rSunD: { value: new T3.Vector3(0, 1, 0) } };
@@ -195,10 +196,10 @@ TG.RealLook = (function () {
     var LZ = low ? 1536 : 3072; LZ = Math.min(LZ, R.capabilities.maxTextureSize); var iso = R.capabilities.isWebGL2, lz = iso ? LZ : 2048, qm, nt = cut || 1;
     J.push(function () { lm = new T3.WebGLRenderTarget(lz, lz, { minFilter: T3.LinearMipmapLinearFilter, magFilter: T3.LinearFilter, generateMipmaps: true, depthBuffer: false }); lm.texture.anisotropy = L.aniso; lm.texture.generateMipmaps = false;
     qm = new T3.ShaderMaterial({ uniforms: { sd: { value: sd.texture }, hm: { value: hm.texture }, M: { value: SMX }, c: { value: new T3.Vector3(cx, cz, half) }, sz: { value: 1 / (half * 2.84) } }, vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: ['#include <common>', '#include <packing>', 'varying vec2 vU; uniform sampler2D sd; uniform sampler2D hm; uniform mat4 M; uniform vec3 c; uniform float sz;', 'float H(vec2 w) { vec2 u = (w - c.xy) / (2.0 * c.z) + 0.5; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 0.0; u.y = 1.0 - u.y; float d = unpackRGBAToDepth(texture2D(hm, u)); float h = d > 0.9999 ? 0.0 : max(0.0, 200.0 - (1.0 + d * 260.0)); ' + (dk ? 'if (abs(w.x) < ' + (dk[0] + 0.4).toFixed(2) + ' && h > ' + (dk[1] - 1.2).toFixed(2) + ' && h < ' + (dk[2] + 0.6).toFixed(2) + ') h = 0.0; ' : '') + 'return h; }',
+      fragmentShader: ['#include <common>', '#include <packing>', '#if __VERSION__ >= 300\n#define rTX0(s, u) textureLod(s, u, 0.0)\n#else\n#define rTX0(s, u) texture2D(s, u)\n#endif', 'varying vec2 vU; uniform sampler2D sd; uniform sampler2D hm; uniform mat4 M; uniform vec3 c; uniform float sz;', 'float H(vec2 w) { vec2 u = (w - c.xy) / (2.0 * c.z) + 0.5; if (u.x < 0.0 || u.y < 0.0 || u.x > 1.0 || u.y > 1.0) return 0.0; u.y = 1.0 - u.y; float d = unpackRGBAToDepth(rTX0(hm, u)); float h = d > 0.9999 ? 0.0 : max(0.0, 200.0 - (1.0 + d * 260.0)); ' + (dk ? 'if (abs(w.x) < ' + (dk[0] + 0.4).toFixed(2) + ' && h > ' + (dk[1] - 1.2).toFixed(2) + ' && h < ' + (dk[2] + 0.6).toFixed(2) + ') h = 0.0; ' : '') + 'return h; }',
         'void main() { vec2 w = c.xy + (vU * 2.0 - 1.0) * c.z; vec4 p = M * vec4(w.x, 0.05, w.y, 1.0); float z = p.z - 0.0002, rot = rand(vU) * 6.2832, bl = 0.0, bn = 0.0; mat2 J = mat2(M[0][0], M[0][1], M[2][0], M[2][1]); float dj = J[0][0] * J[1][1] - J[1][0] * J[0][1]; vec2 gz = vec2(M[0][2] * J[1][1] - M[2][2] * J[0][1], M[2][2] * J[0][0] - M[0][2] * J[1][0]) / dj;',   // 바닥이 해에 비스듬한 만큼 깊이를 고쳐 잰다(바닥이 제 그늘을 만들지 않게)
-        ' for (int i = 0; i < 12; i++) { float f = float(i), r = sqrt((f + 0.5) / 12.0) * 2.2 * sz, a = f * 2.39996 + rot; vec2 o = vec2(cos(a), sin(a)) * r; float d = unpackRGBAToDepth(texture2D(sd, p.xy + o)), zz = z + dot(gz, o); if (d < zz) { bl += (zz - d) * 1299.0; bn += 1.0; } }',
-        ' float s = 1.0; if (bn > 0.0) { float pen = max(clamp(bl / bn * 0.022, 0.07, 2.2), ' + ((half > 200 ? 1.9 : 1.25) * 2.84 * half / SZ).toFixed(3) + ') * sz; s = 0.0; for (int i = 0; i < 40; i++) { float f = float(i), r = sqrt((f + 0.5) / 40.0) * pen, a = f * 2.39996 + rot; vec2 o = vec2(cos(a), sin(a)) * r; s += step(z + dot(gz, o), unpackRGBAToDepth(texture2D(sd, p.xy + o))); } s /= 40.0; }',
+        ' for (int i = 0; i < 12; i++) { float f = float(i), r = sqrt((f + 0.5) / 12.0) * 2.2 * sz, a = f * 2.39996 + rot; vec2 o = vec2(cos(a), sin(a)) * r; float d = unpackRGBAToDepth(rTX0(sd, p.xy + o)), zz = z + dot(gz, o); if (d < zz) { bl += (zz - d) * 1299.0; bn += 1.0; } }',
+        ' float s = 1.0; if (bn > 0.0) { float pen = max(clamp(bl / bn * 0.022, 0.07, 2.2), ' + ((half > 200 ? 1.9 : 1.25) * 2.84 * half / SZ).toFixed(3) + ') * sz; s = 0.0; for (int i = 0; i < 40; i++) { float f = float(i), r = sqrt((f + 0.5) / 40.0) * pen, a = f * 2.39996 + rot; vec2 o = vec2(cos(a), sin(a)) * r; s += step(z + dot(gz, o), unpackRGBAToDepth(rTX0(sd, p.xy + o))); } s /= 40.0; }',
         ' float ao = 0.0; for (int k = 0; k < 14; k++) { float a = (float(k) + rot * 0.16) / 14.0 * 6.2832; vec2 dr = vec2(cos(a), sin(a)); float mx = 0.0, st = 0.55; for (int j = 0; j < 9; j++) { float h = H(w + dr * st); if (h > 0.4) mx = max(mx, h / sqrt(h * h + st * st)); st *= 1.75; } ao += 1.0 - mx * mx * 0.92; } ao /= 14.0; ao = pow(ao, 1.15);' + (dk ? ' { vec2 e = vec2(-' + dk[0].toFixed(2) + ' - w.x, ' + dk[0].toFixed(2) + ' - w.x) / ' + dk[1].toFixed(2) + '; e = e / sqrt(1.0 + e * e); ao *= 1.0 - (e.y - e.x) * 0.5 * 0.62; }' : ''),
         ' gl_FragColor = vec4(s, ao, 0.0, 1.0); }'].join('\n') }); });
     for (var ti = 0; ti < nt * nt; ti++) (function (i) { J.push(function () { var t0 = Date.now(), w = Math.ceil(lz / nt); lm.scissorTest = nt > 1; lm.scissor.set((i % nt) * w, ((i / nt) | 0) * w, w, w); if (i === nt * nt - 1 && !(L.lamps && L.lamps.length)) lm.texture.generateMipmaps = true; quad(R, qm, lm, i < nt * nt - 1); ms += Date.now() - t0; }); })(ti);
@@ -209,6 +210,30 @@ TG.RealLook = (function () {
       var ac = R.autoClear, t3 = R.toneMapping, o3 = R.getRenderTarget(); R.autoClear = false; R.toneMapping = T3.NoToneMapping; R.setRenderTarget(lm); R.render(ls, lc); R.setRenderTarget(o3); R.autoClear = ac; R.toneMapping = t3; pg.dispose(); im.material.dispose();
     }
     hm.dispose(); if (L.lmOld) { L.lmOld.dispose(); L.sdOld.dispose(); } L.lmOld = lm; L.sdOld = sd; U.rSM.value.copy(SMX); U.rSD.value = sd.texture; U.rLM.value = lm.texture; U.rB.value.set(cx - half, cz - half, 0.5 / half, 0.5 / half); U.rOn.value = 1; U.rSZ.value = SZ; U.rTX.value = 2.84 * half / SZ; U.rSunD.value.copy(D); L.bakeMs = ms; }); J.drop = function () { [sd, hm, lm].forEach(function (t) { if (t) t.dispose(); }); }; return J;
+  };
+  /* 셰이더를 첫 장면 전에 한꺼번에 나눠 만든다(v0.10.232). 처음 그릴 때 하나씩 차례로 만들면 그동안 화면이 통째로 멎는다(윈도우에서 7초).
+     임시 렌더러로 같은 글을 먼저 넘겨 두고(만들어졌는지 묻지 않으면 브라우저가 여러 가닥으로 나눠 만든다) 다 되면 진짜 렌더러가 만든 것을 그대로 쓴다. 나눠 만들 줄 모르는 기기에서는 종전대로. */
+  L.warm = function (done, step) {
+    var R = L.renderer, gl = R.getContext(), X = null, ps = [], R2 = null, t0 = Date.now(), K = ['linkProgram', 'getProgramParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getShaderParameter'];
+    function end() { R.resetState(); done(); }
+    try { X = gl.getExtension('KHR_parallel_shader_compile'); } catch (e) { X = null; }
+    if (!X || L.noWarm || !/Chrome\//.test(navigator.userAgent)) { done(); return; }   // 만든 것을 다시 쓰는 브라우저에서만(아이폰 쪽은 두 번 만들 수 있다)
+    var link = gl.linkProgram;
+    try {
+      gl.linkProgram = function (p) { ps.push(p); link.call(gl, p); };
+      gl.getProgramParameter = function (p, k) { return k === 35714 ? true : 0; }; gl.getProgramInfoLog = gl.getShaderInfoLog = function () { return ''; }; gl.getShaderParameter = function () { return true; };
+      R2 = new T3.WebGLRenderer({ canvas: R.domElement, context: gl, antialias: true }); R2.debug.checkShaderErrors = false; R2.outputEncoding = R.outputEncoding; R2.toneMapping = R.toneMapping; R2.toneMappingExposure = R.toneMappingExposure; R2.shadowMap.enabled = R.shadowMap.enabled; R2.shadowMap.type = R.shadowMap.type; R2.physicallyCorrectLights = R.physicallyCorrectLights;
+      L.scene.updateMatrixWorld(true); R2.compile(L.scene, L.camera);
+    } catch (e) { if (window.console) console.warn('warm', e); }
+    K.forEach(function (k) { delete gl[k]; }); if (R2) try { R2.dispose(); } catch (e) {} R.resetState();
+    var n = ps.length, left = ps.slice();
+    (function wait() {
+      if (gl.isContextLost()) { done(); return; }
+      left = left.filter(function (p) { if (!gl.getProgramParameter(p, X.COMPLETION_STATUS_KHR)) return true; gl.getProgramParameter(p, 35714); return false; });
+      if (step && n) step(1 - left.length / n);
+      if (left.length && Date.now() - t0 < 30000) { setTimeout(wait, 40); return; }
+      L.warmN = n; L.warmMs = Date.now() - t0; end(); ps.forEach(function (p) { gl.deleteProgram(p); });
+    })();
   };
   // 움직이는 그림자는 보는 자리 둘레만: 그림자 눈금에 맞춰 옮겨 가장자리가 떨리지 않게
   var V = new T3.Vector3();

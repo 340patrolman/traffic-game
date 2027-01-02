@@ -32,7 +32,7 @@ TG.SiteDuty = function (L, ui, site) {
   function ringAt(a, l, y) { var p = W(a, l); ring.visible = true; ring.position.set(p.x, y || 0.05, p.z); target = { x: p.x, y: 1, z: p.z }; return Math.hypot(me.x - p.x, me.z - p.z); }
 
   this.open = function () {
-    return [function () { L.bake(150, 0, 0); }, function () { RC = new TG.RealCars(L, 116); self.RC = RC; car1 = RC.patrol('ioniq'); car2 = RC.patrol('sonata'); }, function () { PP = new TG.RealPeople(L); self.PP = PP; me = PP.make('officer', { model: 'officer' }); pal = PP.make('officer', { model: 'officerf' }); o3 = PP.make('officer', { model: 'officer_tall' }); crowd(); }, function () { self.reset(); }];
+    return L.bakeJobs(150, 0, 0, 3).concat([function () { RC = new TG.RealCars(L, 116); self.RC = RC; car1 = RC.patrol('ioniq'); car2 = RC.patrol('sonata'); }, function () { PP = new TG.RealPeople(L); self.PP = PP; me = PP.make('officer', { model: 'officer' }); pal = PP.make('officer', { model: 'officerf' }); o3 = PP.make('officer', { model: 'officer_tall' }); crowd(); }, function () { self.reset(); }]);
   };
 
   // ───── 건너는 사람 · 보도를 걷는 사람 ─────
