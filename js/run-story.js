@@ -13,9 +13,12 @@ TG.RunStory = (function () {
   function say(s, who, t, sec) { s.ev.push({ say: [who, t, sec || 2.6] }); }
   function car(s, ty, x, z, hue, v) { var c = s.mk(ty, x, z, HP, v || 0); c.hue = hue; c.brake = false; c.want = v || 0; c.sc = 1; return c; }
   function actor(role, x, z, h, v) { var big = role === 'fire', o = { role: role, x: x, y: 0, z: z, h: h, v: v || 0, len: big ? 8.2 : role === 'amb' ? 5.9 : role === 'pal' ? 4.91 : 4.64, wid: big ? 2.46 : 1.95, spin: 0, brake: !v, on: true, steer: 0 }; return o; }
-  // 이야기 차 한 대 굴리기: want 로 빠르기를 맞추고 같은 차로 앞차와 사이를 지킨다
-  function roll(s, q, L, dt, end) { var w = q.want; if (end && q.x > end - 9) w = Math.min(w, Math.max(0, (end - 2 - q.x) * 0.8)); L.forEach(function (o) { if (o !== q && Math.abs(o.z - q.z) < 1.7 && o.x > q.x && o.x - q.x < 16) w = Math.min(w, Math.max(0, (o.x - q.x - (o.len + q.len) / 2 - 1.5) * 0.9 + o.v * 0.3)); }); q.brake = w < q.v - 0.25 || (q.v < 0.15 && w < 0.15); q.v += cl(w - q.v, -(q.hard ? 9 : 5) * dt, 3.4 * dt); if (q.v < 0) q.v = 0; q.x += q.v * dt; q.spin += q.v * dt; if (q.zt !== undefined && Math.abs(q.zt - q.z) > 0.03) { var k = cl((q.zt - q.z) * 1.6, -2.2, 2.2) * Math.min(1, 0.35 + q.v / 5); q.z += k * dt; q.h = HP - cl(k / Math.max(4, q.v), -0.3, 0.3); } else { if (q.zt !== undefined) { q.z = q.zt; q.ind = 0; } q.h = HP; } }
-  function clampMe(s, q, gap) { var me = s.me; if (Math.abs(q.z - me.z) > (q.wid + me.wid) / 2 - 0.15) return; var d = q.x - me.x, n = (q.len + me.len) / 2 + (gap || 0.7); if (d > 0 && d < n) { me.x = q.x - n; me.v = Math.min(me.v, q.v); } }
+  // 이야기 차 한 대 굴리기: want 로 빠르기를 맞추고 zt 가 있으면 그 차로로 옮긴다. 앞차 · 옆 차로의 자리 · 닿음은 모두 js/run-sim.js 의 roll 이 본다
+  function roll(s, q, dt, end) { if (Math.abs(q.x - s.me.x) > 105) { q.v = 0; return; } var w = q.want; if (end && q.x + q.len / 2 > end - 9) w = Math.min(w, Math.max(0, (end - 0.6 - q.x - q.len / 2) * 0.8)); if (q.zt !== undefined) { if (Math.abs(q.zt - q.z) > 0.03) q.goZ = q.zt; else if (q.goZ === undefined) q.ind = 0; } s.roll(q, w, dt, q.hard ? 9 : 5, 3.4); }
+  // 내 차를 옆으로 옮기기: 닿을 자리면 기다린다
+  function side(s, k, dt) { var me = s.me, z = me.z + k * dt, h = HP + (me.yaw || 0); if (!s.block(me, me.x, z, h)) { me.z = z; return true; } return false; }
+  function ends(s, q) { var S = s.st, id = s.L.id, c = s.X[0]; if (id !== 'people') return s.X[1].sl; return S.p === 5 && q.x + q.len / 2 < c.sl + 1 ? c.sl : S.p < 3 ? c.sl + 400 : 0; }
+  function coast(s, dt) { s.st.cars.forEach(function (q) { roll(s, q, dt, ends(s, q)); }); }
 
   function attach(s) {
     var S = s.st = { p: 0, T: 0, ok: 0, cut: 0, gave: 0, cars: [], acts: [], men: [], tip: '', hint: '', lost: 0, dist: 130 }, L = s.L, X = s.X, id = L.id, a, q;
@@ -39,7 +42,7 @@ TG.RunStory = (function () {
   }
 
   function step(s, dt, hold) {
-    var S = s.st, L = s.L, me = s.me, id = L.id, X = s.X, nose = me.x + me.len / 2, t = s.t, i, q, d; S.T += dt; S.hint = '';
+    var S = s.st, L = s.L, me = s.me, id = L.id, X = s.X, nose = me.x + me.len / 2, t = s.t, i, q, d; S.T += dt; S.hint = ''; s.around();
     if (!S.said0) { S.said0 = 1; if (id === 'police') say(s, '무전', '불이 난 집에 한 사람이 못 나왔어요. 소방차가 갈 길이 막혀요.', 3.4); else if (id === 'fire') say(s, '소방관', '제발, 조금만 기다려 주세요.', 2.8); else say(s, '나', '오늘도 막히네. 저녁은 뭘 먹을까.', 2.8); }
     if (id !== 'people') {
       var st = S.stub, go = me.x > X[0].x - 2, end = X[1].sl; d = st.x - st.len / 2 - nose;
@@ -52,7 +55,7 @@ TG.RunStory = (function () {
       }
       if (S.p === 1 && (S.ok > (id === 'fire' ? 2.2 : 1.8) || S.T > 12)) { S.p = 2; S.T = 0; if (id === 'police') { S.pal.on = true; S.pal.x = me.x - 34; S.pal.v = me.v + 13; say(s, '동료', '내가 왼쪽으로 돌아갈게. 뒤에서 거리만 지켜 줘!', 2.8); } else { say(s, '옆 차 운전자', '제가 앞으로 뺄게요. 이리로 지나가세요!', 2.8); } }
       if (id === 'police') police(s, S, dt, t, d, end); else fire(s, S, dt, t, d, end);
-      S.cars.forEach(function (q) { roll(s, q, S.cars, dt, end); clampMe(s, q); });
+      S.cars.forEach(function (q) { roll(s, q, dt, end); });
     } else hold = people(s, S, dt, t, hold);
     var hc = X[L.held[0]]; S.slow = id !== 'people' && S.thx && !hc.done && nose > hc.x - hc.hw;
     S.acts.forEach(function (o) { o.spin += o.v * dt; }); return hold;
@@ -75,7 +78,7 @@ TG.RunStory = (function () {
     if (S.p === 2) {   // 앞차는 끝까지 안 비킨다. 대신 옆 차들이 앞뒤로 비켜 소방차가 지나갈 자리를 만든다
       if (S.T > 0.5) S.cars.forEach(function (q) { if (q.z > 7 && !q.out) { q.out = 1; S.gave++; s.ev.push('open'); } if (q.out) q.want = q.x > st.x - 4 ? 11 : 1.6; }); st.want = 4.4; var free = S.cars.every(function (q) { return q.z < 7 || q.x < me.x - me.len / 2 - 2 || q.x > me.x + 24; }); S.hint = d < 4.2 ? 'r바짝 붙으면 놀라서 서요. 손을 떼세요' : 'g옆 차들이 자리를 만들고 있어요';
       if (free && S.T > 1.4) { S.p = 3; S.T = 0; say(s, '소방관', '고맙습니다! 옆으로 지나갈게요.', 2.4); S.cars.forEach(function (q) { if (q.out && q.x > me.x) q.want = 12; }); }
-    } else if (S.p === 3) { var zt = me.x - me.len / 2 > st.x + st.len / 2 + 3 ? LZ : 8.25; if (zt === LZ) S.pass = 1; var k = cl((zt - me.z) * 1.5, -2.3, 2.3) * Math.min(1, me.v / 6); me.z += k * dt; me.yaw = -k / Math.max(5, me.v); S.hint = S.pass ? '' : 'g지금이에요. 달려요!'; st.want = 3.6; if (me.z < 8.0 && !S.pass && d < 2.2 && Math.abs(me.z - st.z) < 2.2) { me.v = Math.min(me.v, st.v); } if (S.pass && Math.abs(me.z - LZ) < 0.06) { me.z = LZ; me.yaw = 0; S.p = 4; S.T = 0; say(s, '소방관', '저 차 한 대에 ' + Math.round(S.lost) + '초가 걸렸어요.', 3); } }
+    } else if (S.p === 3) { var zt = me.x - me.len / 2 > st.x + st.len / 2 + 3 ? LZ : 8.25; if (zt === LZ) S.pass = 1; var k = cl((zt - me.z) * 1.5, -2.3, 2.3) * Math.min(1, me.v / 6); me.yaw = -k / Math.max(5, me.v); side(s, k, dt); S.hint = S.pass ? '' : 'g지금이에요. 달려요!'; st.want = 3.6; if (me.z < 8.0 && !S.pass && d < 2.2 && Math.abs(me.z - st.z) < 2.2) { me.v = Math.min(me.v, st.v); } if (S.pass && Math.abs(me.z - LZ) < 0.06) { me.z = LZ; me.yaw = 0; S.p = 4; S.T = 0; say(s, '소방관', '저 차 한 대에 ' + Math.round(S.lost) + '초가 걸렸어요.', 3); } }
     if (S.p >= 3) S.cars.forEach(function (q) { if (q.out && q.x > me.x && q.x < me.x + 30 && q.z > 7 && S.pass) q.want = 12; });
   }
   function people(s, S, dt, t, hold) {
@@ -93,10 +96,10 @@ TG.RunStory = (function () {
       if (S.help) S.cars.forEach(function (q) { if (q.z > 7) q.want = q.x > me.x + 1 ? 10 : 3.5; });
       if (S.lost > 5 && !S.slow) { S.slow = 1; say(s, '소방관', '한 사람이 기다리고 있어요. 조금만 비켜 주세요.', 3); }
     }
-    if (S.p === 2) { var k = cl((8.25 - me.z) * 1.8, -2.6, 2.6) * Math.min(1, me.v / 4.5); me.z += k * dt; me.yaw = -cl(k / Math.max(4, me.v), -0.24, 0.24); me.ind = 1; hold = me.v < ga.v + cl((gx - me.x) * 0.5, -1, 1); S.hint = 'g비켜 주고 있어요'; if (Math.abs(me.z - 8.25) < 0.12) { me.z = 8.25; me.yaw = 0; me.ind = 0; S.p = 3; S.T = 0; } }
+    if (S.p === 2) { var k = cl((8.25 - me.z) * 1.8, -2.6, 2.6) * Math.min(1, me.v / 4.5); me.yaw = -cl(k / Math.max(4, me.v), -0.24, 0.24); side(s, k, dt); me.ind = 1; hold = me.v < ga.v + cl((gx - me.x) * 0.5, -1, 1); S.hint = 'g비켜 주고 있어요'; if (Math.abs(me.z - 8.25) < 0.12) { me.z = 8.25; me.yaw = 0; me.ind = 0; S.p = 3; S.T = 0; } }
     if (S.p === 3) { hold = me.v < 6.1 + cl((gx - me.x) * 0.4, -1, 1); if (!S.h3 && F.x > me.x - 3) { S.h3 = 1; s.ev.push('thanks'); say(s, '소방관', '고맙습니다! 덕분에 가요.', 2.6); } if (F.x > me.x + 34) { S.p = 4; S.T = 0; say(s, '나', '꼭 살려 주세요.', 2.2); } }
     // 소방차: 내가 비키기 전에는 뒤에서 기다린다
-    var w = S.p >= 3 ? 18 : back < 46 ? Math.max(me.v, Math.min(15, me.v + (back - 6) * 0.5)) : 15; if (S.p < 3 && back < 6) w = Math.min(w, me.v - 1); if (F.on) { F.brake = w < F.v - 0.3; F.v = Math.max(0, F.v + cl(w - F.v, -6 * dt, 3.6 * dt)); F.x += F.v * dt; if (F.x > c.x + 130) F.on = false; }
+    var w = S.p >= 3 ? 18 : back < 46 ? Math.max(me.v, Math.min(15, me.v + (back - 6) * 0.5)) : 15; if (S.p < 3 && back < 6) w = Math.min(w, me.v - 1); if (F.on) { F.brake = w < F.v - 0.3; w = Math.min(w, s.front(F, 5, 2.2)); F.v = Math.max(0, F.v + cl(w - F.v, -8 * dt, 3.6 * dt)); if (s.block(F, F.x + F.v * dt, F.z, HP)) F.v = 0; F.x += F.v * dt; if (F.x > c.x + 130) F.on = false; }
     if (S.p >= 3 && F.on) { if (!S.ioniq.on && !S.ioDone) { S.ioniq.on = true; S.ioniq.x = F.x - 30; S.ioDone = 1; } S.ioniq.v = F.v; S.ioniq.x = Math.max(S.ioniq.x, F.x - 17); } if (S.ioniq.on) { S.ioniq.x += 0; if (!F.on) S.ioniq.on = false; }
     // 둘째: 초록불인데 옆에서 구급차가 온다
     var left = c.sl - nose;
@@ -110,7 +113,7 @@ TG.RunStory = (function () {
       if (S.adv && me.x - me.len / 2 > q.x + 2) { S.p = 6; S.T = 0; }
     }
     if (S.p === 6) { if (S.q && S.q.u < 60) { A.x = S.q.x; A.z = S.q.z; A.v = S.q.v; A.brake = S.q.brake; A.hid = false; S.q.cap = 12; } else A.on = false; S.hint = S.T < 2.5 ? '' : '이제 집으로 가요'; if (S.T < 1.2) hold = false; }
-    S.cars.forEach(function (q) { roll(s, q, S.cars, dt, S.p < 3 ? c.sl + 400 : 0); if (q !== S.lead || S.p < 2) clampMe(s, q); });
+    S.cars.forEach(function (q) { roll(s, q, dt, ends(s, q)); });
     if (S.p < 2 && me.x + me.len / 2 > c.sl - 60) { me.v = Math.min(me.v, 5); } return hold;
   }
   // 부딪힌 뒤 그 교차로 앞에서 이어 가기(앞의 일은 끝난 것으로)
@@ -118,5 +121,5 @@ TG.RunStory = (function () {
     var S = s.st, c = s.X[s.X.length - 1], me = s.me; S.cars.forEach(function (q) { var i = s.cars.indexOf(q); if (i >= 0) s.cars.splice(i, 1); }); S.cars = []; S.said0 = S.h0 = S.h1 = S.h2 = S.h3 = S.thx = 1; S.p = 4; S.T = 9; me.x = c.sl - (s.L.id === 'people' ? 62 : 52); me.v = s.L.id === 'people' ? 8 : 12;
     if (s.L.id === 'people') { me.z = 8.25; S.fire.on = false; S.ioniq.on = false; S.ioDone = 1; } for (var i = 0; i < s.X.length - 1; i++) { s.X[i].done = true; s.X[i].lanes.forEach(function (n) { n.ok = true; }); }
   }
-  return { ST: ST, attach: attach, step: step, skip: skip };
+  return { ST: ST, attach: attach, step: step, skip: skip, coast: coast };
 })();
