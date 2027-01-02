@@ -15,7 +15,7 @@ SEOUL PATROL 의 건물·차량·표지·소리는 전부 코드로 만든다. �
   1024px JPEG 로 줄여 심음. 스킨은 CC0 원본의 2차 작업물이다.
 * 정모·신호봉은 모델에 없어 코드로 만든다(`js/humans.js`).
 
-## 목소리 (교통안전 이야기 여덟 편)
+## 목소리 (교통안전 이야기 열네 편)
 
 * `data/voice/*.mp3` — 글은 이 저장소 것, 소리는 **컴퓨터가 만든 목소리**. 만든 틀: **Supertonic 3** (Supertone) — 틀 코드 MIT · 목소리 자료 **OpenRAIL-M**.
   * 받은 곳: github.com/k2-fsa/sherpa-onnx 배포판 `tts-models` 의 `sherpa-onnx-supertonic-3-tts-int8-2026-05-11`. 자료 자체는 저장소에 넣지 않고, 만든 소리만 넣는다. 무료이고 우리 컴퓨터 안에서만 돌렸다.
