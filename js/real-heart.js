@@ -3,15 +3,8 @@
    재미: 이어서 잘하면 소리가 올라간다 · 위험했던 순간은 그 차의 운전석에서 다시 본다.
    성취: 무사히 지나간 차를 세고, 무사고 근무가 이어지면 이름이 자란다(기기에 tg_heart 하나).
    보람: 누가 기다리는지 먼저 말해 주고, 지나가던 차가 비상등으로 인사하고, 끝에는 그 사람들이 한마디씩 한다. 말하는 사람은 모두 지어낸 사람이다. */
-TG.Heart = (function () {
-  var N = [[0, '첫걸음'], [40, '든든한 손'], [150, '길의 지킴이'], [400, '동네의 방패'], [1000, '모두의 순찰차']];
-  function get() { var q = TG.save.get('heart', null) || {}; return { cars: q.cars || 0, run: q.run || 0, best: q.best || 0, n: q.n || 0 }; }
-  function name(c) { var s = N[0][1]; N.forEach(function (k) { if (c >= k[0]) s = k[1]; }); return s; }
-  function next(c) { for (var i = 0; i < N.length; i++) if (c < N[i][0]) return N[i]; return null; }
-  return { get: get, name: name, next: next, add: function (cars, safe) { var q = get(), a = name(q.cars); q.cars += cars; q.n++; q.run = safe ? q.run + 1 : 0; q.best = Math.max(q.best, q.run); TG.save.set('heart', q); q.name = name(q.cars); q.up = q.name !== a; q.next = next(q.cars); return q; } };
-})();
 TG.RealHeart = function (L, ui, D, site) {
-  var X = Math, self = this, $ = function (i) { return document.getElementById(i); }, cam = L.camera, V = new THREE.Vector3(), ROAD = /cross|run|pit|chase/.test(site), t = 0, n = 0, shown = -1, mode = 'none', hearts0 = 3, placed0 = 0, step0 = 0, combo = 0, comboT = 0, rec = [], recT = 0, rep = null, said = {}, line = [], lineT = 0, thankT = 16, marks = [10, 30, 60, 100, 150, 220, 300], end = null, lastSt = '', fov0 = 0;
+  var X = Math, self = this, $ = function (i) { return document.getElementById(i); }, cam = L.camera, V = new THREE.Vector3(), ROAD = /cross|run|pit|chase/.test(site), t = 0, n = 0, shown = -1, mode = 'none', hearts0 = 3, placed0 = 0, step0 = 0, combo = 0, comboT = 0, rec = [], recT = 0, rep = null, said = {}, line = [], lineT = 0, thankT = 16, marks = [10, 30, 60, 100, 150, 220, 300], end = null, lastSt = '', fov0 = 0, KN = site !== 'pit' && TG.Know, ks = site === 'highway' && /[?&]t=night/.test(location.search) ? 'night' : site, plan = [], got = [], stT = 0, rm = 9, grn = false;
   function cl(v, a, b) { return v < a ? a : v > b ? b : v; } function sm(k) { k = cl(k, 0, 1); return k * k * (3 - 2 * k); }
   var SAY = {
     west: { start: ['버스 승객', '초록불인데도 못 가네. 약속에 늦겠어요.'], place: ['동료', '뒤는 내가 볼게. 차 오는 쪽부터 놓자.'], signal: ['동료', '건너편이 차면 내가 먼저 말해 줄게.'], end: [['버스 승객', '어, 오늘은 한 번에 지나가네!'], ['동료', '수고했어. 오늘도 다 같이 들어가자.']] },
@@ -39,17 +32,28 @@ TG.RealHeart = function (L, ui, D, site) {
   function note(k) { var f = 523.25 * X.pow(2, [0, 2, 4, 7, 9, 12, 14, 16][X.min(7, k)] / 12); ui.tone(f, 0, 0.22, 0.05, 'triangle'); } function chord() { [523, 659, 784].forEach(function (f, i) { ui.tone(f, i * 0.09, 0.4, 0.05, 'triangle'); }); }
   function good(s) { combo = t - comboT < 22 ? combo + 1 : 1; comboT = t; note(combo - 1); if (combo > 1 || s) pop((s || '착') + (combo > 1 ? ' ×' + combo : '')); }
 
+  // ───── 📒 현장 수첩(v0.10.230 · js/know.js): 그 순간에 장면을 멈추고 먼저 고르게 한 다음 결과와 까닭을 보여 준다 ─────
+  function when(at, s, st) {   // 지금이 그 물음의 순간인가
+    return at === 'drive' ? st === 'drive' && stT > 1.3 : at === 'scene' ? st === 'check' && !s.step && stT > 0.4 : at === 'car' ? st === 'check' && s.step === 1 : at === 'stuck' ? st === 'check' && s.step === 4 : at === 'cone' ? /^(trunk|place)$/.test(st) && s.carry > 0 && s.placed < 3 && stT > 0.6 : at === 'flare' ? st === 'flare' && stT > 0.9 : at === 'lanes' || at === 'papers' ? st === 'papers' && stT > 0.9 : at === 'stand' ? st === 'signal' && stT > 1 : at === 'room' ? st === 'signal' && grn && rm < 0.8 && stT > 2 : false;
+  }
+  function know(s, st) {
+    if (!KN || !plan.length || rep || s.act || $('ask').classList.contains('on') || (D.demo && D.demo())) return; for (var i = 0; i < plan.length; i++) if (when(plan[i].at, s, st)) { var p = plan.splice(i, 1)[0]; bubble(null); if (D.input) D.input.x = D.input.y = D.input.gas = D.input.brk = 0; KN.ask(p.id, ks, function (r) { got.push(r); }, { good: function (first) { if (first) good('좋은 판단'); else note(0); }, bad: function () { combo = 0; ui.tone(196, 0, 0.18, 0.05, 'triangle'); } }); return; }
+  }
+  function learned(r) {   // 직접 해 낸 일에서 얻은 것(추격 · 교차로 통과 · 신속출동)
+    if (!KN || !r.list || !r.star) return; if (site === 'chase') { got.push(KN.mark('lane', ks, r.list[0][1])); got.push(KN.mark('let', ks, r.list[1][1])); } else if (site === 'cross' || site === 'run') got.push(KN.mark('lane', ks, r.list.every(function (q) { return q[1]; })));
+  }
+
   // ───── 화면이 부르는 것 사이에 끼어든다(원래 일은 그대로) ─────
-  var oMode = ui.mode, oEnd = ui.end, oMark = ui.askMark; ui.mode = function (m) { if (m !== 'none') mode = m; oMode(m); };
+  var oMode = ui.mode, oEnd = ui.end, oMark = ui.askMark; ui.mode = function (m) { if (m !== 'none') mode = m; oMode(m); }; if (ui.room) { var oRoom = ui.room, oSig = ui.sig; ui.room = function (r) { rm = r; oRoom(r); }; ui.sig = function (s, f) { grn = (s[D.arm || 'W'] || '')[0] === 'g'; oSig(s, f); }; }
   ui.askMark = function (i, ok) { oMark(i, ok); if (D.demo && D.demo()) return; if (ok) good('좋은 판단'); else combo = 0; };
   ui.end = function (r, wait) {
     var dm = r.list && !r.star; if (dm || (D.demo && D.demo())) return oEnd(r, wait);
-    if (r.fail) { TG.Heart.add(n, false); combo = 0; var go = function () { oEnd(r, 0); card(null, true); }; if (!replay(go)) go(); return; }
+    if (KN) { learned(r); KN.visit(ks); } if (r.fail) { TG.Heart.add(n, false); combo = 0; var go = function () { oEnd(r, 0); card(null, true); }; if (!replay(go)) go(); return; }
     var safe = r.safe !== false && !(r.list && r.star < 2), low = ROAD && !safe, q = TG.Heart.add(low ? 0 : n, safe), E = low ? [['동료', '괜찮아. 어디가 위험했는지 알았으니 한 번 더 해 보자.']] : SAY.end || []; q.n0 = n; q.low = low;   // 위험하게 달린 판에는 고맙다는 말도, 무사히 지나간 차도 붙이지 않는다
     end = { t: 0, wait: (wait || 900) / 1000, man: man() }; line.length = 0; lineT = 0; bubble(null); E.forEach(function (a) { say(a, 2.7); }); if (!low) chord(); oEnd(r, ui.instant ? 0 : 1000 * X.max(end.wait, 0.4 + E.length * 2.9)); card(q, safe, E);
   };
   function card(q, safe, E) {
-    var c = document.querySelector('#end .card'), p = c.querySelector('p'), h = ''; if (q) { var nx = q.next, lo = 0; h = '<div class="hv"><b>' + (q.low ? '이번에는 위험한 순간이 있었어요' : site === 'pit' ? '오늘도 다친 사람 없이' : '무사히 지나간 차 ' + q.n0 + '대') + '</b>' + (q.up ? '<strong>새 이름 「' + q.name + '」</strong>' : '') + '<span>' + (q.run > 1 ? '무사고 ' + q.run + '번 이어 가는 중' + (site === 'pit' ? '' : ' · ') : safe ? '무사고 근무' + (site === 'pit' ? '' : ' · ') : '') + (site === 'pit' ? '' : '지금까지 ' + q.cars + '대' + (q.up ? '' : ', 「' + q.name + '」') + (nx ? ' · 다음 이름까지 ' + (nx[0] - q.cars) + '대' : '')) + '</span>' + (nx && site !== 'pit' ? '<i><u style="width:' + X.round(q.cars / nx[0] * 100) + '%"></u></i>' : '') + '</div>' + (E || []).map(function (a) { return '<p class="hq"><em class="' + (/동료|교관/.test(a[0]) ? 'p' : '') + '">' + a[0] + '</em>' + a[1] + '</p>'; }).join(''); } else h = '<p class="hq">괜찮아요. 여기서는 몇 번이고 다시 해 볼 수 있어요.</p>';
+    var c = document.querySelector('#end .card'), p = c.querySelector('p'), h = ''; if (q) { var nx = q.next, lo = 0; h = '<div class="hv"><b>' + (q.low ? '이번에는 위험한 순간이 있었어요' : site === 'pit' ? '오늘도 다친 사람 없이' : '무사히 지나간 차 ' + q.n0 + '대') + '</b>' + (q.up ? '<strong>새 이름 「' + q.name + '」</strong>' : '') + '<span>' + (q.run > 1 ? '무사고 ' + q.run + '번 이어 가는 중' + (site === 'pit' ? '' : ' · ') : safe ? '무사고 근무' + (site === 'pit' ? '' : ' · ') : '') + (site === 'pit' ? '' : '지금까지 ' + q.cars + '대' + (q.up ? '' : ', 「' + q.name + '」') + (nx ? ' · 다음 이름까지 ' + (nx[0] - q.cars) + '대' : '')) + '</span>' + (nx && site !== 'pit' ? '<i><u style="width:' + X.round(q.cars / nx[0] * 100) + '%"></u></i>' : '') + '</div>' + (KN ? KN.card(ks, got) : '') + (E || []).map(function (a) { return '<p class="hq"><em class="' + (/동료|교관/.test(a[0]) ? 'p' : '') + '">' + a[0] + '</em>' + a[1] + '</p>'; }).join(''); } else h = '<p class="hq">괜찮아요. 여기서는 몇 번이고 다시 해 볼 수 있어요.</p>' + (KN ? KN.card(ks, got) : '');
     if (p) p.insertAdjacentHTML('afterend', h);
   }
   function man() { var s = D.state(), m = s.me; return m && m.R && m.g && m.g.visible ? m : null; }
@@ -80,10 +84,11 @@ TG.RealHeart = function (L, ui, D, site) {
   var fs = D.flow && D.flow.step; if (fs) D.flow.step = function (dt) { var r = fs.call(D.flow, dt); D.flow.cars.forEach(function (c) { if (c._th > t) c.ind = 2; }); return r; };
 
   // ───── 한 장면: 참을 돌려주면 이번 장면은 여기서 그린다 ─────
-  this.hold = function (dt) { if (!rep) return false; t += dt; repStep(dt); return true; };
+  this.hold = function (dt) { if (KN && KN.open()) return true; if (!rep) return false; t += dt; repStep(dt); return true; };
   this.step = function (dt) {
-    t += dt; var s = D.state(), st = s.st, dm = D.demo && D.demo(), busy = $('ask').classList.contains('on');
+    t += dt; var s = D.state(), st = s.st; stT = st === lastSt ? stT + dt : 0; var dm = D.demo && D.demo(), busy = $('ask').classList.contains('on');
     if ((st === 'intro' && lastSt && lastSt !== 'intro') || (/^(end|fail)$/.test(lastSt) && !/^(end|fail)$/.test(st))) { n = 0; shown = -1; said = {}; line = []; lineT = 0; bubble(null); end = null; combo = 0; rec = []; hearts0 = 3; placed0 = 0; step0 = 0; marks = [10, 30, 60, 100, 150, 220, 300]; if ($('hcnt')) $('hcnt').style.display = 'none'; } lastSt = st;
+    if (KN && !said.plan && st !== 'intro' && st !== 'end' && st !== 'fail') { said.plan = 1; plan = KN.plan(ks, 3); got = []; } know(s, st);
     if (st !== 'intro' && !said.start) { said.start = 1; say(SAY.start, 4); } ['check', 'place', 'papers', 'signal'].forEach(function (k) { if (st === k && !said[k]) { said[k] = 1; say(SAY[k], 3.6); } });
     if (s.placed > placed0 && s.act && s.act.k === 'lay') good(); placed0 = s.placed; if (s.step > step0) good('좋아요'); step0 = s.step || 0;
     if (mode !== 'none' && st !== 'intro' && st !== 'end' && st !== 'fail') { if (!dm) count(); record(dt); thankT -= dt; if (thankT <= 0 && !busy && !dm && n > 3) { thankT = thank() ? 34 + X.random() * 14 : 1.5; } }

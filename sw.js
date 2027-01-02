@@ -4,7 +4,7 @@
 //  · 판 번호(?v=)가 붙은 파일은 저장해 둔 것을 바로 쓴다 — 전엔 열 때마다 백여 개를 하나하나 새것인지 물었다. 새 판은 번호가 달라져 저절로 새로 받는다.
 //  · 설치할 때는 첫 화면에 꼭 드는 것만 받고, 나머지는 게임이 다 열린 뒤에 채운다(js/main.js 가 'fill' 을 보낸다) — 전엔 여는 동안 같은 파일을 한 번 더 받았다.
 //  · 잘 안 바뀌는 큰 파일(KEEP)은 번호를 따로 쓴다(?v=k1). 판이 올라도 다시 받지 않는다. **내용을 바꾸면 모든 html 과 여기의 k 번호를 하나 올린다.**
-var CACHE = 'tg-v0.10.228';
+var CACHE = 'tg-v0.10.230';
 var V = '?v=' + CACHE.slice(4);   // 저장 목록의 판 번호는 CACHE 에서 뽑는다(전엔 0.9.7 에 멈춰 있었고, 그 뒤로는 slice(5) 라 앞의 0 이 빠져 「?v=.10.216」 — 아무도 안 쓰는 주소로 모든 파일을 한 번 더 받고 있었다)
 var CORE = ['./', './index.html', './manifest.json', './css/style.css' + V, './icon-192.png'];
 var KEEP = ['./lib/three.min.js?v=k1', './js/people-data.js?v=k1', './js/people-kids.js?v=k1', './js/emblem.js?v=k1'];
@@ -24,7 +24,7 @@ var FILES = [
   './data/maps/seocho-warp-roads.json', './data/maps/seocho-full.json', './data/maps/seocho-full-roads.json', './data/maps/seocho-full-buildings.json', './data/taas-nodes-seocho.json', './data/taas-fatal-seocho.json', './data/taas-vuln-seocho.json', './data/maps/seocho-1to1.json', './data/maps/yangjae-1to1.json', './data/maps/yangjae-1to1-roads.json', './data/maps/yangjae-1to1-buildings.json', './data/maps/sadang-1to1.json',
   './data/maps/sadang-1to1-roads.json', './data/maps/sadang-1to1-buildings.json', './data/maps/seocho-1to1-buildings.json', './data/maps/seoul-districts.json', './data/pop-seocho.json', './data/dong-seocho.json', './data/dong-near.json', './data/intersections-seocho.json', './data/schoolzone-seocho.json', './map2d.html', './data/incidents-seocho.json', './data/schooltime.json',
   './js/hud.js' + V, './js/hudpos.js' + V, './js/minimap.js' + V, './js/input.js' + V, './js/main.js' + V, './js/guide.js' + V, './real.html' + V, './js/real-data.js' + V, './js/real-start.js' + V, './js/real-stage.js' + V, './js/real-flow.js' + V, './js/real-cars.js' + V,
-  './js/real-people.js' + V, './js/real-duty.js' + V, './js/real-data-gt.js' + V, './js/real-sites.js' + V, './js/real-starts.js' + V, './js/real-site-duty.js' + V, './js/real-hw-flow.js' + V, './js/real-highway-stage.js' + V, './js/real-highway.js' + V, './js/real-chase.js' + V, './js/drill-phys.js' + V, './js/drill-pit.js' + V, './js/drill-road.js' + V, './js/drill-pad.js' + V, './js/real-drill.js' + V, './js/real-heart.js' + V, './js/real-ui.js' + V, './js/real-mood.js' + V,
+  './js/real-people.js' + V, './js/real-duty.js' + V, './js/real-data-gt.js' + V, './js/real-sites.js' + V, './js/real-starts.js' + V, './js/real-site-duty.js' + V, './js/real-hw-flow.js' + V, './js/real-highway-stage.js' + V, './js/real-highway.js' + V, './js/real-chase.js' + V, './js/drill-phys.js' + V, './js/drill-pit.js' + V, './js/drill-road.js' + V, './js/drill-pad.js' + V, './js/real-drill.js' + V, './js/heart.js' + V, './js/know.js' + V, './js/real-heart.js' + V, './js/real-ui.js' + V, './js/real-mood.js' + V,
   './run.html' + V, './js/run-sim.js' + V, './js/run-stage.js' + V, './js/run-story.js' + V, './js/run-seat.js' + V, './js/run-fleet.js' + V, './js/run-ui.js' + V, './js/today3d.js' + V, './js/patrol3d.js' + V, './icon-512.png'
 ];
 function keepOld(c) {   // 큰 파일은 옛 판 보관함에 있으면 옮겨 담는다

@@ -37,7 +37,7 @@ TG.StopWork = function (game) {
   }
 
   // ---------- 시작 ----------
-  this.start = function (car) {
+  this.start = function (car) { self.told = 0;
     if (game.walker && car && Math.hypot(game.walker.pos.x - car.pos.x, game.walker.pos.z - car.pos.z) > 32) { game.hud.setTarget('세운 차까지 걸어가세요'); return true; }   // 멀리서 내렸으면 가까이 걸어온 뒤에 시작한다
     var w = game.walker, pl = game.player; if (self.active || !w || !pl || !car || !nd().length || (TG.mode && TG.mode.sim)) return false;
     var v = car.violation && car.violation.type, L = lawOf(v), ez = eyeZ(car), wl = game.traffic.wallRight ? game.traffic.wallRight(car.pos, car.heading, car.y || 0, 3, 3) : 99, side = Math.max(car.wid / 2 + 0.34, Math.min(car.wid / 2 + 0.62, wl - 0.32)), pr = rel(car, at(pl, pl.len * 0.30, pl.wid / 2 + 0.95));
@@ -78,12 +78,24 @@ TG.StopWork = function (game) {
     else if (id === 'depart') { shot(S.stay ? 'window' : 'leave'); prop(null); finishStop(); }
     else shot(id === 'check' || id === 'ticket' ? 'close' : 'window');
     if (id === 'license') prop('card'); else if (id === 'check') prop('pda'); else if (id === 'ticket') prop('slip');
-    render();
+    S.ask = null; if (!(id === 'approach')) ask(); render();
+  }
+  /* 🖐 직접 차례(자동운전 근무 · v0.10.229) — 시범에서 본 순서를 스스로 고른다. 소유자 2027-01-01 「재미와 성취 보람을 느낄수 있게」.
+     맞으면 바로 다음으로 넘어가고(말을 다 기다리지 않는다), 틀리면 그 단추만 꺼진다. 아무것도 안 누르면 전처럼 저절로 진행된다. */
+  function mineNow() { return !!(game.auto && game.auto.on() && game.auto.mine && game.auto.mine() && game.auto.lesson && game.auto.lesson()); }
+  function ask() {
+    if (!mineNow() || S.id === 'back' || S.id === 'depart') return; var use = SHOW.filter(function (x) { return !skip(x); }), k = use.indexOf(S.id), ok = use[k + 1], no = use.filter(function (x, i) { return i > k + 1 && x !== 'back'; }); if (!ok || !no.length) return;
+    var w = no[Math.random() * no.length | 0], L = [{ id: ok, ok: true }, { id: w }]; if (Math.random() < 0.5) L.reverse(); S.ask = { L: L, t: 0, off: -1 };
+  }
+  function choose(i) {
+    if (!S || !S.ask || S.t < 0.25) return; var q = S.ask.L[i]; if (!q || S.ask.off === i) return;
+    if (S.id === 'salute' && game.auto.learned && !self.told) { self.told = 1; game.auto.learned('why', !!q.ok); } if (!q.ok) { S.ask.off = i; self.run = 0; TG.audio.bad && TG.audio.bad(); render(); return; }
+    self.run = (self.run || 0) + 1; TG.audio.good && TG.audio.good(); if (game.hud.pop) game.hud.pop(self.run > 1 ? '착 ×' + self.run : '맞아요', 'good'); next();
   }
   function next() {
     if (!S) return; var i = S.i + 1;
     while (i < SHOW.length && skip(SHOW[i])) i++;
-    if (S.id === 'approach' && !S.reach) { settle(S.path[S.path.length - 1]); S.reach = true; }
+    if ((S.id === 'approach' || S.id === 'back') && S.way && S.way.length && !S.reach) { settle(S.way[S.way.length - 1]); S.reach = true; }   // 걷는 걸음을 넘기면 그 자리로 옮긴다 — 돌아오는 걸음을 안 옮겨 「승차」가 안 되고 자동운전이 꺼지던 것(v0.10.229)
     if (i >= SHOW.length) { end(); return; }
     begin(SHOW[i]);
   }
@@ -119,6 +131,7 @@ TG.StopWork = function (game) {
     if (!S.fin && c.mode !== 'stopped' && c.mode !== 'yield') { end(); return; }
     S.t += dt; var CS = game.traffic.cars; for (var m = 0; m < CS.length; m++) if (CS[m].marker) CS[m].marker.visible = false;   // 말을 나누는 동안에는 다른 차 위의 노란 화살표도 걷는다
     var walking = S.id === 'approach' || S.id === 'back';
+    if (S.ask) S.ask.t += dt;
     if (walking) { if (S.wp >= S.way.length) S.reach = true; if (S.t > 16 && !S.reach) { settle(S.way[S.way.length - 1]); S.reach = true; } }
     if (!walking || S.reach) {   // 서서 말하는 동안: 운전자 쪽을 보고 선다(정면·진행경로가 아니라 창 약간 뒤 옆)
       var L = S.id === 'back' ? game.player.pos : S.id === 'depart' ? c.pos : at(c, S.ez + 0.1, 0), h = Math.atan2(L.x - w.pos.x, L.z - w.pos.z);
@@ -130,7 +143,9 @@ TG.StopWork = function (game) {
       }
     }
     var said = !S.say.length || (S.si === S.say.length - 1 && S.st > dur(S.say[S.si])), least = { approach: 0.3, salute: 2.2, reason: 2.5, license: 3, check: 3.4, ticket: 3.6, depart: 3.6, back: 0.2 }[S.id] || 1.5;
-    if (walking ? S.reach && S.t > least : said && S.t > least && !(S.id === 'depart' && game.drunkProc && game.drunkProc.isOpen && game.drunkProc.isOpen())) next();
+    if (walking && S.reach && S.id === 'approach' && !S.asked) { S.asked = true; ask(); if (S.ask) render(); }
+    if (S.ask && S.ask.t < (S.id === 'approach' ? 5 : 7)) said = false;   // 고를 틈을 준다 — 안 고르면 저절로 이어진다
+    if (walking ? S.reach && S.t > least && !(S.ask && S.ask.t < 5) : said && S.t > least && !(S.id === 'depart' && game.drunkProc && game.drunkProc.isOpen && game.drunkProc.isOpen())) next();
     if (S) carry(dt);
   };
   function speak(x) { if (x.who === 'cop') TG.audio.say && TG.audio.say(x.t, { kind: 'officer' }); }
@@ -290,11 +305,12 @@ TG.StopWork = function (game) {
   function build() {
     if (!el) {
       el = document.createElement('div'); el.id = 'stopWork';
-      el.innerHTML = '<div class="sw-pip"></div><div class="sw-h"><b></b><button type="button" class="sw-next">다음 ▶</button></div><div class="sw-say"></div><div class="sw-tb"></div>';
+      el.innerHTML = '<div class="sw-pip"></div><div class="sw-h"><b></b><button type="button" class="sw-next">다음 ▶</button></div><div class="sw-say"></div><div class="sw-ask" hidden></div><div class="sw-tb"></div>';
       document.body.appendChild(el);
+      el.querySelector('.sw-ask').addEventListener('pointerdown', function (e) { var k = e.target && e.target.getAttribute && e.target.getAttribute('data-k'); if (k === null || k === undefined) return; e.preventDefault(); e.stopPropagation(); choose(+k); });
       el.querySelector('.sw-next').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); self.tap(); });
     }
-    el.hidden = false;
+    el.hidden = false; self.run = 0;
   }
   function render() {
     if (!el || !S) return; var st = stepOf(S.id), use = SHOW.filter(function (x) { return !skip(x); }), k = use.indexOf(S.id), x = S.si >= 0 ? S.say[S.si] : null, h = '';
@@ -306,11 +322,12 @@ TG.StopWork = function (game) {
     else if (st && st.scene) h = '<p>' + esc(st.scene) + '</p>';
     if (S.id === 'ticket' && S.law) { var fine = S.law.fine && S.law.fine.verified && S.law.fine['승용'], pt = S.law.points && S.law.points.verified ? S.law.points.value : null; h += '<p class="fine">' + esc(S.law.short) + (fine ? ' · 범칙금 ' + fine.toLocaleString('ko-KR') + '원(승용)' : ' · 범칙금 확인 중') + (pt === null || pt === undefined ? '' : pt ? ' · 벌점 ' + pt + '점' : ' · 벌점 없음') + '</p>'; }
     if (S.id === 'check' && S.noL) { var nl = lawOf('license'); if (nl && nl.teach) h += '<p class="fine">' + esc(nl.teach) + '</p>'; }
-    el.querySelector('.sw-say').innerHTML = h;
+    el.querySelector('.sw-say').innerHTML = h; var aq = el.querySelector('.sw-ask'), nx = el.querySelector('.sw-next'); aq.hidden = !S.ask; nx.hidden = !!S.ask;
+    aq.innerHTML = S.ask ? '<em>' + (S.ask.off >= 0 ? '그건 조금 뒤예요' : '다음은?') + '</em>' + S.ask.L.map(function (q, i) { return '<button type="button" data-k="' + i + '"' + (S.ask.off === i ? ' disabled' : '') + '>' + NAME[q.id] + '</button>'; }).join('') : '';
     if (S.id === 'depart' && S.stay) st = null;
     var tb = S.id === 'approach' ? footLine() : st && st.tbook ? st.tbook[0] : st && st.law ? st.law[0].ref + ' — ' + st.law[0].text : '';
     el.querySelector('.sw-tb').textContent = tb ? (st && st.tbook || S.id === 'approach' ? 'T-Book · ' : '📜 ') + tb : ''; el.querySelector('.sw-tb').hidden = !tb;
   }
   function footLine() { var F = game.laws && JSON.stringify(game.laws).match(/대상 차량은 운전석 약간 뒤 측면에서 접근\(정면·진행경로 금지\)/); return F ? F[0] : ''; }   // T-Book 하차 근무 기본수칙(laws.json fieldwork 안) — 문장은 자료에서만
-  this.state = function () { return S ? { id: S.id, t: S.t, say: S.si, car: S.car && S.car.id, reach: S.reach, spot: spot() } : null; };
+  this.state = function () { return S ? { id: S.id, t: S.t, say: S.si, car: S.car && S.car.id, reach: S.reach, spot: spot(), ask: S.ask ? S.ask.L.map(function (q) { return !!q.ok; }) : null } : null; };
 };
