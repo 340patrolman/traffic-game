@@ -211,6 +211,30 @@ TG.RealLook = (function () {
     }
     hm.dispose(); if (L.lmOld) { L.lmOld.dispose(); L.sdOld.dispose(); } L.lmOld = lm; L.sdOld = sd; U.rSM.value.copy(SMX); U.rSD.value = sd.texture; U.rLM.value = lm.texture; U.rB.value.set(cx - half, cz - half, 0.5 / half, 0.5 / half); U.rOn.value = 1; U.rSZ.value = SZ; U.rTX.value = 2.84 * half / SZ; U.rSunD.value.copy(D); L.bakeMs = ms; }); J.drop = function () { [sd, hm, lm].forEach(function (t) { if (t) t.dispose(); }); }; return J;
   };
+  /* 셰이더를 첫 장면 전에 한꺼번에 나눠 만든다(v0.10.232). 처음 그릴 때 하나씩 차례로 만들면 그동안 화면이 통째로 멎는다(윈도우에서 7초).
+     임시 렌더러로 같은 글을 먼저 넘겨 두고(만들어졌는지 묻지 않으면 브라우저가 여러 가닥으로 나눠 만든다) 다 되면 진짜 렌더러가 만든 것을 그대로 쓴다. 나눠 만들 줄 모르는 기기에서는 종전대로. */
+  L.warm = function (done, step) {
+    var R = L.renderer, gl = R.getContext(), X = null, ps = [], R2 = null, t0 = Date.now(), K = ['linkProgram', 'getProgramParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getShaderParameter'];
+    function end() { R.resetState(); done(); }
+    try { X = gl.getExtension('KHR_parallel_shader_compile'); } catch (e) { X = null; }
+    if (!X || L.noWarm) { done(); return; }
+    var link = gl.linkProgram;
+    try {
+      gl.linkProgram = function (p) { ps.push(p); link.call(gl, p); };
+      gl.getProgramParameter = function (p, k) { return k === 35714 ? true : 0; }; gl.getProgramInfoLog = gl.getShaderInfoLog = function () { return ''; }; gl.getShaderParameter = function () { return true; };
+      R2 = new T3.WebGLRenderer({ canvas: R.domElement, context: gl, antialias: true }); R2.debug.checkShaderErrors = false; R2.outputEncoding = R.outputEncoding; R2.toneMapping = R.toneMapping; R2.toneMappingExposure = R.toneMappingExposure; R2.shadowMap.enabled = R.shadowMap.enabled; R2.shadowMap.type = R.shadowMap.type; R2.physicallyCorrectLights = R.physicallyCorrectLights;
+      L.scene.updateMatrixWorld(true); R2.compile(L.scene, L.camera);
+    } catch (e) { if (window.console) console.warn('warm', e); }
+    K.forEach(function (k) { delete gl[k]; }); R.resetState(); R.setSize(window.innerWidth || 1, window.innerHeight || 1, false);
+    var n = ps.length, left = ps.slice();
+    (function wait() {
+      if (gl.isContextLost()) { done(); return; }
+      left = left.filter(function (p) { if (!gl.getProgramParameter(p, X.COMPLETION_STATUS_KHR)) return true; gl.getProgramParameter(p, 35714); return false; });
+      if (step && n) step(1 - left.length / n);
+      if (left.length && Date.now() - t0 < 30000) { setTimeout(wait, 40); return; }
+      L.warmN = n; L.warmMs = Date.now() - t0; L.warmPs = ps; end();
+    })();
+  };
   // 움직이는 그림자는 보는 자리 둘레만: 그림자 눈금에 맞춰 옮겨 가장자리가 떨리지 않게
   var V = new T3.Vector3();
   L.focus = function (x, z) { L.focusAt = { x: x, z: z }; var s = L.sun, D = L.sunDir, st = L.shadowHalf * 2 / s.shadow.mapSize.x * 8; x = Math.round(x / st) * st; z = Math.round(z / st) * st; s.target.position.set(x, 0, z); s.position.set(x + D.x * 110, D.y * 110, z + D.z * 110); };
