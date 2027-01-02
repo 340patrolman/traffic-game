@@ -28,7 +28,7 @@ canvas#cv{position:fixed;inset:0;display:block;width:100%;height:100%}
 [data-scr=menu] .bar,[data-scr=end] .bar{display:none}
 #step{position:fixed;top:calc(12px + var(--t));left:12px;font-weight:800;font-size:clamp(16px,2.6vmin,24px);background:var(--sun);border-radius:12px;padding:8px 14px;opacity:0;transition:opacity .25s}
 #step.on{opacity:1}
-#sub{position:fixed;left:50%;bottom:calc(5vh + var(--b));transform:translateX(-50%);width:max-content;max-width:min(92vw,900px);display:flex;gap:12px;align-items:center;background:var(--paper);border-radius:18px;padding:13px 20px;font-size:clamp(19px,3.5vmin,32px);font-weight:700;line-height:1.35;opacity:0}
+#sub{position:fixed;left:50%;bottom:calc(5vh + var(--b));transform:translateX(-50%);width:max-content;max-width:min(92vw,1300px);display:flex;gap:12px;align-items:center;background:var(--paper);border-radius:18px;padding:13px 20px;font-size:clamp(19px,4.2vmin,46px);font-weight:700;line-height:1.35;opacity:0}
 #sub.on{opacity:1;animation:up .28s ease-out}@keyframes up{from{transform:translate(-50%,14px);opacity:0}}
 #sub b{flex:none;font-size:.72em;color:#fff;background:var(--blue);border-radius:10px;padding:4px 10px}#sub b.kid{background:#e4572e}#sub b.officer{background:#1b3f94}#sub b.teen{background:#7a3fb8}
 #ttl{position:fixed;left:7vw;right:5vw;word-break:keep-all;bottom:14vh;color:#fff;font-weight:900;font-size:clamp(38px,9.5vmin,92px);line-height:1.12;text-shadow:0 3px 22px rgba(8,20,44,.65);opacity:0;pointer-events:none}
@@ -58,6 +58,8 @@ canvas#cv{position:fixed;inset:0;display:block;width:100%;height:100%}
 #bigb:active,#bigb.dn{transform:translate(-50%,6px);box-shadow:0 2px 0 #96201b}
 #look[data-kind=brake] #bigb,#look[data-kind=tap] #bigb{display:block}
 #gauge{display:none;position:absolute;right:16px;bottom:calc(5vh + var(--b));color:#fff;text-align:right;font-weight:900;text-shadow:0 2px 10px rgba(0,0,0,.8)}#gauge span{font-size:clamp(44px,11vmin,104px);line-height:1}#look[data-kind=brake] #gauge{display:block}
+#look[data-kind=find] .ab{display:none}#look[data-kind=find]:before{content:"";position:absolute;left:0;right:0;top:0;height:calc(128px + var(--t));background:linear-gradient(rgba(10,24,50,.72),rgba(10,24,50,.5) 62%,transparent)}#look[data-kind=find] #lp span:not(.ok){background:rgba(12,20,34,.9)}#look[data-kind=find] #lp span{border:2px solid rgba(255,255,255,.9)}#look[data-kind=find] #lm{bottom:calc(13vh + var(--b))}
+#spots{position:fixed;inset:0;display:none;pointer-events:none}#spots.on{display:block}#spots button{position:absolute;left:0;top:0;pointer-events:auto;border-radius:50%;border:5px solid transparent;font-weight:900;font-size:clamp(20px,4vmin,38px);color:var(--ink)}#spots .hint{border-color:rgba(255,200,46,.95);animation:hn .7s infinite alternate}@keyframes hn{to{border-width:12px;background:rgba(255,200,46,.18)}}#spots .got{border-color:var(--go);background:rgba(15,157,99,.16);color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.8);pointer-events:none}
 #phone{position:fixed;left:50%;top:50%;width:min(62vw,44vh);aspect-ratio:9/17;transform:translate(-50%,-50%) translateY(120%);background:#f3f5f8;border:9px solid #12161c;border-radius:34px;padding:22px 16px;transition:transform .3s;display:flex;flex-direction:column;gap:12px;font-weight:700;font-size:clamp(16px,2.7vh,24px)}#phone.on{transform:translate(-50%,-50%)}#phone p{background:#fff;border-radius:14px;padding:10px 13px}#phone p.me{background:#ffe27a;align-self:flex-end}
 .scr{position:fixed;inset:0;display:none;z-index:4;overflow:auto}.scr.on{display:flex}
 #menu{flex-direction:column;justify-content:space-between;padding:calc(20px + var(--t)) 0 calc(16px + var(--b));background:linear-gradient(180deg,rgba(10,24,50,.62),rgba(10,24,50,0) 42%,rgba(10,24,50,.62))}
@@ -72,14 +74,19 @@ canvas#cv{position:fixed;inset:0;display:block;width:100%;height:100%}
 #filt{display:flex;gap:8px;overflow-x:auto;padding:0 22px 4px;scrollbar-width:none;touch-action:pan-x}#filt button{flex:none;font-size:17px;font-weight:800;color:#fff;background:rgba(12,20,34,.62);border-radius:999px;padding:10px 18px;min-height:44px}#filt button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
 .try{display:inline-block;margin-top:14px;font-size:18px;font-weight:800;color:var(--blue);text-decoration:underline;text-underline-offset:4px;padding:8px}
 .links{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:0 22px}.links a,.links button,.links b{font-size:15px;font-weight:700;color:#fff;background:rgba(12,20,34,.58);border-radius:12px;padding:10px 14px;text-decoration:none}.made{padding:6px 24px 0;color:rgba(255,255,255,.86);font-size:13px;font-weight:600}.links b{background:none;padding-left:2px}.links .sel{background:var(--sun);color:var(--ink)}
+#menu[data-view=home] header p{display:block!important;font-size:clamp(22px,4.6vmin,44px);font-weight:900}#who{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:6px 22px 16px}#who button{text-align:left;background:var(--paper);border-radius:26px;padding:clamp(14px,2.6vmin,26px);box-shadow:0 7px 0 #d9c98f,0 18px 34px rgba(4,12,28,.35);display:flex;flex-direction:column;gap:6px}#who button:active{transform:translateY(5px);box-shadow:0 2px 0 #d9c98f}#who i{font-style:normal;font-size:clamp(46px,11vmin,104px);line-height:1.05}#who strong{font-size:clamp(22px,4vmin,38px);font-weight:900;line-height:1.15}#who span{font-size:clamp(15px,2.3vmin,21px);font-weight:700;color:var(--dim);line-height:1.35}#who em{display:block;height:9px;border-radius:9px;background:#e6e1cf;overflow:hidden;margin-top:auto}#who em b{display:block;height:100%;background:var(--go)}
+#bBack{font-size:16px;font-weight:800;color:#fff;background:rgba(12,20,34,.62);border-radius:999px;padding:9px 16px;min-height:42px;margin-bottom:10px}#bGo{flex:none;align-self:center;font-size:clamp(20px,3.6vmin,34px);font-weight:900;color:#fff;background:var(--go);border-radius:22px;padding:.65em 1.1em;box-shadow:0 6px 0 #0a6d45}#bGo:active{transform:translateY(4px);box-shadow:0 2px 0 #0a6d45}
+#menu:not([data-view=course]) #bBack,#menu:not([data-view=course]) #bGo,#menu[data-view=course] #qr,#menu[data-view=course] #near,#menu[data-view=course] .links,#menu[data-view=course] .made,#menu:not([data-view=all]) #filt,#menu[data-view=home] #cards,#menu:not([data-view=home]) #who,#menu:not([data-view=home]) #bAll,#menu[data-view=home] #near,#menu[data-view=home] #bVoice,#menu[data-view=home] .links a{display:none}#menu[data-view=home] .links{padding-top:2px}#menu[data-view=all] #bBack{display:inline-block}
+.card s{position:absolute;left:14px;top:12px;text-decoration:none;min-width:32px;height:32px;line-height:32px;text-align:center;border-radius:50%;background:#e6e1cf;font-weight:900;font-size:17px}.card.done s{background:var(--go);color:#fff}.card.now{outline:6px solid var(--sun)}.card s+i{margin-left:42px}.card.find em{color:#b3470b}.card.quiz em{color:#7a3fb8}
+#cert{align-items:center;justify-content:center;background:rgba(9,20,42,.72);padding:14px}#cert .badge{max-width:min(94vw,118vh);padding:16px}#cc{display:block;width:100%;height:auto;border-radius:12px}
 #end{align-items:center;justify-content:center;background:rgba(9,20,42,.62);padding:18px}
 .badge{background:var(--paper);border-radius:28px;max-width:640px;width:100%;padding:26px 24px 22px;text-align:center;animation:pk .35s ease-out}
 .badge i{display:block;font-style:normal;font-size:clamp(60px,15vmin,110px);line-height:1.05;animation:bd .6s cubic-bezier(.3,1.7,.5,1)}@keyframes bd{from{transform:scale(.2) rotate(-25deg)}}
 .badge h2{font-size:clamp(24px,4.6vmin,40px);font-weight:900;line-height:1.3;margin:10px 0 12px}.badge p{font-size:clamp(16px,2.6vmin,21px);line-height:1.5;color:var(--dim);font-weight:600}.badge p+p{margin-top:8px}.badge p b{color:var(--ink)}
 .acts{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}.acts button{font-weight:800;font-size:18px;border-radius:16px;padding:13px 20px;background:#e9edf3}.acts .pri{background:var(--go);color:#fff}
 #load{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(12,22,42,.9);color:#fff;font-weight:800;font-size:22px;z-index:9}#load.on{display:flex}
-@media (max-aspect-ratio:1/1){#po{flex-direction:column;align-items:center}#po button{flex:none;width:min(100%,430px)}#sub{bottom:calc(7vh + var(--b));width:92vw;justify-content:flex-start}#ttl{bottom:22vh}.ab{top:auto;bottom:calc(16vh + var(--b))}#lm{bottom:calc(8vh + var(--b));max-width:90vw}#bigb{bottom:calc(9vh + var(--b))}#gauge{bottom:calc(24vh + var(--b))}.card{flex-basis:62vw;max-width:260px}}
-@media (max-height:430px){#menu header p,.links a.sm{display:none}.card{min-height:138px;padding:14px;flex-basis:210px}.card i{font-size:44px}#menu header canvas{width:70px;height:70px}.badge i{font-size:52px}.badge{padding:14px 20px}.acts{margin-top:10px}#pick{padding-bottom:calc(10px + var(--b));gap:8px}#po button{padding:11px 16px}}
+@media (max-aspect-ratio:1/1){#who{grid-template-columns:1fr 1fr}#menu.on[data-view=course]{display:block;overflow-y:auto;touch-action:pan-y}#menu[data-view=course] header{display:block}#bGo{width:100%;margin:14px 0 6px}#menu[data-view=course] #cards{display:grid;grid-template-columns:1fr 1fr;overflow:visible;touch-action:pan-y;padding-top:12px}#menu[data-view=course] .card{max-width:none;min-height:150px}#po{flex-direction:column;align-items:center}#po button{flex:none;width:min(100%,430px)}#sub{bottom:calc(7vh + var(--b));width:92vw;justify-content:flex-start}#ttl{bottom:22vh}.ab{top:auto;bottom:calc(16vh + var(--b))}#lm{bottom:calc(8vh + var(--b));max-width:90vw}#bigb{bottom:calc(9vh + var(--b))}#gauge{bottom:calc(24vh + var(--b))}.card{flex-basis:62vw;max-width:260px}}
+@media (max-height:430px){#who{gap:10px;padding-bottom:8px}#who span,#near,#menu[data-view=home] .made{display:none}#who i{font-size:42px}#bBack{margin-bottom:4px;min-height:36px;padding:6px 14px}#menu header p,.links a.sm{display:none}.card{min-height:138px;padding:14px;flex-basis:210px}.card i{font-size:44px}#menu header canvas{width:70px;height:70px}.badge i{font-size:52px}.badge{padding:14px 20px}.acts{margin-top:10px}#pick{padding-bottom:calc(10px + var(--b));gap:8px}#po button{padding:11px 16px}}
 @media (prefers-reduced-motion:reduce){#mark:before,.ab.hint,#rew{animation:none!important}}
 </style>
 </head>
@@ -89,47 +96,52 @@ canvas#cv{position:fixed;inset:0;display:block;width:100%;height:100%}
 <div id="phone" aria-hidden="true"></div>
 <div id="sub" role="status"></div>
 <div id="look"><div id="lq"></div><div id="lp"></div><button class="ab" id="lL" aria-label="왼쪽 보기">◀</button><button class="ab" id="lR" aria-label="오른쪽 보기">▶</button><div id="lm"></div><button id="bigb"></button><div id="gauge"><span id="gv">0</span><br><small>km/h</small></div></div>
+<div id="spots"></div>
 <div id="pick"><div id="pq"></div><div id="po"></div></div><div id="ghost"></div>
 <div class="bar"><button id="bSkip">넘기기</button><button id="bMute">소리 끄기</button><button id="bMenu">나가기</button></div>
-<div class="scr" id="menu"><header><div><h1>교통안전 이야기</h1><p>보다가 고르고, 틀리면 시간을 되감아요.</p></div><canvas id="qr" width="300" height="300" aria-label="이 화면 주소 QR"></canvas></header>
-  <div><div id="near"><button id="bNear" type="button">📍 내 동네로 보기</button><span id="nearT" role="status"></span></div><div id="filt" role="group" aria-label="누가 볼까요"></div><div id="cards"></div><div class="links"><b id="prog"></b><button id="bAuto">저절로 보기</button><button id="bVoice"></button><a href="promo5.html">다섯 가지 약속</a><a href="promo5.html?scene=moto">보도 위 이륜차</a><a href="./">게임 열기</a></div><p class="made">읽어 주는 목소리는 컴퓨터가 만들었어요.<span id="nearS"></span></p></div></div>
+<div class="scr" id="menu"><header><div><button id="bBack" type="button">← 처음으로</button><h1 id="mT">교통안전 이야기</h1><p id="mS">누가 볼까요?</p></div><button id="bGo" type="button"></button><canvas id="qr" width="300" height="300" aria-label="이 화면 주소 QR"></canvas></header>
+  <div><div id="near"><button id="bNear" type="button">📍 내 동네로 보기</button><span id="nearT" role="status"></span></div><div id="filt" role="group" aria-label="추려 보기"></div><div id="who" role="group" aria-label="누가 볼까요"></div><div id="cards"></div><div class="links"><b id="prog"></b><button id="bAll">모두 보기</button><button id="bAuto">저절로 보기</button><button id="bVoice"></button><a href="promo5.html">다섯 가지 약속</a><a href="promo5.html?scene=moto">보도 위 이륜차</a><a href="./">게임 열기</a></div><p class="made">읽어 주는 목소리는 컴퓨터가 만들었어요.<span id="nearS"></span></p></div></div>
 <div class="scr" id="end"><div class="badge"><i id="eI"></i><h2 id="eR"></h2><p><b>집에서 한마디</b> <span id="eT"></span></p><p id="eA"></p><a id="eTry" class="try" href="./"></a><div class="acts"><button id="eAgain">다시 보기</button><button id="eM">이야기 고르기</button><button class="pri" id="eNext">다음 이야기</button></div></div></div>
+<div class="scr" id="cert"><div class="badge"><canvas id="cc" width="1400" height="990" role="img" aria-label="교통안전 수료장"></canvas><div class="acts"><button id="cM">차례 보기</button><button class="pri" id="cSave">그림으로 저장</button></div></div></div>
 <div id="load" class="on">길을 만들고 있어요</div>
 <script src="lib/three.min.js?v=k1"></script>
-<script src="data/units.js?v=0.10.233"></script>
-<script src="js/config.js?v=0.10.233"></script>
-<script src="js/rng.js?v=0.10.233"></script>
-<script src="js/save.js?v=0.10.233"></script>
-<script src="js/simmode.js?v=0.10.233"></script>
-<script src="js/real-look.js?v=0.10.233"></script>
-<script src="js/real-kit.js?v=0.10.233"></script>
-<script src="js/night-fx.js?v=0.10.233"></script>
-<script src="js/jam-fx.js?v=0.10.233"></script>
-<script src="js/real-mood.js?v=0.10.233"></script>
+<script src="data/units.js?v=0.10.234"></script>
+<script src="js/config.js?v=0.10.234"></script>
+<script src="js/rng.js?v=0.10.234"></script>
+<script src="js/save.js?v=0.10.234"></script>
+<script src="js/simmode.js?v=0.10.234"></script>
+<script src="js/real-look.js?v=0.10.234"></script>
+<script src="js/real-kit.js?v=0.10.234"></script>
+<script src="js/night-fx.js?v=0.10.234"></script>
+<script src="js/jam-fx.js?v=0.10.234"></script>
+<script src="js/real-mood.js?v=0.10.234"></script>
 <script src="js/emblem.js?v=k1"></script>
 <script src="js/people-data.js?v=k1"></script>
 <script src="js/people-kids.js?v=k1"></script>
-<script src="js/humans.js?v=0.10.233"></script>
-<script src="js/textures.js?v=0.10.233"></script>
-<script src="js/skid.js?v=0.10.233"></script>
-<script src="js/voice-pack.js?v=0.10.233"></script>
-<script src="js/audio.js?v=0.10.233"></script>
-<script src="js/world.js?v=0.10.233"></script>
-<script src="js/carbody.js?v=0.10.233"></script>
-<script src="js/vehmesh.js?v=0.10.233"></script>
-<script src="js/patrolcar.js?v=0.10.233"></script>
-<script src="js/gait.js?v=0.10.233"></script>
-<script src="js/character.js?v=0.10.233"></script>
-<script src="js/real-cars.js?v=0.10.233"></script>
-<script src="js/real-people.js?v=0.10.233"></script>
-<script src="js/kid-face.js?v=0.10.233"></script>
-<script src="js/face-kr.js?v=0.10.233"></script>
-<script src="js/qr.js?v=0.10.233"></script>
-<script src="js/near.js?v=0.10.233"></script>
-<script src="js/safe-stage.js?v=0.10.233"></script>
-<script src="js/safe-film.js?v=0.10.233"></script>
-<script src="js/safe-play.js?v=0.10.233"></script>
-<script src="js/safe-stories.js?v=0.10.233"></script>
-<script src="js/safe-ui.js?v=0.10.233"></script>
+<script src="js/humans.js?v=0.10.234"></script>
+<script src="js/textures.js?v=0.10.234"></script>
+<script src="js/skid.js?v=0.10.234"></script>
+<script src="js/voice-pack.js?v=0.10.234"></script>
+<script src="js/audio.js?v=0.10.234"></script>
+<script src="js/safe-sound.js?v=0.10.234"></script>
+<script src="js/world.js?v=0.10.234"></script>
+<script src="js/carbody.js?v=0.10.234"></script>
+<script src="js/vehmesh.js?v=0.10.234"></script>
+<script src="js/patrolcar.js?v=0.10.234"></script>
+<script src="js/gait.js?v=0.10.234"></script>
+<script src="js/character.js?v=0.10.234"></script>
+<script src="js/real-cars.js?v=0.10.234"></script>
+<script src="js/real-people.js?v=0.10.234"></script>
+<script src="js/kid-face.js?v=0.10.234"></script>
+<script src="js/face-kr.js?v=0.10.234"></script>
+<script src="js/qr.js?v=0.10.234"></script>
+<script src="js/near.js?v=0.10.234"></script>
+<script src="js/safe-stage.js?v=0.10.234"></script>
+<script src="js/safe-film.js?v=0.10.234"></script>
+<script src="js/safe-play.js?v=0.10.234"></script>
+<script src="js/safe-stories.js?v=0.10.234"></script>
+<script src="js/safe-more.js?v=0.10.234"></script>
+<script src="js/safe-learn.js?v=0.10.234"></script>
+<script src="js/safe-ui.js?v=0.10.234"></script>
 </body>
 </html>

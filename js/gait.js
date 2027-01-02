@@ -46,7 +46,7 @@ TG.Gait = function (a, b, hip, ank, hx) {
   // 다리가 거의 다 펴질 때 무릎이 툭 꺾이지 않게 마지막 몇 mm 를 부드럽게 줄인다
   function soft(d) { var w = 0.004 + 0.018 * self.w, d0 = len * (1 - w); d = Math.max(d, 0.2 * len); return d < d0 ? d : d0 + len * w * 0.92 * (1 - Math.exp(-(d - d0) / (len * w * 0.92))); }
   this.pose = function (J, H, za, zb, ex) {
-    for (var i = 0; i < 2; i++) { var q = this.f[i], sd = i ? 'R' : 'L', fz = (za === undefined ? q.oz : i ? zb : za), fy = (za === undefined || ex ? q.y : 0) - H, d = soft(Math.hypot(fz, fy)), bend = Math.PI - Math.acos(cl((a * a + b * b - d * d) / (2 * a * b), -1, 1)), al = Math.acos(cl((a * a + d * d - b * b) / (2 * a * d), -1, 1)), hp = Math.atan2(fz, -fy) + al, lx = cl((q.ox - this.sway - q.sd * hx) / Math.max(0.3 * len, H), -0.4, 0.4);
+    for (var i = 0; i < 2; i++) { var q = this.f[i], sd = i ? 'R' : 'L', fz = (za === undefined ? q.oz : i ? zb : za), fy = (za === undefined || ex ? q.y : 0) + (this.off ? this.off[i] : 0) - H, d = soft(Math.hypot(fz, fy)), bend = Math.PI - Math.acos(cl((a * a + b * b - d * d) / (2 * a * b), -1, 1)), al = Math.acos(cl((a * a + d * d - b * b) / (2 * a * d), -1, 1)), hp = Math.atan2(fz, -fy) + al, lx = cl((q.ox - this.sway - q.sd * hx) / Math.max(0.3 * len, H), -0.4, 0.4);
       J['hp' + sd].rotation.set(-hp, 0, lx * cl(Math.abs(fy) / d, 0.3, 1)); J['kn' + sd].rotation.set(bend, 0, 0); q.hp = hp; q.kn = bend; q.ft = hp - bend + q.pit; }
   };
 };
