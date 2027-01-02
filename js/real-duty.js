@@ -22,7 +22,7 @@ TG.RealDuty = function (L, ui) {
   function openLane(k) { flow.feed.Wr = k ? FR0 : 1e9; }
 
   this.open = function () {   // 무거운 것은 여러 번에 나눠 부른다(화면이 얼지 않게)
-    return [function () { L.bake(150, 0, 0); }, function () { RC = new TG.RealCars(L, 116); self.RC = RC; car1 = RC.patrol('ioniq'); car2 = RC.patrol('sonata'); }, function () { PP = new TG.RealPeople(L); self.PP = PP; me = PP.make('officer', { model: 'officer' }); pal = PP.make('officer', { model: 'officerf' }); o3 = PP.make('officer', { model: 'officer_tall' }); crowd(); }, function () { self.reset(); }];
+    return [function () { L.bake(165, -22, 0); }, function () { RC = new TG.RealCars(L, 116); self.RC = RC; car1 = RC.patrol('ioniq'); car2 = RC.patrol('sonata'); }, function () { PP = new TG.RealPeople(L); self.PP = PP; me = PP.make('officer', { model: 'officer' }); pal = PP.make('officer', { model: 'officerf' }); o3 = PP.make('officer', { model: 'officer_tall' }); crowd(); }, function () { self.reset(); }];
   };
   var folk = [];
   function crowd() {
