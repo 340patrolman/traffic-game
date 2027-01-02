@@ -35,7 +35,7 @@
   function byId(id) { for (var i = 0; i < cards.length; i++) if (cards[i].id === id) return i; return -1; }
   function left(g) { return g.L.filter(function (id) { return !done[id]; }); }
   function put(L, c, i, no) { var b = document.createElement('button'); b.type = 'button'; b.className = 'card' + (done[c.id] ? ' done' : '') + (c.kind ? ' ' + c.kind : ''); b.innerHTML = (no ? '<s>' + no + '</s>' : '') + '<i>' + c.icon + '</i><em>' + esc(no ? KIND[c.kind] || '보고 고르기' : KIND[c.kind] || c.who) + '</em><strong>' + esc(c.name) + '</strong>' + (done[c.id] ? '<u>★</u>' : ''); b.addEventListener('click', function () { start(i); }); L.appendChild(b); return b; }
-  function go(k) { grp = k; if (TG.save && TG.save.set && k && k !== 'all') TG.save.set('safe_grp', k); menu(); }
+  function go(k) { grp = k; filt = ''; if (TG.save && TG.save.set && k && k !== 'all') TG.save.set('safe_grp', k); menu(); }
   function menu() {
     running = false; show('menu', true); show('end', false); show('cert', false); UI.spots(null); document.body.dataset.scr = 'menu'; if (film) film.stop(); var g = course(), L = $('cards'), H = $('who'), n = cards.filter(function (c) { return done[c.id]; }).length; $('menu').dataset.view = g ? 'course' : grp === 'all' ? 'all' : 'home'; L.innerHTML = H.innerHTML = '';
     $('mT').textContent = g ? g.i + ' ' + g.n : '교통안전 이야기'; $('mS').textContent = g ? (left(g).length ? (left(g).length === g.L.length ? g.L.length + '개예요. 하나에 1분쯤 걸려요.' : g.L.length + '개 가운데 ' + (g.L.length - left(g).length) + '개 했어요') : '모두 마쳤어요. 수료장을 받아요!') : grp === 'all' ? '보다가 고르고, 틀리면 시간을 되감아요.' : '누가 볼까요?';
