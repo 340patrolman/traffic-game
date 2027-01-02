@@ -217,7 +217,7 @@ TG.RealLook = (function () {
     var R = L.renderer, gl = R.getContext(), X = null, ps = [], R2 = null, t0 = Date.now(), K = ['linkProgram', 'getProgramParameter', 'getProgramInfoLog', 'getShaderInfoLog', 'getShaderParameter'];
     function end() { R.resetState(); done(); }
     try { X = gl.getExtension('KHR_parallel_shader_compile'); } catch (e) { X = null; }
-    if (!X || L.noWarm) { done(); return; }
+    if (!X || L.noWarm || !/Chrome\//.test(navigator.userAgent)) { done(); return; }   // 만든 것을 다시 쓰는 브라우저에서만(아이폰 쪽은 두 번 만들 수 있다)
     var link = gl.linkProgram;
     try {
       gl.linkProgram = function (p) { ps.push(p); link.call(gl, p); };
@@ -225,14 +225,14 @@ TG.RealLook = (function () {
       R2 = new T3.WebGLRenderer({ canvas: R.domElement, context: gl, antialias: true }); R2.debug.checkShaderErrors = false; R2.outputEncoding = R.outputEncoding; R2.toneMapping = R.toneMapping; R2.toneMappingExposure = R.toneMappingExposure; R2.shadowMap.enabled = R.shadowMap.enabled; R2.shadowMap.type = R.shadowMap.type; R2.physicallyCorrectLights = R.physicallyCorrectLights;
       L.scene.updateMatrixWorld(true); R2.compile(L.scene, L.camera);
     } catch (e) { if (window.console) console.warn('warm', e); }
-    K.forEach(function (k) { delete gl[k]; }); R.resetState(); R.setSize(window.innerWidth || 1, window.innerHeight || 1, false);
+    K.forEach(function (k) { delete gl[k]; }); if (R2) try { R2.dispose(); } catch (e) {} R.resetState();
     var n = ps.length, left = ps.slice();
     (function wait() {
       if (gl.isContextLost()) { done(); return; }
       left = left.filter(function (p) { if (!gl.getProgramParameter(p, X.COMPLETION_STATUS_KHR)) return true; gl.getProgramParameter(p, 35714); return false; });
       if (step && n) step(1 - left.length / n);
       if (left.length && Date.now() - t0 < 30000) { setTimeout(wait, 40); return; }
-      L.warmN = n; L.warmMs = Date.now() - t0; L.warmPs = ps; end();
+      L.warmN = n; L.warmMs = Date.now() - t0; end(); ps.forEach(function (p) { gl.deleteProgram(p); });
     })();
   };
   // 움직이는 그림자는 보는 자리 둘레만: 그림자 눈금에 맞춰 옮겨 가장자리가 떨리지 않게
